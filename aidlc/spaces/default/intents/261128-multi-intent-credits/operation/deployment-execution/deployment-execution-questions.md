@@ -12,3 +12,14 @@ C. Not yet defined
 X. Other (please specify)
 
 [Answer]: A
+
+## Q2. [Release] Under which version does the grouped table with subtotals go out?
+
+Why asked: `v1.1.0` and commit `482326e` are already on GitHub (found by `git ls-remote`), and the table change is not in them. A tag that is pushed must not be moved, because people may have installed from it.
+
+A. Version 1.2.0: the report output has a new layout with subtotals, which is a new feature of the output
+B. Version 1.1.1: a small fix of how the table looks
+C. Not yet defined
+X. Other (please specify)
+
+[Answer]:

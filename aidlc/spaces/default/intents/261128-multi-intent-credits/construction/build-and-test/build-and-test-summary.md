@@ -5,7 +5,7 @@ Built from `code-generation-plan`, `unit-test-instructions` and `code-summary` (
 ## Status and Prerequisites
 
 - Nothing to build. Node 22 or newer is the only prerequisite.
-- Unit tests: 53 of 53 pass, from the project root and as CI runs them. The 1.1.0 package holds the right 10 files.
+- Unit tests: 56 of 56 pass, from the project root and as CI runs them. The 1.1.0 package holds the right 10 files.
 
 ## Test Type Inventory
 
@@ -19,7 +19,7 @@ Built from `code-generation-plan`, `unit-test-instructions` and `code-summary` (
 
 | Target ID | Source | Expected | Actual | Evidence | Owning Stage | Verdict |
 |---|---|---|---|---|---|---|
-| NFR1 | requirements.md > NFR1 | Project total equals the sum of every row plus "outside any stage", to 3 decimals | A test checks the equality on made-up intents; the real run's rows add up to 333.611 against a printed total of 333.610 (rounding of each printed row to 3 decimals) | `test-results.md` > Unit Tests, Real-Data Runs | build-and-test | Met |
+| NFR1 | requirements.md > NFR1 | Project total equals the sum of every row plus "outside any stage", to 3 decimals | Tests check that the subtotals equal their groups' sums and that subtotals plus "outside any stage" equal the total, on made-up intents; on the real run 61.438 + 204.531 + 103.002 + 23.134 = 392.105 exactly. A group's printed rows can differ from its printed subtotal by a thousandth, from rounding each figure separately | `test-results.md` > Unit Tests, Real-Data Runs | build-and-test | Met |
 | NFR2 | requirements.md > NFR2 | The report only reads files | A test snapshots the folder around a report run and shows nothing changes | `test-results.md` > Unit Tests | build-and-test | Met |
 | TC-1 | Testing Contract | Existing suite stays green | The earlier tests pass; only the report tests that assumed one intent were changed, on purpose and as the plan says | `test-results.md` > Unit Tests | build-and-test | Met |
 | TC-2 | Testing Contract (Minimal strategy) | One test per requirement, a happy-path test for the new component | FR1.1 to FR4, NFR1, NFR2 and `intents.mjs` each have tests | `test-results.md` > Unit Tests | build-and-test | Met |

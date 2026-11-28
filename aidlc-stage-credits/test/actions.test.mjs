@@ -68,7 +68,8 @@ test('FR1: report prints one combined table for all intents and exits 0', () => 
     assert.match(r.stdout, /^Intents: 1 {3}Sessions: 1 {3}Credit records: 3\n/);
     assert.match(r.stdout, /i-1\s+alpha\s+1\.500/);
     // beta is still open: with no `now`, it ends at the audit's last time, so its record is outside.
-    assert.match(r.stdout, /i-1\s+beta\s+0\.000/);
+    assert.match(r.stdout, /^ +beta +0\.000$/m);
+    assert.match(r.stdout, /^ +subtotal +1\.500$/m);
     assert.match(r.stdout, /outside any stage\s+2\.250/);
     assert.match(r.stdout, /TOTAL\s+3\.750/);
   } finally {
@@ -99,6 +100,7 @@ test('FR1/FR2: all intents by default; --intent narrows; the intents option is r
     assert.match(all.stdout, /^Intents: 2 /);
     assert.match(all.stdout, /i-1\s+alpha\s+1\.500/);
     assert.match(all.stdout, /i-2\s+gamma\s+2\.000/);
+    assert.match(all.stdout, /^ +subtotal +2\.000$/m);
     assert.match(all.stdout, /outside any stage\s+0\.250/);
     assert.match(all.stdout, /TOTAL\s+3\.750/);
 

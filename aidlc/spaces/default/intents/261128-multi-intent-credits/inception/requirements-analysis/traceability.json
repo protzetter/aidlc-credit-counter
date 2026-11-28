@@ -9,6 +9,7 @@
     { "id": "FR2.1", "kind": "functional", "of": "FR2" },
     { "id": "FR2.2", "kind": "functional", "of": "FR2" },
     { "id": "FR2.3", "kind": "functional", "of": "FR2" },
+    { "id": "FR2.4", "kind": "functional", "of": "FR2" },
     { "id": "FR3", "kind": "functional" },
     { "id": "FR4", "kind": "functional" },
     { "id": "NFR1", "kind": "non-functional" },

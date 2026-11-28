@@ -10,6 +10,7 @@
 | FR2.1 | yes | code-generation | `aidlc-stage-credits/src/intents.mjs` |
 | FR2.2 | yes | code-generation | `aidlc-stage-credits/src/intents.mjs` |
 | FR2.3 | yes | code-generation | `aidlc-stage-credits/src/intents.mjs` |
+| FR2.4 | yes | code-generation | `aidlc-stage-credits/src/intents.mjs` |
 | FR3 | yes | code-generation | `aidlc-stage-credits/src/actions.mjs` |
 | FR4 | yes | code-generation | `aidlc-stage-credits/test/actions.test.mjs` |
 | NFR1 | yes | code-generation | `aidlc-stage-credits/test/intents.test.mjs` |

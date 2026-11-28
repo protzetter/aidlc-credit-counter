@@ -20,7 +20,7 @@ aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force]
 aidlc-stage-credits combine <file>...
 ```
 
-- `report` (the default): prints one combined table (intent, stage, credits) for all intents of the active space, then one `outside any stage` line and the TOTAL. `--intent <name>` (or `--intent=<name>`, repeatable) narrows it to the named intent folders; an unknown name stops with the list of intents that exist. An intent with no audit file is left out with a warning on stderr. No active intent is needed. Writes nothing.
+- `report` (the default): prints one combined table (intent, stage, credits) for all intents of the active space: each intent's name once, its stages below it, a `subtotal` line per intent, then one `outside any stage` line and the TOTAL (the subtotals plus `outside any stage` add up to the TOTAL). `--intent <name>` (or `--intent=<name>`, repeatable) narrows it to the named intent folders; an unknown name stops with the list of intents that exist. An intent with no audit file is left out with a warning on stderr. No active intent is needed. Writes nothing.
 - `export <file>`: prints the same table and writes one file with your figures. The format follows the file ending (`.json` or `.csv`). `--person` is the name shown in a team report (default: your computer's user name). An existing file is not replaced unless you give `--force`. Credits are written at full precision.
 - `combine <file>...`: reads export files from several people and prints one section per intent with credits per stage per person and a team total. For each person and intent only the newest export counts; older ones are listed as ignored. A file that cannot be used is skipped with a warning. Writes nothing.
 

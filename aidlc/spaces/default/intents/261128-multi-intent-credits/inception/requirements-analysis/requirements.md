@@ -15,6 +15,7 @@ The goal is to show the credits used across several intents, not only the active
   - **FR2.1** Each row shows the intent, the stage and its credits at 3 decimals.
   - **FR2.2** A credit record whose time falls in no stage window of any selected intent is counted once, on a single "outside any stage" line, and is part of the project total.
   - **FR2.3** A record goes to the stage window that contains its time, across all selected intents together; when windows of two intents overlap, the window that started latest takes it (the rule the tool already uses within one intent).
+  - **FR2.4** Added after the first build, on the person's request ("fix the table format and make it nicer with subtotals"): the table is grouped by intent, each intent's name is printed once at the start of its group, and a subtotal line after each group shows that intent's credits; the project total at the bottom equals the sum of the subtotals plus the "outside any stage" line.
   - Acceptance: Given two intents whose stages ran at different times and a credit record between them, when the report runs, then each intent's rows hold only the records inside its stages, and the record between them shows once on the "outside any stage" line.
 - **FR3** The header line states how many intents, sessions and credit records the report used.
   - Acceptance: Given two intents, when the report runs, then the header names 2 intents.
