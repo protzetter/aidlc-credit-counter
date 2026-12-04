@@ -1,10 +1,10 @@
 ## Architecture Analysis
 
 ### System Overview
-A small local, read-only command-line tool plus a Kiro skill file. Layers: a bin script prints and sets the exit code; `cli.mjs` parses arguments; `actions.mjs` runs the three actions; `project.mjs` reads the project, audit and Kiro files; `lib.mjs` and `exportfile.mjs` hold pure logic. No server, network or database. Only `export` writes a file, the one the person names.
+A small local, read-only command-line tool plus a Kiro skill file. Layers: a bin script prints and sets the exit code; `cli.mjs` parses arguments; `actions.mjs` runs the three actions; `project.mjs` reads the project, audit and Kiro files; `lib.mjs`, `intents.mjs` and `exportfile.mjs` hold pure logic. No server, network or database. Only `export` writes a file, the one the person names.
 
 ### Architectural Style
-Layered functional core with an imperative edge. Evidence: `lib.mjs` and `exportfile.mjs` do no file access; `project.mjs` is the only reader (read-only); `actions.mjs` returns `{stdout, stderr, exitCode}` and never prints or exits; only `bin/aidlc-stage-credits.mjs` prints and ends the process (BR6.3).
+Layered functional core with an imperative edge. Evidence: `lib.mjs`, `intents.mjs` and `exportfile.mjs` do no file access; `project.mjs` is the only reader (read-only); `actions.mjs` returns `{stdout, stderr, exitCode}` and never prints or exits; only `bin/aidlc-stage-credits.mjs` prints and ends the process (BR6.3).
 
 ### Component Relationships
 
@@ -15,34 +15,38 @@ flowchart LR
   Cli --> Act[actions.mjs]
   Act --> Proj[project.mjs]
   Act --> Lib[lib.mjs]
+  Act --> Ints[intents.mjs]
   Act --> Exp[exportfile.mjs]
   Exp --> Lib
+  Ints --> Lib
   Proj --> Lib
   Proj -->|reads| Sessions[(~/.kiro/sessions)]
-  Proj -->|reads| Audit[(aidlc/spaces/SPACE/intents/INTENT/audit/*.md)]
+  Proj -->|reads| Audit[(intents/INTENT/audit/*.md)]
+  Proj -->|reads| IntentsJson[(intents.json dirName)]
   Proj -->|reads| Active[(active-space, active-intent)]
   Act -->|export only writes| File[(file.json or file.csv)]
   Act -->|combine reads| File
 ```
 
-Text fallback: the skill tells Kiro to run the bin script; it calls `cli.mjs`, which calls `actions.mjs`. Actions use `project.mjs` to read the active space, active intent, audit files and Kiro sessions, `lib.mjs` to parse and attribute, and `exportfile.mjs` to build and read export files. `export` writes one file; `combine` reads export files.
+Text fallback: the skill tells Kiro to run the bin script; it calls `cli.mjs`, which calls `actions.mjs`. Actions use `project.mjs` to read the space, intents, audit files and Kiro sessions, `lib.mjs` and `intents.mjs` to parse and attribute, and `exportfile.mjs` to build and read export files. `export` writes one file; `combine` reads export files.
 
 ### Data Flow
-The report path (`collectRun` in `src/actions.mjs`), one intent:
-1. `findProjectRoot` (walk up to a folder holding `aidlc/`), `readActiveSpace` (`aidlc/active-space`, default `default`), `readActiveIntent` (`intents/active-intent` file text, trimmed).
-2. `readAudit`: every `*.md` in `intents/<intent>/audit/`, sorted, joined with `\n---\n`.
-3. `findSessions`: sessions under `<sessionsRoot>/<workspace>/<session>/session.json` whose `workspacePaths` or `rootPaths` equal the project root; `readCreditRecords` parses each `messages.jsonl`.
-4. `parseStageWindows(audit, now)` builds windows; `attribute(windows, records)` sums credits per stage, remainder to "outside a stage"; `formatReport` renders the table.
-5. `export`: `buildExport` plus `serializeExport` (JSON or CSV by file ending). `combine`: `parseExport` per file, newest export kept per (person, intent), one section per intent.
+Two separate attribution paths exist:
+1. `report` (`runReport`): `findProjectRoot`, `readActiveSpace`, `listIntents` (`intents.json` `dirName`s, else folders), optional `--intent` filter (unknown name stops), `readIntentAudits` (an intent without an audit file is a stderr warning), `findSessions`, `readCreditRecords`, then `attributeIntents(audits, records)` over ALL selected intents' windows together (latest-starting window wins, ties to the later intent; open windows end at that audit's last time, no `now`), and `formatIntentsReport`. No active intent needed.
+2. `export` (`collectRun`): the ACTIVE intent only: `readActiveIntent`, `readAudit`, `parseStageWindows(audit, now)`, `attribute`, then `buildExport` and `serializeExport` (JSON or CSV by file ending); stdout is the single-intent `formatReport` table with an `Intent:` header line.
+3. `combine`: `parseExport` per file, newest export kept per (person, intent), one section per intent (stage x person rows, outside row, TEAM TOTAL).
+`intents.json` `scope` is never read; the export has no scope or hours field.
 
 ### Key Design Decisions
 - Kiro's own records are the credit source (not an estimate).
 - Attribution by timestamp, half-open `start <= t < end`; the latest-starting window wins; a re-entered stage is a new window and its credits are summed per stage name.
 - Session matching by project path only; sessions carry no intent, so intent attribution rests entirely on the audit windows.
+- The multi-intent report attributes across intents in one pool, so a record counts once; the export keeps format version 1 with one intent per file (compatible with `combine`).
 - No dependencies, plain Node ESM; every function takes its folders as input so tests use temp folders.
 
 ### Improvement Opportunities
-For multi-intent use: enumerate intents (from `intents.json` or the intent folders) instead of reading only `active-intent`, build windows per intent, and define how credits that fall in no intent's window, or in two, are shown. Details: code-quality-assessment.md.
+- For the hours feature: one place that resolves rates (project-local file, `--rates-file` override, defaults for `poc`, `refactor`, `express`) and one scope lookup by intent `dirName`, shared by report, export and combine.
+- The report and export paths attribute differently (open-window end, cross-intent competition), so credits for the same intent can differ; decide which the estimate uses. Details: code-quality-assessment.md.
 
 ## Interaction Diagrams
 
@@ -52,20 +56,19 @@ sequenceDiagram
   participant B as bin script and cli.mjs
   participant A as actions.mjs
   participant P as project.mjs
-  participant L as lib.mjs
-  U->>B: aidlc-stage-credits [report]
-  B->>A: runReport(startDir, sessionsRoot, now)
-  A->>P: findProjectRoot, readActiveSpace, readActiveIntent
-  A->>P: readAudit(root, space, intent)
+  participant I as intents.mjs
+  U->>B: aidlc-stage-credits [report] [--intent n]
+  B->>A: runReport(startDir, sessionsRoot, intents)
+  A->>P: findProjectRoot, readActiveSpace, listIntents
+  A->>P: readIntentAudits(selected)
   A->>P: findSessions, readCreditRecords
-  A->>L: parseStageWindows(audit, now)
-  A->>L: attribute(windows, records)
-  A->>L: formatReport(totals)
-  A-->>B: stdout, stderr, exitCode
+  A->>I: attributeIntents(audits, records)
+  A->>I: formatIntentsReport(totals)
+  A-->>B: stdout, stderr (warnings), exitCode
   B-->>U: header line and table, or error message
 ```
 
-Text fallback: the person runs the command; the CLI layer calls `runReport`, which finds the project, the active space and intent, reads that intent's audit and the project's sessions, builds windows, attributes credits, formats the table and returns the text and exit code for the bin script to print.
+Text fallback: the person runs the command; the CLI layer calls `runReport`, which finds the project and space, lists and filters the intents, reads each audit and the project's sessions, attributes credits across all intents, formats the table and returns the text, any warnings and the exit code for the bin script to print.
 
 ```mermaid
 sequenceDiagram
@@ -73,7 +76,7 @@ sequenceDiagram
   participant A as actions.mjs
   participant E as exportfile.mjs
   U->>A: export out.json --person ana
-  A->>A: collectRun (one intent)
+  A->>A: collectRun (active intent, attribute)
   A->>E: buildExport(person, intent, exportedAt, totals)
   A->>E: serializeExport(json or csv)
   A-->>U: report text and file written
@@ -83,4 +86,4 @@ sequenceDiagram
   A-->>U: one table section per intent, TEAM TOTAL
 ```
 
-Text fallback: export runs the single-intent run, builds the export object and writes JSON or CSV; combine parses each file, drops unusable ones with a warning, keeps the newest export per person and intent, and prints one section per intent.
+Text fallback: export runs the single-intent run, builds the export object and writes JSON or CSV; combine parses each file, drops unusable ones (including a higher `format_version`) with a warning, keeps the newest export per person and intent, and prints one section per intent.

@@ -65,11 +65,11 @@ test('FR1: report prints one combined table for all intents and exits 0', () => 
     const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot });
     assert.equal(r.exitCode, 0);
     assert.equal(r.stderr, '');
-    assert.match(r.stdout, /^Intents: 1 {3}Sessions: 1 {3}Credit records: 3\n/);
+    assert.match(r.stdout, /\nIntents: 1 {3}Sessions: 1 {3}Credit records: 3\n/);
     assert.match(r.stdout, /i-1\s+alpha\s+1\.500/);
     // beta is still open: with no `now`, it ends at the audit's last time, so its record is outside.
-    assert.match(r.stdout, /^ +beta +0\.000$/m);
-    assert.match(r.stdout, /^ +subtotal +1\.500$/m);
+    assert.match(r.stdout, /^ +beta +0\.000 /m);
+    assert.match(r.stdout, /^ +subtotal +1\.500 /m);
     assert.match(r.stdout, /outside any stage\s+2\.250/);
     assert.match(r.stdout, /TOTAL\s+3\.750/);
   } finally {
@@ -97,20 +97,20 @@ test('FR1/FR2: all intents by default; --intent narrows; the intents option is r
   try {
     addSecondIntent(f);
     const all = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot });
-    assert.match(all.stdout, /^Intents: 2 /);
+    assert.match(all.stdout, /\nIntents: 2 /);
     assert.match(all.stdout, /i-1\s+alpha\s+1\.500/);
     assert.match(all.stdout, /i-2\s+gamma\s+2\.000/);
-    assert.match(all.stdout, /^ +subtotal +2\.000$/m);
+    assert.match(all.stdout, /^ +subtotal +2\.000 /m);
     assert.match(all.stdout, /outside any stage\s+0\.250/);
     assert.match(all.stdout, /TOTAL\s+3\.750/);
 
     const one = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, intents: ['i-2'] });
-    assert.match(one.stdout, /^Intents: 1 /);
+    assert.match(one.stdout, /\nIntents: 1 /);
     assert.doesNotMatch(one.stdout, /i-1/);
     assert.match(one.stdout, /i-2\s+gamma\s+2\.000/);
 
     const both = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, intents: ['i-2', 'i-1'] });
-    assert.match(both.stdout, /^Intents: 2 /);
+    assert.match(both.stdout, /\nIntents: 2 /);
     // the listed order of the intents, not the order of the options
     assert.ok(both.stdout.indexOf('i-1') < both.stdout.indexOf('i-2'));
   } finally {
@@ -138,7 +138,7 @@ test('FR1.3: an intent with no audit file is left out with one warning; exit sta
     const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot });
     assert.equal(r.exitCode, 0);
     assert.equal(r.stderr, 'Warning: intent i-2 has no audit file and is left out.');
-    assert.match(r.stdout, /^Intents: 1 /);
+    assert.match(r.stdout, /\nIntents: 1 /);
     assert.doesNotMatch(r.stdout, /i-2/);
   } finally {
     f.cleanup();
@@ -261,8 +261,8 @@ test('FR3.1/BR3.1/BR8.1: export writes only the named file; report and combine w
     assert.equal(exp.intent, 'i-1');
     assert.equal(exp.exported_at, '2026-01-01T11:00:00.000Z');
     assert.deepEqual(exp.stages, [
-      { stage: 'alpha', credits: 1.5 },
-      { stage: 'beta', credits: 2 },
+      { stage: 'alpha', credits: 1.5, elapsed_hours: 600000 / 3600000 },
+      { stage: 'beta', credits: 2, elapsed_hours: 0 },
     ]);
     assert.equal(exp.outside, 0.25);
 
@@ -288,8 +288,8 @@ test('FR3.1: the export format follows the file ending (.csv)', () => {
     });
     assert.equal(r.exitCode, 0);
     const text = readFileSync(join(f.root, 'out.csv'), 'utf8');
-    assert.match(text, /^format_version,tool_version,person,intent,exported_at,kind,stage,credits\n/);
-    assert.match(text, /,outside,,0\.25\n$/);
+    assert.match(text, /^format_version,tool_version,person,intent,scope,exported_at,kind,stage,credits,elapsed_hours\n/);
+    assert.match(text, /,outside,,0\.25,\n$/);
   } finally {
     f.cleanup();
   }

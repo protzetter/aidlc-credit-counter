@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parseCreditRecords, selectSessions } from './lib.mjs';
+import { DEFAULT_SCOPE } from './rates.mjs';
 
 /** Name of the space used when `aidlc/active-space` is missing or blank. */
 export const DEFAULT_SPACE = 'default';
@@ -109,6 +110,28 @@ export function listIntents(projectRoot, space) {
   } catch {
     return [];
   }
+}
+
+/**
+ * Scope of each intent from `intents.json` (`scope` field); a missing or blank scope is `default`.
+ * @returns {Map<string,string>} intent name to scope
+ */
+export function readIntentScopes(projectRoot, space) {
+  const scopes = new Map();
+  try {
+    const list = JSON.parse(readFileSync(join(intentsDir(projectRoot, space), 'intents.json'), 'utf8'));
+    if (Array.isArray(list)) {
+      for (const e of list) {
+        const n = e && typeof e.dirName === 'string' ? e.dirName.trim() : '';
+        if (n === '' || scopes.has(n)) continue;
+        const s = typeof e.scope === 'string' ? e.scope.trim() : '';
+        scopes.set(n, s === '' ? DEFAULT_SCOPE : s);
+      }
+    }
+  } catch {
+    // missing or unreadable: every intent reads as default
+  }
+  return scopes;
 }
 
 /**

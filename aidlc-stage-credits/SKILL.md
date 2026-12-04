@@ -17,5 +17,6 @@ Show the output as is: do not reword, round or recompute it. It covers all inten
 
 Two more actions, only when the person asks for them:
 
-- `aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force]` prints the same report and writes one export file with the person's figures. Never add `--force` unless the person says to replace an existing file.
-- `aidlc-stage-credits combine <file>...` reads export files from several people and prints a team report per intent. Exit code 2 means some files were skipped: show the warnings.
+- `aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force] [--rates-file <path>]` prints the same report and writes one export file with the person's figures. Never add `--force` unless the person says to replace an existing file.
+- `aidlc-stage-credits combine <file>... [--rates-file <path>]` reads export files from several people and prints a team report per intent. Exit code 2 means some files were skipped: show the warnings.
+- The report starts with a headline line: the estimated hours saved. Hours saved is the manual hours estimate of each stage (from a rates file or the built-in defaults, per intent scope) minus the actual elapsed hours of the stage; it is an estimate and may be negative. Show the headline as is. `report`, `export` and `combine` accept `--rates-file <path>`, which replaces the project's `aidlc/stage-credits-rates.json` and the built-in defaults completely. Never create or change a rates file unless the person asks.

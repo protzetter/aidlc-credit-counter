@@ -6,6 +6,7 @@ import {
   parseExport,
   csvField,
   CSV_COLUMNS,
+  CSV_COLUMNS_V1,
 } from '../src/exportfile.mjs';
 
 const totals = {
@@ -55,15 +56,16 @@ test('BR3.4: an export holds only the allowed fields', () => {
     'tool_version',
     'person',
     'intent',
+    'scope',
     'exported_at',
     'stages',
     'outside',
   ]);
-  assert.deepEqual(Object.keys(exp.stages[0]), ['stage', 'credits']);
+  assert.deepEqual(Object.keys(exp.stages[0]), ['stage', 'credits', 'elapsed_hours']);
   const csv = serializeExport(exp, 'csv').split('\n');
   assert.equal(csv[0], CSV_COLUMNS.join(','));
-  assert.equal(csv[1], '1,1.0.0,ana,i,2026-01-01T00:00:00Z,stage,s,1');
-  assert.equal(csv[2], '1,1.0.0,ana,i,2026-01-01T00:00:00Z,outside,,0');
+  assert.equal(csv[1], '2,1.0.0,ana,i,default,2026-01-01T00:00:00Z,stage,s,1,0');
+  assert.equal(csv[2], '2,1.0.0,ana,i,default,2026-01-01T00:00:00Z,outside,,0,');
 });
 
 test('BR3.5: CSV quotes commas, quotes and line breaks', () => {
@@ -78,7 +80,7 @@ test('BR4.2: each unusable-file reason is rejected', () => {
     ['empty file', '', /empty/],
     ['bad JSON', '{"format_version":', /not valid JSON/],
     ['missing field', JSON.stringify({ ...good(), person: undefined }), /"person" is missing/],
-    ['newer format_version', bad({ format_version: 2 }), /newer than this tool/],
+    ['newer format_version', bad({ format_version: 3 }), /newer than this tool/],
     ['bad exported_at', bad({ exported_at: 'yesterday' }), /exported_at/],
     ['empty person', bad({ person: '   ' }), /person is empty/],
     ['empty intent', bad({ intent: '' }), /intent is empty/],
@@ -109,7 +111,7 @@ test('BR4.2: a usable export is accepted and the person is trimmed', () => {
 });
 
 test('BR4.2: a CSV with a bad credit figure or no outside row is rejected', () => {
-  const head = CSV_COLUMNS.join(',');
+  const head = CSV_COLUMNS_V1.join(',');
   const base = '1,1.0.0,ana,i,2026-01-01T00:00:00Z';
   assert.match(parseExport(`${head}\n${base},stage,a,abc\n${base},outside,,0\n`).reason, /not a number/);
   assert.match(parseExport(`${head}\n${base},outside,,0\n`).reason, /no stage row/);

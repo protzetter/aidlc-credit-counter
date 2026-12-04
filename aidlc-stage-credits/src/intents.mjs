@@ -1,5 +1,6 @@
 // Pure logic for the all-intents report. No file access: the audit texts and the credit records come in.
 import { parseStageWindows } from './lib.mjs';
+import { DEFAULT_SCOPE, resolveHours } from './rates.mjs';
 
 export const OUTSIDE_ANY = 'outside any stage';
 const SUBTOTAL = 'subtotal';
@@ -43,8 +44,103 @@ export function attributeIntents(audits, records) {
   return { rows, outside, total };
 }
 
-/** Plain text table: intent, stage, credits (3 decimals), then the outside line and the total. */
-export function formatIntentsReport(totals) {
+const HOUR_MS = 3600000;
+
+/** Elapsed hours per stage: the sum of its stage windows. @returns {Map<string,number>} */
+export function stageElapsedHours(windows) {
+  const out = new Map();
+  for (const w of windows) out.set(w.stage, (out.get(w.stage) ?? 0) + (w.end - w.start) / HOUR_MS);
+  return out;
+}
+
+/**
+ * Manual, actual and saved hours per intent and stage (saved = manual - actual; may be negative).
+ * Windows come from `parseStageWindows(text)` with no `now`, so an open window ends at that audit's
+ * last time, as for credits. Rows come in the same order as `attributeIntents`.
+ * @param {{intent:string,text:string}[]} audits
+ * @param {Map<string,string>|Record<string,string>} scopes intent name to scope (missing = default)
+ * @param {object} rates from `loadRates`
+ * @returns {{rows:{intent:string,scope:string,stage:string,manual:number,actual:number,saved:number,noRate:boolean}[],
+ *            total:{manual:number,actual:number,saved:number,noRateCount:number}}}
+ */
+export function computeHours(audits, scopes, rates) {
+  const rows = [];
+  for (const a of audits) {
+    const scope = (scopes instanceof Map ? scopes.get(a.intent) : scopes[a.intent]) || DEFAULT_SCOPE;
+    for (const [stage, actual] of stageElapsedHours(parseStageWindows(a.text))) {
+      const { hours, noRate } = resolveHours(rates, scope, stage);
+      rows.push({ intent: a.intent, scope, stage, manual: hours, actual, saved: hours - actual, noRate });
+    }
+  }
+  const total = { manual: 0, actual: 0, saved: 0, noRateCount: 0 };
+  for (const r of rows) {
+    total.manual += r.manual;
+    total.actual += r.actual;
+    total.saved += r.saved;
+    if (r.noRate) total.noRateCount++;
+  }
+  return { rows, total };
+}
+
+const h2 = (n) => n.toFixed(2);
+
+/** The headline line: overall estimated hours saved, with a note when stages had no rate. */
+export function hoursHeadline(total) {
+  let s = `Estimated hours saved: ${h2(total.saved)} h (manual ${h2(total.manual)} h minus actual ${h2(total.actual)} h; an estimate).`;
+  if (total.noRateCount > 0) {
+    s += ` Leaves out ${total.noRateCount} stage${total.noRateCount === 1 ? '' : 's'} without a rate.`;
+  }
+  return s;
+}
+
+function formatWithHours(totals, hours) {
+  const key = (i, s) => JSON.stringify([i, s]);
+  const byKey = new Map(hours.rows.map((r) => [key(r.intent, r.stage), r]));
+  const manualText = (r) => (r.noRate ? `${h2(r.manual)} no rate` : h2(r.manual));
+  const cells = (r) => [r.credits.toFixed(3), r.h ? manualText(r.h) : '', r.h ? h2(r.h.actual) : '', r.h ? h2(r.h.saved) : ''];
+  const groups = [];
+  for (const r of totals.rows) {
+    const last = groups[groups.length - 1];
+    const row = { ...r, h: byKey.get(key(r.intent, r.stage)) };
+    if (last && last.intent === r.intent) last.rows.push(row);
+    else groups.push({ intent: r.intent, rows: [row] });
+  }
+  const sum = (rows, f) => rows.reduce((s, r) => s + (r.h ? f(r.h) : 0), 0);
+  const body = [];
+  const addGroupTotal = (label, credits, m, a, s) => ({ intent: '', stage: label, cells: [credits.toFixed(3), h2(m), h2(a), h2(s)] });
+  for (const g of groups) {
+    g.rows.forEach((r, i) => body.push({ intent: i === 0 ? g.intent : '', stage: r.stage, cells: cells(r) }));
+    body.push(
+      addGroupTotal(
+        SUBTOTAL,
+        g.rows.reduce((s, r) => s + r.credits, 0),
+        sum(g.rows, (x) => x.manual),
+        sum(g.rows, (x) => x.actual),
+        sum(g.rows, (x) => x.saved),
+      ),
+    );
+    body.push(null);
+  }
+  body.push({ intent: '', stage: OUTSIDE_ANY, cells: [totals.outside.toFixed(3), '', '', ''] }, null);
+  body.push(addGroupTotal('TOTAL', totals.total, hours.total.manual, hours.total.actual, hours.total.saved));
+  const head = ['credits', 'manual h', 'actual h', 'saved h'];
+  const w1 = Math.max('intent'.length, ...totals.rows.map((r) => r.intent.length));
+  const w2 = Math.max('stage'.length, OUTSIDE_ANY.length, SUBTOTAL.length, 'TOTAL'.length, ...totals.rows.map((r) => r.stage.length));
+  const w = head.map((t, i) => Math.max(t.length, ...body.filter(Boolean).map((r) => r.cells[i].length)));
+  const line = (a, b, c) => `${a.padEnd(w1)}  ${b.padEnd(w2)}  ${c.map((x, i) => x.padStart(w[i])).join('  ')}`.trimEnd();
+  const rule = line('-'.repeat(w1), '-'.repeat(w2), w.map((n) => '-'.repeat(n)));
+  const out = [line('intent', 'stage', head), rule];
+  for (const r of body) out.push(r === null ? rule : line(r.intent, r.stage, r.cells));
+  return out.join('\n');
+}
+
+/**
+ * Plain text table: intent, stage, credits (3 decimals), then the outside line and the total.
+ * With `hours` (from `computeHours`) the manual, actual and saved hour columns are added, with a
+ * subtotal per intent and a total; the caller prints `hoursHeadline` above the table.
+ */
+export function formatIntentsReport(totals, hours) {
+  if (hours) return formatWithHours(totals, hours);
   const w1 = Math.max('intent'.length, ...totals.rows.map((r) => r.intent.length));
   const w2 = Math.max(
     'stage'.length,

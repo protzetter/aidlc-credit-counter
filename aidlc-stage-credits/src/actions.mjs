@@ -5,8 +5,15 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { resolve } from 'node:path';
 import { OUTSIDE, attribute, formatReport, parseStageWindows } from './lib.mjs';
+import { DEFAULT_SCOPE, loadRates, resolveHours } from './rates.mjs';
 import { buildExport, parseExport, serializeExport } from './exportfile.mjs';
-import { attributeIntents, formatIntentsReport } from './intents.mjs';
+import {
+  attributeIntents,
+  computeHours,
+  formatIntentsReport,
+  hoursHeadline,
+  stageElapsedHours,
+} from './intents.mjs';
 import {
   findProjectRoot,
   findSessions,
@@ -18,6 +25,7 @@ import {
   readAudit,
   readCreditRecords,
   readIntentAudits,
+  readIntentScopes,
 } from './project.mjs';
 
 const fail = (message, exitCode = 1) => ({ stdout: '', stderr: message, exitCode });
@@ -27,7 +35,7 @@ const fail = (message, exitCode = 1) => ({ stdout: '', stderr: message, exitCode
  * @returns {{error:string}|{intent:string,sessionCount:number,recordCount:number,
  *            totals:{stages:{stage:string,credits:number}[],outside:number,total:number}}}
  */
-function collectRun({ startDir, sessionsRoot, now }) {
+function collectRun({ startDir, sessionsRoot, now, ratesFile }) {
   const root = findProjectRoot(startDir);
   if (root === null) return { error: `No AI-DLC project found at or above ${startDir}.` };
   if (!folderExists(sessionsRoot)) return { error: `No Kiro data found: ${sessionsRoot} does not exist.` };
@@ -40,8 +48,15 @@ function collectRun({ startDir, sessionsRoot, now }) {
   if (sessions.length === 0) return { error: `No Kiro sessions found for ${root} in ${sessionsRoot}.` };
   const records = readCreditRecords(sessions);
   const windows = parseStageWindows(audit.text, now);
+  const loaded = loadRates({ projectDir: root, ratesFile });
+  if (loaded.error) return { error: loaded.error };
+  const scope = readIntentScopes(root, space).get(intent) ?? DEFAULT_SCOPE;
+  const hours = computeHours([{ intent, text: audit.text }], new Map([[intent, scope]]), loaded.rates);
   return {
     intent,
+    scope,
+    hours,
+    elapsed: stageElapsedHours(parseStageWindows(audit.text)),
     sessionCount: sessions.length,
     recordCount: records.length,
     totals: attribute(windows, records),
@@ -50,8 +65,10 @@ function collectRun({ startDir, sessionsRoot, now }) {
 
 function reportText(run) {
   return (
+    `${hoursHeadline(run.hours.total)}\n` +
     `Intent: ${run.intent}   Sessions: ${run.sessionCount}   Credit records: ${run.recordCount}\n` +
-    formatReport(run.totals)
+    formatReport(run.totals) +
+    `\nHours (estimate): manual ${run.hours.total.manual.toFixed(2)}, actual ${run.hours.total.actual.toFixed(2)}, saved ${run.hours.total.saved.toFixed(2)}`
   );
 }
 
@@ -62,7 +79,7 @@ function reportText(run) {
  * @param {{startDir:string, sessionsRoot:string, intents?:string[], now?:number}} opts
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runReport({ startDir, sessionsRoot, intents = [] }) {
+export function runReport({ startDir, sessionsRoot, intents = [], ratesFile }) {
   const root = findProjectRoot(startDir);
   if (root === null) return fail(`No AI-DLC project found at or above ${startDir}.`);
   if (!folderExists(sessionsRoot)) return fail(`No Kiro data found: ${sessionsRoot} does not exist.`);
@@ -78,15 +95,19 @@ export function runReport({ startDir, sessionsRoot, intents = [] }) {
   if (audits.length === 0) {
     return fail(`No audit file found for any intent in ${intentsDir(root, space)}.`);
   }
+  const loaded = loadRates({ projectDir: root, ratesFile });
+  if (loaded.error) return fail(loaded.error);
   const sessions = findSessions(sessionsRoot, root);
   if (sessions.length === 0) return fail(`No Kiro sessions found for ${root} in ${sessionsRoot}.`);
   const records = readCreditRecords(sessions);
   const totals = attributeIntents(audits, records);
+  const hours = computeHours(audits, readIntentScopes(root, space), loaded.rates);
   const warnings = missing.map((n) => `Warning: intent ${n} has no audit file and is left out.`).join('\n');
   return {
     stdout:
+      `${hoursHeadline(hours.total)}\n` +
       `Intents: ${audits.length}   Sessions: ${sessions.length}   Credit records: ${records.length}\n` +
-      formatIntentsReport(totals),
+      formatIntentsReport(totals, hours),
     stderr: warnings,
     exitCode: 0,
   };
@@ -117,8 +138,9 @@ export function runExport({
   now = Date.now(),
   toolVersion,
   defaultPerson,
+  ratesFile,
 }) {
-  const run = collectRun({ startDir, sessionsRoot, now });
+  const run = collectRun({ startDir, sessionsRoot, now, ratesFile });
   if ('error' in run) return fail(run.error);
   const lower = String(file).toLowerCase();
   const format = lower.endsWith('.json') ? 'json' : lower.endsWith('.csv') ? 'csv' : null;
@@ -131,6 +153,8 @@ export function runExport({
     toolVersion,
     person: name,
     intent: run.intent,
+    scope: run.scope,
+    elapsed: run.elapsed,
     exportedAt: new Date(now).toISOString(),
     totals: run.totals,
   });
@@ -143,6 +167,65 @@ export function runExport({
   return { stdout: `${reportText(run)}\n\nExport written to ${file}`, stderr: '', exitCode: 0 };
 }
 
+const h2 = (n) => n.toFixed(2);
+
+/**
+ * Hours block of the combined report: manual hours from the rates in effect and each v2 export's
+ * scope, actual hours from the export, saved = manual - actual. A v1 export has no scope and no
+ * hours: its figures are blank and it is left out of the totals (FR5.3).
+ */
+function combineHours(byIntent, rates) {
+  const rows = [];
+  let manual = 0;
+  let actual = 0;
+  let noRateCount = 0;
+  let leftOut = 0;
+  for (const intent of [...byIntent.keys()].sort(byText)) {
+    for (const e of byIntent.get(intent).sort((x, y) => byText(x.person, y.person))) {
+      if (e.format_version < 2) {
+        leftOut++;
+        rows.push([intent, e.person, '', '', '', '']);
+        continue;
+      }
+      let m = 0;
+      let a = 0;
+      let flag = '';
+      for (const st of e.stages) {
+        const r = resolveHours(rates, e.scope, st.stage);
+        if (r.noRate) {
+          noRateCount++;
+          flag = ' no rate';
+        }
+        m += r.hours;
+        a += st.elapsed_hours;
+      }
+      manual += m;
+      actual += a;
+      rows.push([intent, e.person, e.scope, h2(m) + flag, h2(a), h2(m - a)]);
+    }
+  }
+  const head = ['intent', 'person', 'scope', 'manual h', 'actual h', 'saved h'];
+  const total = ['', 'TEAM TOTAL', '', h2(manual), h2(actual), h2(manual - actual)];
+  const all = [head, ...rows, total];
+  const w = head.map((_, i) => Math.max(...all.map((r) => r[i].length)));
+  const line = (r) => r.map((c, i) => (i < 3 ? c.padEnd(w[i]) : c.padStart(w[i]))).join('  ');
+  const rule = line(w.map((n) => '-'.repeat(n)));
+  const out = [
+    leftOut === rows.length
+      ? 'Estimated hours saved: not available (no export has hours).'
+      : hoursHeadline({ manual, actual, saved: manual - actual, noRateCount }),
+    line(head),
+    rule,
+    ...rows.map(line),
+    rule,
+    line(total),
+  ];
+  if (leftOut > 0) {
+    out.push(`${leftOut} file${leftOut === 1 ? '' : 's'} left out of the hours figures (v1 exports have no scope or hours).`);
+  }
+  return out.join('\n');
+}
+
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
@@ -151,8 +234,11 @@ const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
  * @param {{startDir:string, files:string[]}} opts
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runCombine({ startDir, files }) {
+export function runCombine({ startDir, files, ratesFile }) {
   if (!files || files.length === 0) return fail('No export files given.');
+  const projectRoot = findProjectRoot(startDir);
+  const loaded = loadRates({ projectDir: projectRoot === null ? undefined : projectRoot, ratesFile });
+  if (loaded.error) return fail(loaded.error);
   const skipped = [];
   const usable = [];
   const seen = new Set();
@@ -230,7 +316,7 @@ export function runCombine({ startDir, files }) {
     ];
     sections.push(out.join('\n'));
   }
-  const parts = [sections.join('\n\n')];
+  const parts = [sections.join('\n\n'), combineHours(byIntent, loaded.rates)];
   if (ignored.length > 0) {
     parts.push(
       ['Ignored (a newer export exists for the same person and intent):']

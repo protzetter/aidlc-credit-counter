@@ -20,7 +20,15 @@
     "slug": "multi-intent-credits",
     "dirName": "261128-multi-intent-credits",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "202cf03f"
+  },
+  {
+    "uuid": "01a222d9-34bb-7959-8eac-cf104463f442",
+    "slug": "hours-saved-estimates",
+    "dirName": "261128-hours-saved-estimates",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "7161fd15"
   }
 ]

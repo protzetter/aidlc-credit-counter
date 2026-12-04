@@ -2,10 +2,10 @@
 import { OUTSIDE } from './lib.mjs';
 
 /** The export format version this tool writes and reads. */
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
-/** CSV header row (BR3.5). */
-export const CSV_COLUMNS = [
+/** CSV header row of the v1 format, still readable. */
+export const CSV_COLUMNS_V1 = [
   'format_version',
   'tool_version',
   'person',
@@ -16,21 +16,35 @@ export const CSV_COLUMNS = [
   'credits',
 ];
 
+/** CSV header row (BR3.5, FR4.2): v2 adds the scope and the elapsed hours. */
+export const CSV_COLUMNS = [
+  'format_version',
+  'tool_version',
+  'person',
+  'intent',
+  'scope',
+  'exported_at',
+  'kind',
+  'stage',
+  'credits',
+  'elapsed_hours',
+];
+
 /**
- * Build an export from a run report. Only the allowed fields are kept; credits stay at full precision.
- * @param {{toolVersion:string, person:string, intent:string, exportedAt:string,
- *          totals:{stages:{stage:string,credits:number}[], outside:number}}} input
- * @returns {{format_version:number,tool_version:string,person:string,intent:string,exported_at:string,
- *            stages:{stage:string,credits:number}[],outside:number}}
+ * Build a v2 export from a run report. Only the allowed fields are kept; credits stay at full precision.
+ * `elapsed` maps stage name to actual elapsed hours (missing = 0); `scope` defaults to "default".
+ * @returns {object}
  */
-export function buildExport({ toolVersion, person, intent, exportedAt, totals }) {
+export function buildExport({ toolVersion, person, intent, scope = 'default', exportedAt, totals, elapsed }) {
+  const hours = (stage) => (elapsed instanceof Map ? elapsed.get(stage) : undefined) ?? 0;
   return {
     format_version: FORMAT_VERSION,
     tool_version: toolVersion,
     person,
     intent,
+    scope,
     exported_at: exportedAt,
-    stages: totals.stages.map((s) => ({ stage: s.stage, credits: s.credits })),
+    stages: totals.stages.map((s) => ({ stage: s.stage, credits: s.credits, elapsed_hours: hours(s.stage) })),
     outside: totals.outside,
   };
 }
@@ -48,11 +62,12 @@ export function csvField(value) {
 
 /** CSV text of an export: one row per stage (kind "stage") and a last row with kind "outside". */
 export function toCsv(exp) {
-  const head = [exp.format_version, exp.tool_version, exp.person, exp.intent, exp.exported_at];
-  const row = (kind, stage, credits) => [...head, kind, stage, credits].map(csvField).join(',');
+  const head = [exp.format_version, exp.tool_version, exp.person, exp.intent, exp.scope, exp.exported_at];
+  const row = (kind, stage, credits, hours) =>
+    [...head, kind, stage, credits, hours].map(csvField).join(',');
   const lines = [CSV_COLUMNS.join(',')];
-  for (const s of exp.stages) lines.push(row('stage', s.stage, s.credits));
-  lines.push(row('outside', '', exp.outside));
+  for (const s of exp.stages) lines.push(row('stage', s.stage, s.credits, s.elapsed_hours));
+  lines.push(row('outside', '', exp.outside, ''));
   return lines.join('\n') + '\n';
 }
 
@@ -117,38 +132,49 @@ const NUMBER_TEXT = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 /** Turn parsed CSV rows into an export object, or return {reason}. */
 function csvToExport(rows) {
   if (rows.length === 0) return { reason: 'the file is empty' };
-  if (rows[0].join(',') !== CSV_COLUMNS.join(',')) return { reason: 'the CSV header row is not the expected one' };
+  const head = rows[0].join(',');
+  const v2 = head === CSV_COLUMNS.join(',');
+  if (!v2 && head !== CSV_COLUMNS_V1.join(',')) return { reason: 'the CSV header row is not the expected one' };
+  const width = v2 ? CSV_COLUMNS.length : CSV_COLUMNS_V1.length;
   const body = rows.slice(1).filter((r) => !(r.length === 1 && r[0] === ''));
   if (body.length === 0) return { reason: 'there is no stage row' };
   let meta = null;
   const stages = [];
   let outside;
   for (const r of body) {
-    if (r.length !== CSV_COLUMNS.length) return { reason: 'a CSV row does not have 8 columns' };
-    const [fv, tv, person, intent, at, kind, stage, credits] = r;
-    const m = [fv, tv, person, intent, at].join('\u0000');
-    if (meta === null) meta = { text: m, fv, tv, person, intent, at };
-    else if (meta.text !== m) return { reason: 'the rows disagree on version, person, intent or time' };
+    if (r.length !== width) return { reason: `a CSV row does not have ${width} columns` };
+    let fv, tv, person, intent, scope, at, kind, stage, credits, hours;
+    if (v2) [fv, tv, person, intent, scope, at, kind, stage, credits, hours] = r;
+    else [fv, tv, person, intent, at, kind, stage, credits] = r;
+    const m = [fv, tv, person, intent, scope, at].join('\u0000');
+    if (meta === null) meta = { text: m, fv, tv, person, intent, scope, at };
+    else if (meta.text !== m) return { reason: 'the rows disagree on version, person, intent, scope or time' };
     if (!NUMBER_TEXT.test(credits.trim())) return { reason: `credits "${credits}" is not a number` };
     const value = Number(credits);
-    if (kind === 'stage') stages.push({ stage, credits: value });
-    else if (kind === 'outside') {
+    if (kind === 'stage') {
+      const s = { stage, credits: value };
+      if (v2) {
+        if (!NUMBER_TEXT.test(hours.trim())) return { reason: `elapsed_hours "${hours}" is not a number` };
+        s.elapsed_hours = Number(hours);
+      }
+      stages.push(s);
+    } else if (kind === 'outside') {
       if (outside !== undefined) return { reason: 'there is more than one outside row' };
       outside = value;
     } else return { reason: `unknown row kind "${kind}"` };
   }
   if (!/^\d+$/.test(meta.fv.trim())) return { reason: 'format_version is not a whole number' };
-  return {
-    value: {
-      format_version: Number(meta.fv),
-      tool_version: meta.tv,
-      person: meta.person,
-      intent: meta.intent,
-      exported_at: meta.at,
-      stages,
-      outside,
-    },
+  const value = {
+    format_version: Number(meta.fv),
+    tool_version: meta.tv,
+    person: meta.person,
+    intent: meta.intent,
+    exported_at: meta.at,
+    stages,
+    outside,
   };
+  if (v2) value.scope = meta.scope;
+  return { value };
 }
 
 const isNumber = (n) => typeof n === 'number' && Number.isFinite(n);
@@ -172,6 +198,10 @@ export function exportProblem(e) {
   }
   if (typeof e.person !== 'string' || e.person.trim() === '') return 'person is empty';
   if (typeof e.intent !== 'string' || e.intent.trim() === '') return 'intent is empty';
+  const v2 = e.format_version >= 2;
+  if (v2 && (typeof e.scope !== 'string' || e.scope.trim() === '')) {
+    return e.scope === undefined || e.scope === null ? 'required field "scope" is missing' : 'scope is empty';
+  }
   if (!Array.isArray(e.stages)) return 'stages is not a list';
   if (e.stages.length === 0) return 'there is no stage row';
   const seen = new Set();
@@ -184,6 +214,10 @@ export function exportProblem(e) {
     seen.add(s.stage);
     if (!isNumber(s.credits)) return `credits of stage "${s.stage}" is not a number`;
     if (s.credits < 0) return `credits of stage "${s.stage}" is negative`;
+    if (v2) {
+      if (!isNumber(s.elapsed_hours)) return `elapsed_hours of stage "${s.stage}" is not a number`;
+      if (s.elapsed_hours < 0) return `elapsed_hours of stage "${s.stage}" is negative`;
+    }
   }
   if (!isNumber(e.outside)) return 'outside credits is not a number';
   if (e.outside < 0) return 'outside credits is negative';
@@ -214,15 +248,32 @@ export function parseExport(text) {
   }
   const problem = exportProblem(obj);
   if (problem) return { reason: problem };
-  return {
-    export: {
-      format_version: obj.format_version,
-      tool_version: obj.tool_version,
-      person: obj.person.trim(),
-      intent: obj.intent,
-      exported_at: obj.exported_at,
-      stages: obj.stages.map((s) => ({ stage: s.stage, credits: s.credits })),
-      outside: obj.outside,
-    },
+  const v2 = obj.format_version >= 2;
+  const out = {
+    format_version: obj.format_version,
+    tool_version: obj.tool_version,
+    person: obj.person.trim(),
+    intent: obj.intent,
+    exported_at: obj.exported_at,
+    stages: obj.stages.map((s) =>
+      v2 ? { stage: s.stage, credits: s.credits, elapsed_hours: s.elapsed_hours } : { stage: s.stage, credits: s.credits },
+    ),
+    outside: obj.outside,
   };
+  if (v2) {
+    // Same key order as buildExport, so a round trip gives equal objects.
+    return {
+      export: {
+        format_version: out.format_version,
+        tool_version: out.tool_version,
+        person: out.person,
+        intent: out.intent,
+        scope: obj.scope,
+        exported_at: out.exported_at,
+        stages: out.stages,
+        outside: out.outside,
+      },
+    };
+  }
+  return { export: out };
 }

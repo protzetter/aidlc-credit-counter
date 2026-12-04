@@ -22,4 +22,4 @@ B. Version 1.1.1: a small fix of how the table looks
 C. Not yet defined
 X. Other (please specify)
 
-[Answer]:
+[Answer]: A
