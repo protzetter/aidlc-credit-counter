@@ -2,41 +2,42 @@
 
 ## Run Record
 
-- Date: 2026-11-28
-- Commit: f7de3cf0e00d90a163bab8ff9eedaa85d6842bcc
+- Date: 2026-11-22
+- Commit: 5dddda6a1c7a4454e1b0ea0ffce42ffd7cf430c5
 
 ## Scope of Analysis
 
 ```yaml
 scope_version: 1
 kind: partial
-intent: hours-saved-estimates
-fingerprint: f5b4167298ca5b401705cef228d0499610701a15
+intent: content-adjusted-hours
+fingerprint: 9f33a5cefaebdd11f19ba8050f5c39430cb0f2fd
 analyzed:
   paths:
-    - aidlc-stage-credits/src/
-    - aidlc-stage-credits/test/
+    - aidlc-stage-credits/
   components:
     - lib.mjs
     - intents.mjs
+    - rates.mjs
+    - complexity.mjs
     - project.mjs
     - exportfile.mjs
     - actions.mjs
     - cli.mjs
+    - aidlc-stage-credits.mjs
     - actions.test.mjs
     - cli.test.mjs
+    - complexity.test.mjs
     - credits.test.mjs
     - exportfile.test.mjs
     - figures.test.mjs
+    - hours.test.mjs
     - intents.test.mjs
     - project.test.mjs
 shallow:
   paths:
     - ./
-    - aidlc-stage-credits/bin/
-    - aidlc-stage-credits/package.json
-    - aidlc-stage-credits/README.md
-    - aidlc-stage-credits/SKILL.md
+    - aidlc-stage-credits/test/fixtures/real-sample/
     - aidlc/spaces/default/intents/intents.json
     - .github/workflows/
 ```

@@ -1,7 +1,9 @@
 // Data access: find the AI-DLC project, its active space and intent, the audit text and the Kiro sessions.
 // Read-only. Every function takes its folders as input (no use of the real home folder here).
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { PROJECT_ADJUST_FILE, parseAdjustments } from './adjust.mjs';
 import { parseCreditRecords, selectSessions } from './lib.mjs';
 import { DEFAULT_SCOPE } from './rates.mjs';
 
@@ -135,6 +137,23 @@ export function readIntentScopes(projectRoot, space) {
 }
 
 /**
+ * Number of requirement IDs in the intent's `inception/requirements-analysis/traceability.json`
+ * (the length of its `ids` list). A missing or unreadable file, bad JSON or no ids gives null:
+ * the intent has no complexity.
+ * @returns {number|null}
+ */
+export function readRequirementIdCount(projectRoot, space, intent) {
+  try {
+    const file = join(intentsDir(projectRoot, space), intent, 'inception', 'requirements-analysis', 'traceability.json');
+    const obj = JSON.parse(readFileSync(file, 'utf8'));
+    const ids = obj && Array.isArray(obj.ids) ? obj.ids.length : 0;
+    return ids > 0 ? ids : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Audit text of each named intent. An intent with no audit file goes to `missing`.
  * @returns {{audits:{intent:string,text:string}[], missing:string[]}}
  */
@@ -202,6 +221,99 @@ export function readCreditRecords(sessions) {
     }
   }
   return records;
+}
+
+/**
+ * The adjustments in effect (FR2.1): `adjustFile` when given, else `aidlc/stage-credits-adjustments.json`
+ * when it exists, else none. An unreadable or invalid file is an error, never skipped (FR2.5).
+ * @returns {{adjustments:Map<string,Map<string,{multiplier:number}>>|null}|{error:string}}
+ */
+export function loadAdjustments({ projectDir, adjustFile }) {
+  const base = projectDir === undefined ? process.cwd() : projectDir;
+  const given = adjustFile !== undefined;
+  const label = given ? adjustFile : PROJECT_ADJUST_FILE;
+  const path = given ? resolve(base, adjustFile) : join(base, PROJECT_ADJUST_FILE);
+  let text;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (err) {
+    if (!given && err && err.code === 'ENOENT') return { adjustments: null };
+    return { error: `Adjustments file ${label} cannot be read.` };
+  }
+  const r = parseAdjustments(text, label);
+  return r.error ? r : { adjustments: r.adjustments };
+}
+
+function listFilesUnder(dir, base, out) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return;
+    throw err;
+  }
+  for (const e of entries) {
+    if (e.name.startsWith('.aidlc-')) continue;
+    const p = join(dir, e.name);
+    if (e.isDirectory()) listFilesUnder(p, base, out);
+    else if (e.isFile()) out.push(relative(base, p).split(sep).join('/'));
+  }
+}
+
+/**
+ * Regular files of a stage in an intent folder (FR4.2a): everything under `<phase>/<stage>/` and
+ * `construction/<unit>/<stage>/`, relative to the intent folder, sorted. Folders starting with
+ * `.aidlc-` are skipped. Throws on a read error other than a missing folder.
+ * @returns {string[]}
+ */
+export function stageArtifactFiles(intentDirPath, stage) {
+  const out = [];
+  let tops;
+  try {
+    tops = readdirSync(intentDirPath, { withFileTypes: true });
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return [];
+    throw err;
+  }
+  for (const t of tops) {
+    if (!t.isDirectory() || t.name.startsWith('.aidlc-')) continue;
+    listFilesUnder(join(intentDirPath, t.name, stage), intentDirPath, out);
+    if (t.name === 'construction') {
+      for (const u of readdirSync(join(intentDirPath, t.name), { withFileTypes: true })) {
+        if (u.isDirectory() && !u.name.startsWith('.aidlc-') && u.name !== stage) {
+          listFilesUnder(join(intentDirPath, t.name, u.name, stage), intentDirPath, out);
+        }
+      }
+    }
+  }
+  return out.sort();
+}
+
+/**
+ * Commits of the project whose commit time `t` satisfies `start <= t < end` (FR4.2b). `start` and
+ * `end` are milliseconds, as in the stage windows. Runs `git log` with fixed arguments and no shell.
+ * When git fails or the folder is not a repository the list is empty and `warning` says why (FR4.3).
+ * @returns {{commits:string[], warning?:string}}
+ */
+export function commitsInWindow(projectDir, start, end) {
+  let text;
+  try {
+    text = execFileSync('git', ['log', '--format=%H %ct'], {
+      cwd: projectDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (err) {
+    const why = err && err.code === 'ENOENT' ? 'git is not available' : 'not a git repository or git failed';
+    return { commits: [], warning: `Cannot read git history: ${why}.` };
+  }
+  const commits = [];
+  for (const line of text.split('\n')) {
+    const [hash, ct] = line.trim().split(' ');
+    const t = Number(ct) * 1000;
+    if (hash && Number.isFinite(t) && t >= start && t < end) commits.push(hash);
+  }
+  return { commits };
 }
 
 /** True when the folder exists. */

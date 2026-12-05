@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runReport, runExport, runCombine } from '../src/actions.mjs';
+import { runReport, runExport, runCombine, runArtifacts } from '../src/actions.mjs';
 import { parseExport } from '../src/exportfile.mjs';
 
 const NOW = Date.parse('2026-01-01T11:00:00Z');
@@ -66,7 +66,7 @@ test('FR1: report prints one combined table for all intents and exits 0', () => 
     assert.equal(r.exitCode, 0);
     assert.equal(r.stderr, '');
     assert.match(r.stdout, /\nIntents: 1 {3}Sessions: 1 {3}Credit records: 3\n/);
-    assert.match(r.stdout, /i-1\s+alpha\s+1\.500/);
+    assert.match(r.stdout, /i-1 \(no complexity\)\s+alpha\s+1\.500/);
     // beta is still open: with no `now`, it ends at the audit's last time, so its record is outside.
     assert.match(r.stdout, /^ +beta +0\.000 /m);
     assert.match(r.stdout, /^ +subtotal +1\.500 /m);
@@ -98,8 +98,8 @@ test('FR1/FR2: all intents by default; --intent narrows; the intents option is r
     addSecondIntent(f);
     const all = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot });
     assert.match(all.stdout, /\nIntents: 2 /);
-    assert.match(all.stdout, /i-1\s+alpha\s+1\.500/);
-    assert.match(all.stdout, /i-2\s+gamma\s+2\.000/);
+    assert.match(all.stdout, /i-1 \(no complexity\)\s+alpha\s+1\.500/);
+    assert.match(all.stdout, /i-2 \(no complexity\)\s+gamma\s+2\.000/);
     assert.match(all.stdout, /^ +subtotal +2\.000 /m);
     assert.match(all.stdout, /outside any stage\s+0\.250/);
     assert.match(all.stdout, /TOTAL\s+3\.750/);
@@ -107,7 +107,7 @@ test('FR1/FR2: all intents by default; --intent narrows; the intents option is r
     const one = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, intents: ['i-2'] });
     assert.match(one.stdout, /\nIntents: 1 /);
     assert.doesNotMatch(one.stdout, /i-1/);
-    assert.match(one.stdout, /i-2\s+gamma\s+2\.000/);
+    assert.match(one.stdout, /i-2 \(no complexity\)\s+gamma\s+2\.000/);
 
     const both = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, intents: ['i-2', 'i-1'] });
     assert.match(both.stdout, /\nIntents: 2 /);
@@ -261,8 +261,8 @@ test('FR3.1/BR3.1/BR8.1: export writes only the named file; report and combine w
     assert.equal(exp.intent, 'i-1');
     assert.equal(exp.exported_at, '2026-01-01T11:00:00.000Z');
     assert.deepEqual(exp.stages, [
-      { stage: 'alpha', credits: 1.5, elapsed_hours: 600000 / 3600000 },
-      { stage: 'beta', credits: 2, elapsed_hours: 0 },
+      { stage: 'alpha', credits: 1.5, elapsed_hours: 600000 / 3600000, multiplier: 1 },
+      { stage: 'beta', credits: 2, elapsed_hours: 0, multiplier: 1 },
     ]);
     assert.equal(exp.outside, 0.25);
 
@@ -288,8 +288,8 @@ test('FR3.1: the export format follows the file ending (.csv)', () => {
     });
     assert.equal(r.exitCode, 0);
     const text = readFileSync(join(f.root, 'out.csv'), 'utf8');
-    assert.match(text, /^format_version,tool_version,person,intent,scope,exported_at,kind,stage,credits,elapsed_hours\n/);
-    assert.match(text, /,outside,,0\.25,\n$/);
+    assert.match(text, /^format_version,tool_version,person,intent,scope,complexity,exported_at,kind,stage,credits,elapsed_hours,multiplier\n/);
+    assert.match(text, /,outside,,0\.25,,\n$/);
   } finally {
     f.cleanup();
   }
@@ -434,6 +434,138 @@ test('BR4.4/BR4.5/BR4.6: intents stay apart, names are exact, rows are ordered a
     ]);
     assert.match(first, /TEAM TOTAL\s+20\.750/);
     assert.match(second, /TEAM TOTAL\s+7\.000/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+// ---- content-adjusted hours ----
+const RATES = JSON.stringify({ poc: { stages: { alpha: 4 } }, default: { default: 1 } });
+const ADJ = (m) => JSON.stringify({ format_version: 1, intents: { 'i-1': { alpha: { multiplier: m, basis: ['x.md'] } } } });
+function withAdjust(f, text) {
+  put(join(f.root, 'aidlc', 'stage-credits-adjustments.json'), text);
+  put(join(f.root, 'rates.json'), RATES);
+  put(
+    join(f.root, 'aidlc', 'spaces', 'default', 'intents', 'intents.json'),
+    JSON.stringify([{ dirName: 'i-1', scope: 'poc' }]),
+  );
+}
+
+test('FR5.1/FR7.1: report with an adjustments file shows the adjusted columns and headline', () => {
+  const f = fixture();
+  try {
+    withAdjust(f, ADJ(1.5));
+    const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'rates.json' });
+    assert.equal(r.exitCode, 0);
+    assert.match(r.stdout, /adj manual h +adj saved h/);
+    assert.match(r.stdout, /alpha[^\n]* 4\.00 [^\n]* 6\.00 +5\.83$/m);
+    assert.match(r.stdout.split('\n')[0], /Adjusted: .* h saved \(manual /);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR3.3: --no-llm-adjust ignores an invalid adjustments file and uses multiplier 1', () => {
+  const f = fixture();
+  try {
+    withAdjust(f, '{oops');
+    const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'rates.json', noAdjust: true });
+    assert.equal(r.exitCode, 0);
+    assert.doesNotMatch(r.stdout + r.stderr, /not valid JSON|Adjustments file/);
+    assert.match(r.stdout, /alpha[^\n]* 4\.00 [^\n]* 4\.00 +3\.83$/m);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR2.5: an invalid adjustments file exits 1 and names the file', () => {
+  const f = fixture();
+  try {
+    withAdjust(f, '{oops');
+    for (const run of [runReport, runExport]) {
+      const r = run({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'rates.json', file: 'o.json', person: 'ana', toolVersion: '1' });
+      assert.equal(r.exitCode, 1);
+      assert.match(r.stderr, /Adjustments file aidlc\/stage-credits-adjustments\.json is not valid JSON/);
+      assert.equal(r.stdout, '');
+    }
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR6.1/FR1.1: export carries the clamped multiplier per stage', () => {
+  const f = fixture();
+  try {
+    withAdjust(f, ADJ(9));
+    const r = runExport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'rates.json', file: 'o.json', person: 'ana', now: NOW, toolVersion: '1.5.0' });
+    assert.equal(r.exitCode, 0);
+    assert.match(r.stdout, /adjusted manual 17\.00/);
+    const exp = parseExport(readFileSync(join(f.root, 'o.json'), 'utf8')).export;
+    assert.equal(exp.format_version, 4);
+    assert.deepEqual(exp.stages.map((s) => s.multiplier), [4, 1]);
+    assert.doesNotMatch(readFileSync(join(f.root, 'o.json'), 'utf8'), /x\.md|basis/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+function combineFiles(t) {
+  const e = (version, person, mult) =>
+    JSON.stringify({
+      format_version: version,
+      tool_version: '1',
+      person,
+      intent: 'i',
+      scope: 'poc',
+      ...(version >= 3 ? { complexity: '' } : {}),
+      exported_at: '2026-01-01T00:00:00Z',
+      stages: [{ stage: 'alpha', credits: 1, elapsed_hours: 1, ...(version >= 4 ? { multiplier: mult } : {}) }],
+      outside: 0,
+    });
+  put(join(t.root, 'a.json'), e(4, 'ana', 2));
+  put(join(t.root, 'b.json'), e(3, 'bob', 0));
+  put(join(t.root, 'rates.json'), JSON.stringify({ poc: { stages: { alpha: 10 } } }));
+}
+
+test('FR6.2: combine of a v4 and a v3 export shows adjusted figures, multiplier 1 for v3', () => {
+  const f = fixture();
+  try {
+    combineFiles(f);
+    const r = runCombine({ startDir: f.root, files: ['a.json', 'b.json'], ratesFile: 'rates.json' });
+    assert.equal(r.exitCode, 0);
+    assert.match(r.stdout, /adj manual h +adj saved h/);
+    assert.match(r.stdout, /^i +ana +poc +no complexity +10\.00 +1\.00 +9\.00 +20\.00 +19\.00$/m);
+    assert.match(r.stdout, /^i +bob +poc +no complexity +10\.00 +1\.00 +9\.00 +10\.00 +9\.00$/m);
+    assert.match(r.stdout, /^ +TEAM TOTAL +20\.00 +2\.00 +18\.00 +30\.00 +28\.00$/m);
+    assert.match(r.stdout, /Adjusted: 28\.00 h saved \(manual 30\.00 h\)/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR6.3: combine with --no-llm-adjust uses multiplier 1', () => {
+  const f = fixture();
+  try {
+    combineFiles(f);
+    const r = runCombine({ startDir: f.root, files: ['a.json', 'b.json'], ratesFile: 'rates.json', noAdjust: true });
+    assert.match(r.stdout, /^ +TEAM TOTAL +20\.00 +2\.00 +18\.00 +20\.00 +18\.00$/m);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR4.1/FR4.3/NFR5: artifacts lists stage files, says no readable artifact for an empty stage, writes nothing', () => {
+  const f = fixture();
+  try {
+    put(join(f.root, 'aidlc', 'spaces', 'default', 'intents', 'i-1', 'inception', 'alpha', 'doc.md'), 'x');
+    const before = snapshot(f.base);
+    const r = runArtifacts({ startDir: f.root });
+    assert.equal(r.exitCode, 0);
+    assert.match(r.stdout, /^Intent: i-1$/m);
+    assert.match(r.stdout, /Stage: alpha\n {2}files:\n {4}inception\/alpha\/doc\.md/);
+    assert.match(r.stdout, /Stage: beta\n {2}no readable artifact/);
+    assert.deepEqual(snapshot(f.base), before);
+    assert.equal(runArtifacts({ startDir: f.root, intents: ['nope'] }).exitCode, 1);
   } finally {
     f.cleanup();
   }

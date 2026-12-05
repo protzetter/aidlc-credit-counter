@@ -3,9 +3,11 @@
 // file, the one the person names (BR3.1, BR8.1).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
+import { applyAdjustments } from './adjust.mjs';
 import { OUTSIDE, attribute, formatReport, parseStageWindows } from './lib.mjs';
 import { DEFAULT_SCOPE, loadRates, resolveHours } from './rates.mjs';
+import { complexityPoints, levelFor } from './complexity.mjs';
 import { buildExport, parseExport, serializeExport } from './exportfile.mjs';
 import {
   attributeIntents,
@@ -16,26 +18,51 @@ import {
 } from './intents.mjs';
 import {
   findProjectRoot,
+  commitsInWindow,
   findSessions,
   folderExists,
   intentsDir,
   listIntents,
+  loadAdjustments,
   readActiveIntent,
   readActiveSpace,
   readAudit,
   readCreditRecords,
   readIntentAudits,
   readIntentScopes,
+  readRequirementIdCount,
+  stageArtifactFiles,
 } from './project.mjs';
 
 const fail = (message, exitCode = 1) => ({ stdout: '', stderr: message, exitCode });
+
+/**
+ * Apply the adjustments to computed hours (FR1.2, FR2.1, FR3.3). With `noAdjust` the file is not read
+ * and every multiplier is 1. A bad file is an error (FR2.5); unmatched entries are warnings (FR2.6).
+ * @returns {{hours:object, warnings:string[]}|{error:string}}
+ */
+function adjustHours(root, hours, { adjustFile, noAdjust }) {
+  if (noAdjust) return asHours(applyAdjustments(hours, null));
+  const loaded = loadAdjustments({ projectDir: root, adjustFile });
+  if (loaded.error) return { error: loaded.error };
+  return asHours(applyAdjustments(hours, loaded.adjustments));
+}
+
+const asHours = (a) => ({ hours: { rows: a.rows, total: a.total }, warnings: a.warnings });
+
+/** Complexity level of an intent (FR1), or null when it has no requirement IDs to count. */
+function levelOfIntent(root, space, intent, auditText, limits) {
+  const ids = readRequirementIdCount(root, space, intent);
+  if (ids === null) return null;
+  return levelFor(complexityPoints(parseStageWindows(auditText), ids), limits);
+}
 
 /**
  * Steps 1 to 6 of the report workflow: find the project, read the data, add up the credits.
  * @returns {{error:string}|{intent:string,sessionCount:number,recordCount:number,
  *            totals:{stages:{stage:string,credits:number}[],outside:number,total:number}}}
  */
-function collectRun({ startDir, sessionsRoot, now, ratesFile }) {
+function collectRun({ startDir, sessionsRoot, now, ratesFile, adjustFile, noAdjust }) {
   const root = findProjectRoot(startDir);
   if (root === null) return { error: `No AI-DLC project found at or above ${startDir}.` };
   if (!folderExists(sessionsRoot)) return { error: `No Kiro data found: ${sessionsRoot} does not exist.` };
@@ -51,11 +78,21 @@ function collectRun({ startDir, sessionsRoot, now, ratesFile }) {
   const loaded = loadRates({ projectDir: root, ratesFile });
   if (loaded.error) return { error: loaded.error };
   const scope = readIntentScopes(root, space).get(intent) ?? DEFAULT_SCOPE;
-  const hours = computeHours([{ intent, text: audit.text }], new Map([[intent, scope]]), loaded.rates);
+  const level = levelOfIntent(root, space, intent, audit.text, loaded.limits);
+  const hours = computeHours(
+    [{ intent, text: audit.text }],
+    new Map([[intent, scope]]),
+    loaded.rates,
+    new Map([[intent, level]]),
+  );
+  const adjusted = adjustHours(root, hours, { adjustFile, noAdjust });
+  if (adjusted.error) return { error: adjusted.error };
   return {
     intent,
     scope,
-    hours,
+    level,
+    hours: adjusted.hours,
+    warnings: adjusted.warnings,
     elapsed: stageElapsedHours(parseStageWindows(audit.text)),
     sessionCount: sessions.length,
     recordCount: records.length,
@@ -66,9 +103,10 @@ function collectRun({ startDir, sessionsRoot, now, ratesFile }) {
 function reportText(run) {
   return (
     `${hoursHeadline(run.hours.total)}\n` +
-    `Intent: ${run.intent}   Sessions: ${run.sessionCount}   Credit records: ${run.recordCount}\n` +
+    `Intent: ${run.intent} (${run.level ?? 'no complexity'})   Sessions: ${run.sessionCount}   Credit records: ${run.recordCount}\n` +
     formatReport(run.totals) +
-    `\nHours (estimate): manual ${run.hours.total.manual.toFixed(2)}, actual ${run.hours.total.actual.toFixed(2)}, saved ${run.hours.total.saved.toFixed(2)}`
+    `\nHours (estimate): manual ${run.hours.total.manual.toFixed(2)}, actual ${run.hours.total.actual.toFixed(2)}, saved ${run.hours.total.saved.toFixed(2)}; ` +
+    `adjusted manual ${run.hours.total.adjManual.toFixed(2)}, adjusted saved ${run.hours.total.adjSaved.toFixed(2)}`
   );
 }
 
@@ -79,7 +117,7 @@ function reportText(run) {
  * @param {{startDir:string, sessionsRoot:string, intents?:string[], now?:number}} opts
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runReport({ startDir, sessionsRoot, intents = [], ratesFile }) {
+export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adjustFile, noAdjust = false }) {
   const root = findProjectRoot(startDir);
   if (root === null) return fail(`No AI-DLC project found at or above ${startDir}.`);
   if (!folderExists(sessionsRoot)) return fail(`No Kiro data found: ${sessionsRoot} does not exist.`);
@@ -101,8 +139,15 @@ export function runReport({ startDir, sessionsRoot, intents = [], ratesFile }) {
   if (sessions.length === 0) return fail(`No Kiro sessions found for ${root} in ${sessionsRoot}.`);
   const records = readCreditRecords(sessions);
   const totals = attributeIntents(audits, records);
-  const hours = computeHours(audits, readIntentScopes(root, space), loaded.rates);
-  const warnings = missing.map((n) => `Warning: intent ${n} has no audit file and is left out.`).join('\n');
+  const levels = new Map(audits.map((a) => [a.intent, levelOfIntent(root, space, a.intent, a.text, loaded.limits)]));
+  const computed = computeHours(audits, readIntentScopes(root, space), loaded.rates, levels);
+  const adjusted = adjustHours(root, computed, { adjustFile, noAdjust });
+  if (adjusted.error) return fail(adjusted.error);
+  const hours = adjusted.hours;
+  const warnings = [
+    ...missing.map((n) => `Warning: intent ${n} has no audit file and is left out.`),
+    ...adjusted.warnings,
+  ].join('\n');
   return {
     stdout:
       `${hoursHeadline(hours.total)}\n` +
@@ -139,8 +184,10 @@ export function runExport({
   toolVersion,
   defaultPerson,
   ratesFile,
+  adjustFile,
+  noAdjust = false,
 }) {
-  const run = collectRun({ startDir, sessionsRoot, now, ratesFile });
+  const run = collectRun({ startDir, sessionsRoot, now, ratesFile, adjustFile, noAdjust });
   if ('error' in run) return fail(run.error);
   const lower = String(file).toLowerCase();
   const format = lower.endsWith('.json') ? 'json' : lower.endsWith('.csv') ? 'csv' : null;
@@ -154,7 +201,9 @@ export function runExport({
     person: name,
     intent: run.intent,
     scope: run.scope,
+    complexity: run.level ?? '',
     elapsed: run.elapsed,
+    multipliers: new Map(run.hours.rows.map((r) => [r.stage, r.multiplier])),
     exportedAt: new Date(now).toISOString(),
     totals: run.totals,
   });
@@ -164,56 +213,73 @@ export function runExport({
     if (err && err.code === 'EEXIST') return fail(`${file} exists; use --force to replace it.`);
     return fail(`Cannot write ${file}: ${err && err.message ? err.message : err}`);
   }
-  return { stdout: `${reportText(run)}\n\nExport written to ${file}`, stderr: '', exitCode: 0 };
+  return { stdout: `${reportText(run)}\n\nExport written to ${file}`, stderr: run.warnings.join('\n'), exitCode: 0 };
 }
 
 const h2 = (n) => n.toFixed(2);
 
 /**
- * Hours block of the combined report: manual hours from the rates in effect and each v2 export's
- * scope, actual hours from the export, saved = manual - actual. A v1 export has no scope and no
+ * Hours block of the combined report: manual hours from the rates in effect and each export's
+ * scope and (v3) complexity level, actual hours from the export, saved = manual - actual. A v2 export
+ * or a v3 one with an empty level has no complexity (medium figures). A v1 export has no scope and no
  * hours: its figures are blank and it is left out of the totals (FR5.3).
  */
-function combineHours(byIntent, rates) {
+function combineHours(byIntent, rates, noAdjust = false) {
   const rows = [];
   let manual = 0;
+  let adjManual = 0;
   let actual = 0;
   let noRateCount = 0;
+  let noComplexityCount = 0;
   let leftOut = 0;
   for (const intent of [...byIntent.keys()].sort(byText)) {
     for (const e of byIntent.get(intent).sort((x, y) => byText(x.person, y.person))) {
       if (e.format_version < 2) {
         leftOut++;
-        rows.push([intent, e.person, '', '', '', '']);
+        rows.push([intent, e.person, '', '', '', '', '', '', '']);
         continue;
       }
+      const level = e.format_version >= 3 && e.complexity ? e.complexity : null;
+      if (level === null) noComplexityCount++;
       let m = 0;
+      let am = 0;
       let a = 0;
       let flag = '';
       for (const st of e.stages) {
-        const r = resolveHours(rates, e.scope, st.stage);
+        const r = resolveHours(rates, e.scope, st.stage, level);
         if (r.noRate) {
           noRateCount++;
           flag = ' no rate';
         }
         m += r.hours;
+        // Multiplier from the export (v4; 1 for older files), or 1 with --no-llm-adjust (FR6.2, FR6.3).
+        am += r.hours * (noAdjust ? 1 : (st.multiplier ?? 1));
         a += st.elapsed_hours;
       }
       manual += m;
+      adjManual += am;
       actual += a;
-      rows.push([intent, e.person, e.scope, h2(m) + flag, h2(a), h2(m - a)]);
+      rows.push([intent, e.person, e.scope, level ?? 'no complexity', h2(m) + flag, h2(a), h2(m - a), h2(am), h2(am - a)]);
     }
   }
-  const head = ['intent', 'person', 'scope', 'manual h', 'actual h', 'saved h'];
-  const total = ['', 'TEAM TOTAL', '', h2(manual), h2(actual), h2(manual - actual)];
+  const head = ['intent', 'person', 'scope', 'complexity', 'manual h', 'actual h', 'saved h', 'adj manual h', 'adj saved h'];
+  const total = ['', 'TEAM TOTAL', '', '', h2(manual), h2(actual), h2(manual - actual), h2(adjManual), h2(adjManual - actual)];
   const all = [head, ...rows, total];
   const w = head.map((_, i) => Math.max(...all.map((r) => r[i].length)));
-  const line = (r) => r.map((c, i) => (i < 3 ? c.padEnd(w[i]) : c.padStart(w[i]))).join('  ');
+  const line = (r) => r.map((c, i) => (i < 4 ? c.padEnd(w[i]) : c.padStart(w[i]))).join('  ');
   const rule = line(w.map((n) => '-'.repeat(n)));
   const out = [
     leftOut === rows.length
       ? 'Estimated hours saved: not available (no export has hours).'
-      : hoursHeadline({ manual, actual, saved: manual - actual, noRateCount }),
+      : hoursHeadline({
+          manual,
+          actual,
+          saved: manual - actual,
+          noRateCount,
+          noComplexityCount,
+          adjManual,
+          adjSaved: adjManual - actual,
+        }),
     line(head),
     rule,
     ...rows.map(line),
@@ -234,7 +300,7 @@ const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
  * @param {{startDir:string, files:string[]}} opts
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runCombine({ startDir, files, ratesFile }) {
+export function runCombine({ startDir, files, ratesFile, noAdjust = false }) {
   if (!files || files.length === 0) return fail('No export files given.');
   const projectRoot = findProjectRoot(startDir);
   const loaded = loadRates({ projectDir: projectRoot === null ? undefined : projectRoot, ratesFile });
@@ -316,7 +382,7 @@ export function runCombine({ startDir, files, ratesFile }) {
     ];
     sections.push(out.join('\n'));
   }
-  const parts = [sections.join('\n\n'), combineHours(byIntent, loaded.rates)];
+  const parts = [sections.join('\n\n'), combineHours(byIntent, loaded.rates, noAdjust)];
   if (ignored.length > 0) {
     parts.push(
       ['Ignored (a newer export exists for the same person and intent):']
@@ -325,4 +391,66 @@ export function runCombine({ startDir, files, ratesFile }) {
     );
   }
   return { stdout: parts.join('\n\n'), stderr: warnings, exitCode };
+}
+
+/**
+ * Artifacts action: for each stage of the active intent (or the named ones), list the files in the
+ * stage's folders and the git commits made inside the stage's time windows, so Kiro can judge the
+ * stage's content (FR4.1 to FR4.4). Read-only: writes nothing (NFR5). A stage with neither prints
+ * `no readable artifact`; a git problem is a warning on stderr, never a failure (FR4.3).
+ * @param {{startDir:string, intents?:string[]}} opts
+ * @returns {{stdout:string, stderr:string, exitCode:number}}
+ */
+export function runArtifacts({ startDir, intents = [] }) {
+  const root = findProjectRoot(startDir);
+  if (root === null) return fail(`No AI-DLC project found at or above ${startDir}.`);
+  const space = readActiveSpace(root);
+  let names = intents;
+  if (names.length === 0) {
+    const { intent, file } = readActiveIntent(root, space);
+    if (intent === '') return fail(`No active AI-DLC intent found at ${file}.`);
+    names = [intent];
+  } else {
+    const existing = listIntents(root, space);
+    const unknown = names.filter((n) => !existing.includes(n));
+    if (unknown.length > 0) {
+      return fail(`Unknown intent: ${unknown.join(', ')}. Intents that exist: ${existing.join(', ')}.`);
+    }
+  }
+  const out = [];
+  const warnings = new Set();
+  for (const intent of names) {
+    const audit = readAudit(root, space, intent);
+    if (audit.files.length === 0) {
+      warnings.add(`Warning: intent ${intent} has no audit file and is left out.`);
+      continue;
+    }
+    const intentPath = join(intentsDir(root, space), intent);
+    out.push(`Intent: ${intent}`, `Folder: ${relative(root, intentPath).split(sep).join('/')}`);
+    const byStage = new Map();
+    for (const w of parseStageWindows(audit.text)) {
+      if (!byStage.has(w.stage)) byStage.set(w.stage, []);
+      byStage.get(w.stage).push(w);
+    }
+    for (const [stage, windows] of byStage) {
+      let files = [];
+      try {
+        files = stageArtifactFiles(intentPath, stage);
+      } catch (err) {
+        warnings.add(`Warning: cannot list files of stage ${stage}: ${err && err.message ? err.message : err}`);
+      }
+      const commits = [];
+      for (const w of windows) {
+        const c = commitsInWindow(root, w.start, w.end);
+        if (c.warning) warnings.add(`Warning: ${c.warning}`);
+        for (const h of c.commits) if (!commits.includes(h)) commits.push(h);
+      }
+      out.push('', `Stage: ${stage}`);
+      if (files.length === 0 && commits.length === 0) out.push('  no readable artifact');
+      if (files.length > 0) out.push('  files:', ...files.map((f) => `    ${f}`));
+      if (commits.length > 0) out.push('  commits:', ...commits.map((h) => `    ${h}`));
+    }
+    out.push('');
+  }
+  return { stdout: out.join('\n').trimEnd(), stderr: [...warnings].join('\n'), exitCode: 0 };
 }

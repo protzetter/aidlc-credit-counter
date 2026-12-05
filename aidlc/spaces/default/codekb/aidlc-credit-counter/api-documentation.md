@@ -1,40 +1,33 @@
 # API Documentation
-
 ## External: command line
-`aidlc-stage-credits [report] [--intent <name>]...` (also `--intent=<name>`; an action word is optional before `--intent`), `aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force]`, `aidlc-stage-credits combine <file>...`, `--help` / `-h`. From the source tree: `node aidlc-stage-credits/bin/aidlc-stage-credits.mjs`. No environment variables. No `--rates-file` option exists yet; `report` and `combine` reject any other `--` option (`combine`: "Unknown option"). The project is the nearest folder at or above the current directory that holds `aidlc/`; Kiro data is read from `~/.kiro/sessions`.
-- `report` output (stdout): `Intents: <n>   Sessions: <n>   Credit records: <n>`, then the table `intent | stage | credits` (intent name once per group, a `subtotal` row and a rule per intent, then `outside any stage` and `TOTAL`). Warnings for intents without an audit file go to stderr (exit stays 0).
-- Errors (stderr, exit 1): no project; no sessions folder; no intents; unknown `--intent` name (lists those that exist); no audit file for any intent; no session for the project; unknown action or option (usage text, `USAGE` is matched by tests); `export`: no active intent file or blank, file not `.json`/`.csv`, empty person, file exists without `--force`, write failure.
-- `export` stdout: the single-intent report (`Intent: <folder>   Sessions: ...` plus the `stage | credits` table with `outside a stage`), then `Export written to <file>`.
-- `combine`: exit 2 when any file was skipped (warnings on stderr); exit 1 when no file is named; no report when every file is unusable.
+`aidlc-stage-credits [report] [--intent <name>]... [--rates-file <path>]` (also `--intent=<name>`; an action word is optional before `--intent` or `--rates-file`), `aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force] [--rates-file <path>]`, `aidlc-stage-credits combine <file>... [--rates-file <path>]`, `--help` / `-h`. From the source tree: `node aidlc-stage-credits/bin/aidlc-stage-credits.mjs`. No environment variables. Each branch of `main` has its own option loop; `--rates-file` goes through the shared `ratesOption` helper; `report` rejects any other argument ("Unexpected argument"), `export` and `combine` reject any other `--` option ("Unknown option"). A new option must be added in each branch and in `USAGE` (tests match `USAGE`). The project is the nearest folder at or above the current directory that holds `aidlc/`; Kiro data is read from `~/.kiro/sessions`. No option switches complexity on or off.
+- `report` output (stdout): headline `Estimated hours saved: <h> h (manual <h> h minus actual <h> h; an estimate).` (plus a note when stages have no rate, plus a note when intents have no complexity), `Intents: <n>   Sessions: <n>   Credit records: <n>`, then the table `intent | stage | credits | manual h | actual h | saved h` (intent name once per group with its level in brackets or `(no complexity)`, a `subtotal` row and a rule per intent, then `outside any stage` and `TOTAL`). Warnings for intents without an audit file go to stderr (exit stays 0).
+- Errors (stderr, exit 1): no project; no sessions folder; no intents; unknown `--intent` name; no audit file for any intent; no session for the project; rates file unreadable, invalid JSON or misshapen; unknown action or option (usage text); `export`: no active intent or blank, file not `.json`/`.csv`, empty person, file exists without `--force`, write failure.
+- `export` stdout: `reportText` (headline, `Intent: <folder> (<level>)   Sessions: ...`, the `stage | credits` table with `outside a stage`, a `Hours (estimate)` line), then `Export written to <file>`.
+- `combine`: exit 2 when any file was skipped (warnings on stderr); exit 1 when no file is named; no report when every file is unusable; prints credits sections, then the hours block (headline, per person and intent scope, complexity, manual/actual/saved, TEAM TOTAL, note on v1 files left out).
 - Auth/network: none.
-
 ## External: Kiro skill
-`SKILL.md` (name `aidlc-stage-credits`): run the command at each stage gate or on request; show output unchanged; `--intent` repeatable; `export` and `combine` only on request; never add `--force` unasked.
-
-## External: export file format (version 1)
-JSON object, or CSV with header `format_version,tool_version,person,intent,exported_at,kind,stage,credits` (one `stage` row per stage, one final `outside` row; every row repeats the metadata; a row must have exactly 8 columns; the rows must agree on the first five fields).
-- Fields: `format_version` (integer >= 1; `exportProblem` rejects a value above `FORMAT_VERSION` = 1 with "newer than this tool reads"), `tool_version`, `person` (trimmed, non-empty), `intent` (non-empty text, the intent folder name), `exported_at` (ISO time), `stages[{stage,credits}]` (at least one, unique names, none named `outside a stage`, credits finite and >= 0), `outside` (finite, >= 0).
-- `parseExport` keeps only these fields (an unknown extra field is dropped) and trims the person; `buildExport` emits keys in this fixed order (a test asserts the order and exact CSV rows).
-- One export file holds exactly one intent and one person; it has no scope, rates or hours fields. `combine` keeps the newest export per (person, intent) (tie: file path sorting last) and prints one section per intent, sorted by intent text.
-
+`SKILL.md` (name `aidlc-stage-credits`): run the command at each stage gate or on request; show output unchanged (including the headline); `--intent` repeatable; `export` and `combine` only on request; never add `--force` unasked; never create or change a rates file unasked; never set a complexity by hand.
+## External: rates file
+`aidlc/stage-credits-rates.json` (project) or `--rates-file <path>`: `{ "<scope>": { "default": <hours>, "stages": { "<stage>": <hours> }, "levels": { "small"|"large": { "default", "stages" } } }, "complexity": { "small_max", "medium_max" } }`; hours finite numbers >= 0; `medium` is not allowed in `levels`; `complexity` is reserved (not a scope), `small_max < medium_max`; unknown fields refused. Project file replaces the built-ins; `--rates-file` replaces both. Built-ins cover `express`, `poc`, `refactor`, `default` for 33 stages, with small/large at x0.5 / x2.
+## External: export file format (version 3)
+JSON object, or CSV with header `format_version,tool_version,person,intent,scope,complexity,exported_at,kind,stage,credits,elapsed_hours` (one `stage` row per stage, one final `outside` row; every row repeats the metadata; exactly 11 columns; rows must agree on the first seven fields). v1 (no scope, no hours; 8 columns) and v2 (no complexity; 10 columns) are still read; a version above 3 is refused.
+- Fields: `format_version`, `tool_version`, `person` (trimmed, non-empty), `intent`, `scope` (non-empty, v2+), `complexity` (`''`, `small`, `medium`, `large`; v3), `exported_at` (ISO time), `stages[{stage,credits,elapsed_hours}]` (at least one, unique names, none named `outside a stage`, finite and >= 0), `outside` (finite, >= 0). Manual hours are not stored.
+- `parseExport` keeps only these fields and trims the person; `buildExport` emits keys in a fixed order.
+- One export file holds one intent and one person. `combine` keeps the newest export per (person, intent) (tie: file path sorting last).
 ## Internal: src exports
 | Module | Export | Role |
 |---|---|---|
-| lib | `OUTSIDE` | `'outside a stage'` |
-| lib | `parseStageWindows(auditText, now?)` | `{stage,start,end}[]` sorted by start; open windows end at `now` or the last timestamp |
-| lib | `parseCreditRecords(jsonlText)` | `{timestamp,credits}[]` from `usage_summary` lines, unit `credit` only |
-| lib | `selectSessions(sessions, projectPath)` | sessions whose `workspacePaths` contain the project (trailing `/` ignored) |
-| lib | `attribute(windows, records)` | `{stages, outside, total}`; window with `start <= t < end`, latest start wins |
-| lib | `formatReport(totals)` | plain-text one-intent table, 3 decimals |
-| intents | `OUTSIDE_ANY` | `'outside any stage'` |
-| intents | `attributeIntents(audits, records)` | `{rows:[{intent,stage,credits}], outside, total}` across all intents |
-| intents | `formatIntentsReport(totals)` | plain-text table with subtotal per intent |
-| project | `DEFAULT_SPACE`, `findProjectRoot`, `readActiveSpace`, `intentsDir`, `readActiveIntent`, `readAudit`, `listIntents`, `readIntentAudits`, `findSessions`, `readCreditRecords`, `folderExists` | read-only data access; `listIntents` returns `dirName`s only |
-| actions | `runReport({startDir, sessionsRoot, intents?})`, `runExport`, `runCombine` | return `{stdout,stderr,exitCode}`; only `runExport` writes |
-| exportfile | `FORMAT_VERSION`, `CSV_COLUMNS`, `buildExport`, `toJson`, `toCsv`, `csvField`, `serializeExport`, `parseCsvRows`, `exportProblem`, `parseExport` | export build, write, read, validate |
+| lib | `OUTSIDE`, `parseStageWindows(auditText, now?)`, `parseCreditRecords`, `selectSessions`, `attribute`, `formatReport` | pure parsing, one-intent attribution and table |
+| intents | `OUTSIDE_ANY`, `attributeIntents`, `stageElapsedHours(windows)`, `computeHours(audits, scopes, rates, complexity?)`, `hoursHeadline(total)`, `formatIntentsReport(totals, hours?)` | all-intents credits and hours, headline, table |
+| complexity | `BOOTSTRAP_STAGES`, `DEFAULT_LIMITS` (20, 45), `complexityPoints(windows, idCount)`, `levelFor(points, limits?)` | complexity points and level |
+| rates | `DEFAULT_SCOPE`, `PROJECT_RATES_FILE`, `STAGES`, `LEVELS`, `BUILT_IN_RATES`, `parseRates(text, label)` -> `{rates, limits?}`, `loadRates({projectDir, ratesFile})` -> `{rates, source, limits}`, `resolveHours(rates, scope, stage, level?)` -> `{hours, noRate}` | manual-hours rates, levels and fallback |
+| project | `DEFAULT_SPACE`, `findProjectRoot`, `readActiveSpace`, `intentsDir`, `readActiveIntent`, `readAudit`, `listIntents`, `readIntentScopes`, `readRequirementIdCount`, `readIntentAudits`, `findSessions`, `readCreditRecords`, `folderExists` | read-only data access |
+| actions | `runReport({startDir, sessionsRoot, intents?, ratesFile?})`, `runExport`, `runCombine` | return `{stdout,stderr,exitCode}`; only `runExport` writes |
+| exportfile | `FORMAT_VERSION` (3), `CSV_COLUMNS_V1`, `CSV_COLUMNS_V2`, `CSV_COLUMNS`, `buildExport`, `toJson`, `toCsv`, `csvField`, `serializeExport`, `parseCsvRows`, `exportProblem`, `parseExport` | export build, write, read, validate |
 | cli | `USAGE`, `toolVersion`, `main(argv, env)` | argument handling; `env = {cwd, sessionsRoot, now?, defaultPerson?, toolVersion?}` |
-
+Shapes: hours row `{intent, scope, level, stage, manual, actual, saved, noRate}`; hours total `{manual, actual, saved, noRateCount, noComplexityCount}`.
 ## Consumed formats (undocumented by their owners)
 - Kiro `messages.jsonl` line: `{timestamp, payload:{type:'usage_summary', promptTurnSummaries:[{unit,usage}]}}`; `session.json`: `{workspacePaths:[...], rootPaths:[...]}`. A session has no intent field.
-- AI-DLC audit block: `**Timestamp**: <iso>` / `**Event**: STAGE_STARTED|STAGE_COMPLETED` / `**Stage**: <slug>` on consecutive lines. Audit files are per-clone shards (`audit/<machine-shard>.md`).
-- AI-DLC layout: `aidlc/active-space`, `aidlc/spaces/<space>/intents/active-intent`, `aidlc/spaces/<space>/intents/intents.json` (rows with `uuid`, `slug`, `dirName`, `scope`, `status`, `request`; only `dirName` is read). Scopes seen here: `poc`, `refactor`, `express`.
+- AI-DLC audit block: `**Timestamp**: <iso>` / `**Event**: STAGE_STARTED|STAGE_COMPLETED` / `**Stage**: <slug>` on consecutive lines. Audit files are per-clone shards.
+- AI-DLC layout: `aidlc/active-space`, `aidlc/spaces/<space>/intents/active-intent`, `aidlc/spaces/<space>/intents/intents.json` (rows with `uuid`, `slug`, `dirName`, `scope`, `status`, `request`; `dirName` and `scope` are read; a missing or blank scope reads as `default`), `aidlc/spaces/<space>/intents/<intent>/inception/requirements-analysis/traceability.json` (only the length of its `ids` array is read).

@@ -1,6 +1,7 @@
 // Pure logic for the all-intents report. No file access: the audit texts and the credit records come in.
 import { parseStageWindows } from './lib.mjs';
 import { DEFAULT_SCOPE, resolveHours } from './rates.mjs';
+import { applyAdjustments } from './adjust.mjs';
 
 export const OUTSIDE_ANY = 'outside any stage';
 const SUBTOTAL = 'subtotal';
@@ -63,16 +64,20 @@ export function stageElapsedHours(windows) {
  * @returns {{rows:{intent:string,scope:string,stage:string,manual:number,actual:number,saved:number,noRate:boolean}[],
  *            total:{manual:number,actual:number,saved:number,noRateCount:number}}}
  */
-export function computeHours(audits, scopes, rates) {
+export function computeHours(audits, scopes, rates, complexity) {
   const rows = [];
+  const noComplexity = new Set();
   for (const a of audits) {
     const scope = (scopes instanceof Map ? scopes.get(a.intent) : scopes[a.intent]) || DEFAULT_SCOPE;
+    const lv = complexity instanceof Map ? complexity.get(a.intent) : complexity ? complexity[a.intent] : undefined;
+    const level = lv || null;
+    if (!level) noComplexity.add(a.intent);
     for (const [stage, actual] of stageElapsedHours(parseStageWindows(a.text))) {
-      const { hours, noRate } = resolveHours(rates, scope, stage);
-      rows.push({ intent: a.intent, scope, stage, manual: hours, actual, saved: hours - actual, noRate });
+      const { hours, noRate } = resolveHours(rates, scope, stage, level);
+      rows.push({ intent: a.intent, scope, level, stage, manual: hours, actual, saved: hours - actual, noRate });
     }
   }
-  const total = { manual: 0, actual: 0, saved: 0, noRateCount: 0 };
+  const total = { manual: 0, actual: 0, saved: 0, noRateCount: 0, noComplexityCount: noComplexity.size };
   for (const r of rows) {
     total.manual += r.manual;
     total.actual += r.actual;
@@ -90,26 +95,47 @@ export function hoursHeadline(total) {
   if (total.noRateCount > 0) {
     s += ` Leaves out ${total.noRateCount} stage${total.noRateCount === 1 ? '' : 's'} without a rate.`;
   }
+  if (total.noComplexityCount > 0) {
+    const n = total.noComplexityCount;
+    s += ` ${n} intent${n === 1 ? '' : 's'} had no complexity; ${n === 1 ? 'its' : 'their'} manual hours are the unscaled medium figures.`;
+  }
+  if (typeof total.adjManual === 'number') {
+    s += ` Adjusted: ${h2(total.adjSaved)} h saved (manual ${h2(total.adjManual)} h).`;
+  }
   return s;
 }
 
-function formatWithHours(totals, hours) {
+function formatWithHours(totals, rawHours) {
+  const hours = typeof rawHours.total.adjManual === 'number' ? rawHours : applyAdjustments(rawHours, null);
   const key = (i, s) => JSON.stringify([i, s]);
   const byKey = new Map(hours.rows.map((r) => [key(r.intent, r.stage), r]));
   const manualText = (r) => (r.noRate ? `${h2(r.manual)} no rate` : h2(r.manual));
-  const cells = (r) => [r.credits.toFixed(3), r.h ? manualText(r.h) : '', r.h ? h2(r.h.actual) : '', r.h ? h2(r.h.saved) : ''];
+  const adjText = (h) => h2(h.adjManual) + (h.clamped ? '*' : '');
+  const cells = (r) => [
+    r.credits.toFixed(3),
+    r.h ? manualText(r.h) : '',
+    r.h ? h2(r.h.actual) : '',
+    r.h ? h2(r.h.saved) : '',
+    r.h ? adjText(r.h) : '',
+    r.h ? h2(r.h.adjSaved) : '',
+  ];
   const groups = [];
   for (const r of totals.rows) {
     const last = groups[groups.length - 1];
-    const row = { ...r, h: byKey.get(key(r.intent, r.stage)) };
+    const h = byKey.get(key(r.intent, r.stage));
+    const row = { ...r, h };
     if (last && last.intent === r.intent) last.rows.push(row);
-    else groups.push({ intent: r.intent, rows: [row] });
+    else groups.push({ intent: r.intent, label: h ? `${r.intent} (${h.level ?? 'no complexity'})` : r.intent, rows: [row] });
   }
   const sum = (rows, f) => rows.reduce((s, r) => s + (r.h ? f(r.h) : 0), 0);
   const body = [];
-  const addGroupTotal = (label, credits, m, a, s) => ({ intent: '', stage: label, cells: [credits.toFixed(3), h2(m), h2(a), h2(s)] });
+  const addGroupTotal = (label, credits, m, a, s, am, as) => ({
+    intent: '',
+    stage: label,
+    cells: [credits.toFixed(3), h2(m), h2(a), h2(s), h2(am), h2(as)],
+  });
   for (const g of groups) {
-    g.rows.forEach((r, i) => body.push({ intent: i === 0 ? g.intent : '', stage: r.stage, cells: cells(r) }));
+    g.rows.forEach((r, i) => body.push({ intent: i === 0 ? g.label : '', stage: r.stage, cells: cells(r) }));
     body.push(
       addGroupTotal(
         SUBTOTAL,
@@ -117,20 +143,23 @@ function formatWithHours(totals, hours) {
         sum(g.rows, (x) => x.manual),
         sum(g.rows, (x) => x.actual),
         sum(g.rows, (x) => x.saved),
+        sum(g.rows, (x) => x.adjManual),
+        sum(g.rows, (x) => x.adjSaved),
       ),
     );
     body.push(null);
   }
-  body.push({ intent: '', stage: OUTSIDE_ANY, cells: [totals.outside.toFixed(3), '', '', ''] }, null);
-  body.push(addGroupTotal('TOTAL', totals.total, hours.total.manual, hours.total.actual, hours.total.saved));
-  const head = ['credits', 'manual h', 'actual h', 'saved h'];
-  const w1 = Math.max('intent'.length, ...totals.rows.map((r) => r.intent.length));
+  body.push({ intent: '', stage: OUTSIDE_ANY, cells: [totals.outside.toFixed(3), '', '', '', '', ''] }, null);
+  body.push(addGroupTotal('TOTAL', totals.total, hours.total.manual, hours.total.actual, hours.total.saved, hours.total.adjManual, hours.total.adjSaved));
+  const head = ['credits', 'manual h', 'actual h', 'saved h', 'adj manual h', 'adj saved h'];
+  const w1 = Math.max('intent'.length, ...groups.map((g) => g.label.length));
   const w2 = Math.max('stage'.length, OUTSIDE_ANY.length, SUBTOTAL.length, 'TOTAL'.length, ...totals.rows.map((r) => r.stage.length));
   const w = head.map((t, i) => Math.max(t.length, ...body.filter(Boolean).map((r) => r.cells[i].length)));
   const line = (a, b, c) => `${a.padEnd(w1)}  ${b.padEnd(w2)}  ${c.map((x, i) => x.padStart(w[i])).join('  ')}`.trimEnd();
   const rule = line('-'.repeat(w1), '-'.repeat(w2), w.map((n) => '-'.repeat(n)));
   const out = [line('intent', 'stage', head), rule];
   for (const r of body) out.push(r === null ? rule : line(r.intent, r.stage, r.cells));
+  if (hours.total.clampedCount > 0) out.push('* multiplier limited to the 0.25 to 4.0 range.');
   return out.join('\n');
 }
 

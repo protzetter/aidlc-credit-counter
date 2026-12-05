@@ -7,7 +7,10 @@ import {
   csvField,
   CSV_COLUMNS,
   CSV_COLUMNS_V1,
+  CSV_COLUMNS_V2,
+  CSV_COLUMNS_V3,
 } from '../src/exportfile.mjs';
+import { applyAdjustments, parseAdjustments } from '../src/adjust.mjs';
 
 const totals = {
   stages: [
@@ -57,15 +60,16 @@ test('BR3.4: an export holds only the allowed fields', () => {
     'person',
     'intent',
     'scope',
+    'complexity',
     'exported_at',
     'stages',
     'outside',
   ]);
-  assert.deepEqual(Object.keys(exp.stages[0]), ['stage', 'credits', 'elapsed_hours']);
+  assert.deepEqual(Object.keys(exp.stages[0]), ['stage', 'credits', 'elapsed_hours', 'multiplier']);
   const csv = serializeExport(exp, 'csv').split('\n');
   assert.equal(csv[0], CSV_COLUMNS.join(','));
-  assert.equal(csv[1], '2,1.0.0,ana,i,default,2026-01-01T00:00:00Z,stage,s,1,0');
-  assert.equal(csv[2], '2,1.0.0,ana,i,default,2026-01-01T00:00:00Z,outside,,0,');
+  assert.equal(csv[1], '4,1.0.0,ana,i,default,,2026-01-01T00:00:00Z,stage,s,1,0,1');
+  assert.equal(csv[2], '4,1.0.0,ana,i,default,,2026-01-01T00:00:00Z,outside,,0,,');
 });
 
 test('BR3.5: CSV quotes commas, quotes and line breaks', () => {
@@ -80,7 +84,9 @@ test('BR4.2: each unusable-file reason is rejected', () => {
     ['empty file', '', /empty/],
     ['bad JSON', '{"format_version":', /not valid JSON/],
     ['missing field', JSON.stringify({ ...good(), person: undefined }), /"person" is missing/],
-    ['newer format_version', bad({ format_version: 3 }), /newer than this tool/],
+    ['newer format_version', bad({ format_version: 5 }), /newer than this tool reads \(4\)/],
+    ['unknown complexity level', bad({ format_version: 3, scope: 'poc', complexity: 'huge' }), /complexity is not empty/],
+    ['missing complexity in v3', bad({ format_version: 3, scope: 'poc' }), /"complexity" is missing/],
     ['bad exported_at', bad({ exported_at: 'yesterday' }), /exported_at/],
     ['empty person', bad({ person: '   ' }), /person is empty/],
     ['empty intent', bad({ intent: '' }), /intent is empty/],
@@ -105,6 +111,44 @@ test('BR4.2: each unusable-file reason is rejected', () => {
   }
 });
 
+test('FR4.1/FR4.2: v3 carries the level in JSON and CSV; an empty level is accepted', () => {
+  for (const complexity of ['', 'small', 'medium', 'large']) {
+    const exp = buildExport({
+      toolVersion: '1.4.0',
+      person: 'ana',
+      intent: 'i',
+      scope: 'poc',
+      complexity,
+      exportedAt: '2026-01-01T00:00:00.000Z',
+      totals: { stages: [{ stage: 'a', credits: 1.5 }], outside: 0.25 },
+    });
+    assert.equal(exp.complexity, complexity);
+    assert.deepEqual(parseExport(serializeExport(exp, 'json')).export, exp);
+    assert.deepEqual(parseExport(serializeExport(exp, 'csv')).export, exp);
+  }
+});
+
+test('FR4.3: v2 JSON and v2 CSV (header without complexity) still parse, with no complexity field', () => {
+  const v2 = {
+    format_version: 2,
+    tool_version: '1.3.0',
+    person: 'ana',
+    intent: 'i',
+    scope: 'poc',
+    exported_at: '2026-01-01T00:00:00Z',
+    stages: [{ stage: 'a', credits: 1, elapsed_hours: 2 }],
+    outside: 0,
+  };
+  const read = { ...v2, stages: [{ stage: 'a', credits: 1, elapsed_hours: 2, multiplier: 1 }] };
+  assert.deepEqual(parseExport(JSON.stringify(v2)).export, read);
+  const csv = [
+    CSV_COLUMNS_V2.join(','),
+    '2,1.3.0,ana,i,poc,2026-01-01T00:00:00Z,stage,a,1,2',
+    '2,1.3.0,ana,i,poc,2026-01-01T00:00:00Z,outside,,0,',
+  ].join('\n');
+  assert.deepEqual(parseExport(csv).export, read);
+});
+
 test('BR4.2: a usable export is accepted and the person is trimmed', () => {
   const r = parseExport(bad({ person: '  ana  ' }));
   assert.equal(r.export.person, 'ana');
@@ -116,4 +160,91 @@ test('BR4.2: a CSV with a bad credit figure or no outside row is rejected', () =
   assert.match(parseExport(`${head}\n${base},stage,a,abc\n${base},outside,,0\n`).reason, /not a number/);
   assert.match(parseExport(`${head}\n${base},outside,,0\n`).reason, /no stage row/);
   assert.match(parseExport(`${head}\n${base},stage,a,1\n`).reason, /"outside" is missing/);
+});
+test('FR6.1: v4 JSON and CSV round trip with the per-stage multiplier', () => {
+  const exp = buildExport({
+    toolVersion: '1.5.0',
+    person: 'ana',
+    intent: 'i',
+    scope: 'poc',
+    complexity: 'small',
+    exportedAt: '2026-01-01T00:00:00.000Z',
+    totals: { stages: [{ stage: 'a', credits: 1.5 }, { stage: 'b', credits: 2 }], outside: 0.25 },
+    elapsed: new Map([['a', 2]]),
+    multipliers: new Map([['a', 1.5]]),
+  });
+  assert.equal(exp.format_version, 4);
+  assert.deepEqual(exp.stages.map((s) => s.multiplier), [1.5, 1]);
+  for (const f of ['json', 'csv']) {
+    assert.deepEqual(parseExport(serializeExport(exp, f)).export, exp, f);
+  }
+});
+
+test('NFR3: a v3 file reads with multiplier 1 for every stage', () => {
+  const v3 = {
+    format_version: 3,
+    tool_version: '1.4.0',
+    person: 'ana',
+    intent: 'i',
+    scope: 'poc',
+    complexity: 'large',
+    exported_at: '2026-01-01T00:00:00Z',
+    stages: [{ stage: 'a', credits: 1, elapsed_hours: 2 }],
+    outside: 0,
+  };
+  assert.deepEqual(parseExport(JSON.stringify(v3)).export.stages, [{ stage: 'a', credits: 1, elapsed_hours: 2, multiplier: 1 }]);
+  const csv = [
+    CSV_COLUMNS_V3.join(','),
+    '3,1.4.0,ana,i,poc,large,2026-01-01T00:00:00Z,stage,a,1,2',
+    '3,1.4.0,ana,i,poc,large,2026-01-01T00:00:00Z,outside,,0,',
+  ].join('\n');
+  assert.deepEqual(parseExport(csv).export.stages, [{ stage: 'a', credits: 1, elapsed_hours: 2, multiplier: 1 }]);
+});
+
+test('FR6.4: version 5 and a multiplier outside 0.25 to 4.0 are refused', () => {
+  const v4 = (patch, mult) => ({
+    format_version: 4,
+    tool_version: '1.5.0',
+    person: 'ana',
+    intent: 'i',
+    scope: 'poc',
+    complexity: '',
+    exported_at: '2026-01-01T00:00:00Z',
+    stages: [{ stage: 'a', credits: 1, elapsed_hours: 2, multiplier: mult }],
+    outside: 0,
+    ...patch,
+  });
+  assert.match(parseExport(JSON.stringify(v4({ format_version: 5 }, 1))).reason, /newer than this tool reads \(4\)/);
+  assert.match(parseExport(JSON.stringify(v4({}, 9))).reason, /multiplier of stage "a" is outside/);
+  assert.match(parseExport(JSON.stringify(v4({}, 0.1))).reason, /outside/);
+  assert.match(parseExport(JSON.stringify(v4({}, '2'))).reason, /not a number/);
+  assert.equal(parseExport(JSON.stringify(v4({}, 4))).reason, undefined);
+});
+
+test('NFR1: an export built from an adjustments file whose basis holds paths contains none of them', () => {
+  const parsed = parseAdjustments(
+    JSON.stringify({
+      format_version: 1,
+      intents: { i: { a: { multiplier: 2, basis: ['construction/secret-plan.md', 'deadbeefcafe0123'] } } },
+    }),
+    'adj.json',
+  );
+  const rows = applyAdjustments(
+    { rows: [{ intent: 'i', stage: 'a', manual: 1, actual: 1, saved: 0 }], total: { manual: 1, actual: 1, saved: 0 } },
+    parsed.adjustments,
+  ).rows;
+  const exp = buildExport({
+    toolVersion: '1.5.0',
+    person: 'ana',
+    intent: 'i',
+    exportedAt: '2026-01-01T00:00:00.000Z',
+    totals: { stages: [{ stage: 'a', credits: 1 }], outside: 0 },
+    multipliers: new Map(rows.map((r) => [r.stage, r.multiplier])),
+  });
+  for (const f of ['json', 'csv']) {
+    const text = serializeExport(exp, f);
+    assert.doesNotMatch(text, /secret-plan|deadbeef|basis/, f);
+    assert.match(text, /2/);
+  }
+  assert.equal(exp.stages[0].multiplier, 2);
 });

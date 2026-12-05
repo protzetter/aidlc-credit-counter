@@ -28,7 +28,23 @@
     "slug": "hours-saved-estimates",
     "dirName": "261128-hours-saved-estimates",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "7161fd15"
+  },
+  {
+    "uuid": "01a2427b-c778-7368-b703-48b367220b5b",
+    "slug": "complexity-estimate",
+    "dirName": "261204-complexity-estimate",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "f85f52da"
+  },
+  {
+    "uuid": "01a24577-0c6e-7460-a220-be5e1fec36bf",
+    "slug": "content-adjusted-hours",
+    "dirName": "261205-content-adjusted-hours",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "822ba1cd"
   }
 ]

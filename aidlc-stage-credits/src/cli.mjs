@@ -1,14 +1,15 @@
 // Command-line layer: reads the action and options, calls the actions, returns what to print and
 // the exit code. `bin/aidlc-stage-credits.mjs` prints it and ends the process (BR6.1, BR6.3).
 import { readFileSync } from 'node:fs';
-import { runCombine, runExport, runReport } from './actions.mjs';
+import { runArtifacts, runCombine, runExport, runReport } from './actions.mjs';
 
 /** Usage text shown for an unknown action or a bad option. */
 export const USAGE = [
   'Usage:',
-  '  aidlc-stage-credits [report] [--intent <name>]... [--rates-file <path>]',
-  '  aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force] [--rates-file <path>]',
-  '  aidlc-stage-credits combine <file>... [--rates-file <path>]',
+  '  aidlc-stage-credits [report] [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust]',
+  '  aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force] [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust]',
+  '  aidlc-stage-credits combine <file>... [--rates-file <path>] [--no-llm-adjust]',
+  '  aidlc-stage-credits artifacts [--intent <name>]...',
 ].join('\n');
 
 /** The package version from package.json. */
@@ -27,18 +28,23 @@ const usageError = (message) => ({
  * Read `--rates-file <path>` or `--rates-file=<path>` at args[i].
  * @returns {{value:string, next:number}|{error:string}|null} null when args[i] is another argument
  */
-function ratesOption(args, i) {
+function pathOption(name, args, i) {
   const a = args[i];
-  if (a === '--rates-file') {
-    if (i + 1 >= args.length || args[i + 1] === '') return { error: '--rates-file needs a path.' };
+  if (a === name) {
+    if (i + 1 >= args.length || args[i + 1] === '') return { error: `${name} needs a path.` };
     return { value: args[i + 1], next: i + 1 };
   }
-  if (a.startsWith('--rates-file=')) {
-    const v = a.slice('--rates-file='.length);
-    return v === '' ? { error: '--rates-file needs a path.' } : { value: v, next: i };
+  if (a.startsWith(`${name}=`)) {
+    const v = a.slice(name.length + 1);
+    return v === '' ? { error: `${name} needs a path.` } : { value: v, next: i };
   }
   return null;
 }
+
+const ratesOption = (args, i) => pathOption('--rates-file', args, i);
+/** Read `--adjust-file <path>` or `--adjust-file=<path>` at args[i] (FR2.1). */
+const adjustOption = (args, i) => pathOption('--adjust-file', args, i);
+const NO_ADJUST = '--no-llm-adjust';
 
 /**
  * Run the command line.
@@ -56,20 +62,31 @@ export function main(argv, env) {
     action === '--intent' ||
     action.startsWith('--intent=') ||
     action === '--rates-file' ||
-    action.startsWith('--rates-file=')
+    action.startsWith('--rates-file=') ||
+    action === '--adjust-file' ||
+    action.startsWith('--adjust-file=') ||
+    action === NO_ADJUST
   ) {
     // No action word before --intent means report, as with no arguments at all.
     const args = action === 'report' ? rest : [action, ...rest];
     const intents = [];
     let ratesFile;
+    let adjustFile;
+    let noAdjust = false;
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       const rf = ratesOption(args, i);
+      const af = adjustOption(args, i);
       if (rf) {
         if (rf.error) return usageError(rf.error);
         ratesFile = rf.value;
         i = rf.next;
-      } else if (a === '--intent') {
+      } else if (af) {
+        if (af.error) return usageError(af.error);
+        adjustFile = af.value;
+        i = af.next;
+      } else if (a === NO_ADJUST) noAdjust = true;
+      else if (a === '--intent') {
         if (i + 1 >= args.length) return usageError('--intent needs a name.');
         intents.push(args[++i]);
       } else if (a.startsWith('--intent=')) {
@@ -78,22 +95,30 @@ export function main(argv, env) {
         intents.push(v);
       } else return usageError(`Unexpected argument: ${a}`);
     }
-    return runReport({ ...common, intents, ratesFile });
+    return runReport({ ...common, intents, ratesFile, adjustFile, noAdjust });
   }
 
   if (action === 'export') {
     let person;
     let force = false;
     let ratesFile;
+    let adjustFile;
+    let noAdjust = false;
     const positional = [];
     for (let i = 0; i < rest.length; i++) {
       const a = rest[i];
       const rf = ratesOption(rest, i);
+      const af = adjustOption(rest, i);
       if (rf) {
         if (rf.error) return usageError(rf.error);
         ratesFile = rf.value;
         i = rf.next;
-      } else if (a === '--force') force = true;
+      } else if (af) {
+        if (af.error) return usageError(af.error);
+        adjustFile = af.value;
+        i = af.next;
+      } else if (a === NO_ADJUST) noAdjust = true;
+      else if (a === '--force') force = true;
       else if (a === '--person') {
         if (i + 1 >= rest.length) return usageError('--person needs a name.');
         person = rest[++i];
@@ -108,6 +133,8 @@ export function main(argv, env) {
       person,
       force,
       ratesFile,
+      adjustFile,
+      noAdjust,
       toolVersion: env.toolVersion ?? toolVersion(),
       defaultPerson: env.defaultPerson,
     });
@@ -115,6 +142,7 @@ export function main(argv, env) {
 
   if (action === 'combine') {
     let ratesFile;
+    let noAdjust = false;
     const files = [];
     for (let i = 0; i < rest.length; i++) {
       const rf = ratesOption(rest, i);
@@ -122,10 +150,27 @@ export function main(argv, env) {
         if (rf.error) return usageError(rf.error);
         ratesFile = rf.value;
         i = rf.next;
-      } else if (rest[i].startsWith('--')) return usageError(`Unknown option: ${rest[i]}`);
+      } else if (rest[i] === NO_ADJUST) noAdjust = true;
+      else if (rest[i].startsWith('--')) return usageError(`Unknown option: ${rest[i]}`);
       else files.push(rest[i]);
     }
-    return runCombine({ startDir: env.cwd, files, ratesFile });
+    return runCombine({ startDir: env.cwd, files, ratesFile, noAdjust });
+  }
+
+  if (action === 'artifacts') {
+    const intents = [];
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i];
+      if (a === '--intent') {
+        if (i + 1 >= rest.length) return usageError('--intent needs a name.');
+        intents.push(rest[++i]);
+      } else if (a.startsWith('--intent=')) {
+        const v = a.slice('--intent='.length);
+        if (v === '') return usageError('--intent needs a name.');
+        intents.push(v);
+      } else return usageError(`Unexpected argument: ${a}`);
+    }
+    return runArtifacts({ startDir: env.cwd, intents });
   }
 
   return usageError(`Unknown action: ${action}`);

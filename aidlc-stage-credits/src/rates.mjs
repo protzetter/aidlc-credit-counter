@@ -2,6 +2,7 @@
 // Hours only: no names, no credits (NFR5). Reading a file is the only file access here.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { DEFAULT_LIMITS } from './complexity.mjs';
 
 /** Name of the scope used for an intent without a scope, and as the last fallback. */
 export const DEFAULT_SCOPE = 'default';
@@ -53,12 +54,26 @@ export const STAGES = TABLE.map((r) => r[0]);
 const SCOPE_DEFAULTS = { express: 3, poc: 1.5, refactor: 3, default: 6 };
 const SCOPE_COLUMN = { express: 1, poc: 2, refactor: 3, default: 4 };
 
+/** Complexity levels, smallest first. `medium` is a scope's own `default` and `stages`. */
+export const LEVELS = ['small', 'medium', 'large'];
+
+// Built-in small and large hours: half and double of the scope's medium hours (0 stays 0).
+function scaled(stages, def, factor) {
+  const out = {};
+  for (const stage of Object.keys(stages)) out[stage] = stages[stage] * factor;
+  return { default: def * factor, stages: out };
+}
+
 function buildDefaults() {
   const out = {};
   for (const scope of Object.keys(SCOPE_COLUMN)) {
     const stages = {};
     for (const row of TABLE) stages[row[0]] = row[SCOPE_COLUMN[scope]];
-    out[scope] = { default: SCOPE_DEFAULTS[scope], stages };
+    out[scope] = {
+      default: SCOPE_DEFAULTS[scope],
+      stages,
+      levels: { small: scaled(stages, SCOPE_DEFAULTS[scope], 0.5), large: scaled(stages, SCOPE_DEFAULTS[scope], 2) },
+    };
   }
   return out;
 }
@@ -69,9 +84,50 @@ export const BUILT_IN_RATES = buildDefaults();
 const isHours = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 const isObject = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 
+// Check one `default` and `stages` pair; `where` names the place for the error message.
+function parseTable(entry, label, where, allowed) {
+  for (const k of Object.keys(entry)) {
+    if (!allowed.includes(k)) return { error: `Rates file ${label}: ${where} has unknown field "${k}".` };
+  }
+  const clean = {};
+  if (entry.default !== undefined) {
+    if (!isHours(entry.default)) {
+      return { error: `Rates file ${label}: ${where} default must be a number of zero or more.` };
+    }
+    clean.default = entry.default;
+  }
+  if (entry.stages !== undefined) {
+    if (!isObject(entry.stages)) return { error: `Rates file ${label}: ${where} stages must be an object.` };
+    clean.stages = {};
+    for (const stage of Object.keys(entry.stages)) {
+      if (!isHours(entry.stages[stage])) {
+        return { error: `Rates file ${label}: ${where}, stage "${stage}" must be a number of zero or more.` };
+      }
+      clean.stages[stage] = entry.stages[stage];
+    }
+  }
+  return { clean };
+}
+
+function parseLimits(c, label) {
+  if (!isObject(c)) return { error: `Rates file ${label}: complexity must be an object with small_max and medium_max.` };
+  for (const k of Object.keys(c)) {
+    if (k !== 'small_max' && k !== 'medium_max') return { error: `Rates file ${label}: complexity has unknown field "${k}".` };
+  }
+  for (const k of ['small_max', 'medium_max']) {
+    if (!isHours(c[k])) return { error: `Rates file ${label}: complexity ${k} must be a number of zero or more.` };
+  }
+  if (!(c.small_max < c.medium_max)) {
+    return { error: `Rates file ${label}: complexity small_max must be lower than medium_max.` };
+  }
+  return { limits: { small_max: c.small_max, medium_max: c.medium_max } };
+}
+
 /**
- * Check rates text. Returns {rates} or {error} with the file, the scope and the stage named.
- * @returns {{rates:object}|{error:string}}
+ * Check rates text. Returns {rates, limits} (limits only when the file has a `complexity` object)
+ * or {error} with the file, the scope, the level and the stage named. `complexity` is reserved:
+ * it is not a scope.
+ * @returns {{rates:object, limits?:{small_max:number,medium_max:number}}|{error:string}}
  */
 export function parseRates(text, label) {
   let obj;
@@ -82,32 +138,39 @@ export function parseRates(text, label) {
   }
   if (!isObject(obj)) return { error: `Rates file ${label} must hold an object with one entry per scope.` };
   const rates = {};
+  let limits;
   for (const scope of Object.keys(obj)) {
     const entry = obj[scope];
+    if (scope === 'complexity') {
+      const l = parseLimits(entry, label);
+      if (l.error) return l;
+      limits = l.limits;
+      continue;
+    }
     if (!isObject(entry)) return { error: `Rates file ${label}: scope "${scope}" must be an object.` };
-    for (const k of Object.keys(entry)) {
-      if (k !== 'default' && k !== 'stages') return { error: `Rates file ${label}: scope "${scope}" has unknown field "${k}".` };
-    }
-    const clean = {};
-    if (entry.default !== undefined) {
-      if (!isHours(entry.default)) {
-        return { error: `Rates file ${label}: scope "${scope}" default must be a number of zero or more.` };
-      }
-      clean.default = entry.default;
-    }
-    if (entry.stages !== undefined) {
-      if (!isObject(entry.stages)) return { error: `Rates file ${label}: scope "${scope}" stages must be an object.` };
-      clean.stages = {};
-      for (const stage of Object.keys(entry.stages)) {
-        if (!isHours(entry.stages[stage])) {
-          return { error: `Rates file ${label}: scope "${scope}", stage "${stage}" must be a number of zero or more.` };
+    const t = parseTable(entry, label, `scope "${scope}"`, ['default', 'stages', 'levels']);
+    if (t.error) return t;
+    const clean = t.clean;
+    if (entry.levels !== undefined) {
+      if (!isObject(entry.levels)) return { error: `Rates file ${label}: scope "${scope}" levels must be an object.` };
+      clean.levels = {};
+      for (const level of Object.keys(entry.levels)) {
+        if (level === 'medium') {
+          return {
+            error: `Rates file ${label}: scope "${scope}", level "medium" is not allowed in levels; medium is the scope's own default and stages.`,
+          };
         }
-        clean.stages[stage] = entry.stages[stage];
+        if (!LEVELS.includes(level)) return { error: `Rates file ${label}: scope "${scope}" has unknown level "${level}".` };
+        const lv = entry.levels[level];
+        if (!isObject(lv)) return { error: `Rates file ${label}: scope "${scope}", level "${level}" must be an object.` };
+        const lt = parseTable(lv, label, `scope "${scope}", level "${level}"`, ['default', 'stages']);
+        if (lt.error) return lt;
+        clean.levels[level] = lt.clean;
       }
     }
     rates[scope] = clean;
   }
-  return { rates };
+  return limits ? { rates, limits } : { rates };
 }
 
 function readRatesFile(path, label) {
@@ -129,7 +192,7 @@ export function loadRates({ projectDir, ratesFile }) {
   if (ratesFile !== undefined) {
     const base = projectDir === undefined ? process.cwd() : projectDir;
     const r = readRatesFile(resolve(base, ratesFile), ratesFile);
-    return r.error ? r : { rates: r.rates, source: ratesFile };
+    return r.error ? r : { rates: r.rates, source: ratesFile, limits: r.limits ?? DEFAULT_LIMITS };
   }
   if (projectDir !== undefined) {
     const path = join(projectDir, PROJECT_RATES_FILE);
@@ -141,18 +204,24 @@ export function loadRates({ projectDir, ratesFile }) {
     }
     if (exists) {
       const r = readRatesFile(path, PROJECT_RATES_FILE);
-      return r.error ? r : { rates: r.rates, source: PROJECT_RATES_FILE };
+      return r.error ? r : { rates: r.rates, source: PROJECT_RATES_FILE, limits: r.limits ?? DEFAULT_LIMITS };
     }
   }
-  return { rates: BUILT_IN_RATES, source: 'built-in' };
+  return { rates: BUILT_IN_RATES, source: 'built-in', limits: DEFAULT_LIMITS };
 }
 
 /**
- * Manual hours for a stage: scope stage value, scope default, `default` scope stage value,
- * `default` scope default, else 0 with noRate.
+ * Manual hours for a stage. With a level: the scope's level `stages` value, else the level's
+ * `default`, else the medium chain. Without a level (or `medium`) the medium chain: scope stage
+ * value, scope default, `default` scope stage value, `default` scope default, else 0 with noRate.
  * @returns {{hours:number, noRate:boolean}}
  */
-export function resolveHours(rates, scope, stage) {
+export function resolveHours(rates, scope, stage, level) {
+  const lv = level && level !== 'medium' ? rates[scope]?.levels?.[level] : undefined;
+  if (lv) {
+    if (lv.stages && typeof lv.stages[stage] === 'number') return { hours: lv.stages[stage], noRate: false };
+    if (typeof lv.default === 'number') return { hours: lv.default, noRate: false };
+  }
   for (const s of [scope, DEFAULT_SCOPE]) {
     const e = rates[s];
     if (!e) continue;

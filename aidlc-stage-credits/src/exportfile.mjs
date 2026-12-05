@@ -2,7 +2,12 @@
 import { OUTSIDE } from './lib.mjs';
 
 /** The export format version this tool writes and reads. */
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 4;
+
+/** Multiplier range of a v4 export (FR3.1); the same limits the adjustments use. */
+const MULTIPLIER_RANGE = [0.25, 4];
+
+const COMPLEXITY_VALUES = ['', 'small', 'medium', 'large'];
 
 /** CSV header row of the v1 format, still readable. */
 export const CSV_COLUMNS_V1 = [
@@ -16,8 +21,8 @@ export const CSV_COLUMNS_V1 = [
   'credits',
 ];
 
-/** CSV header row (BR3.5, FR4.2): v2 adds the scope and the elapsed hours. */
-export const CSV_COLUMNS = [
+/** CSV header row of the v2 format, still readable: adds the scope and the elapsed hours. */
+export const CSV_COLUMNS_V2 = [
   'format_version',
   'tool_version',
   'person',
@@ -30,21 +35,58 @@ export const CSV_COLUMNS = [
   'elapsed_hours',
 ];
 
+/** CSV header row of the v3 format, still readable: adds the complexity level after the scope. */
+export const CSV_COLUMNS_V3 = [
+  'format_version',
+  'tool_version',
+  'person',
+  'intent',
+  'scope',
+  'complexity',
+  'exported_at',
+  'kind',
+  'stage',
+  'credits',
+  'elapsed_hours',
+];
+
+/** CSV header row (BR3.5, FR4.2, FR6.1): v4 adds the per-stage multiplier as the last column. */
+export const CSV_COLUMNS = [...CSV_COLUMNS_V3, 'multiplier'];
+
 /**
- * Build a v2 export from a run report. Only the allowed fields are kept; credits stay at full precision.
- * `elapsed` maps stage name to actual elapsed hours (missing = 0); `scope` defaults to "default".
+ * Build a v4 export from a run report. Only the allowed fields are kept; credits stay at full precision.
+ * `elapsed` maps stage name to actual elapsed hours (missing = 0); `multipliers` maps stage name to the
+ * applied multiplier (missing = 1); `scope` defaults to "default"; `complexity` is the level name, or ''
+ * for no complexity. No paths, hashes or basis text are ever added (NFR1).
  * @returns {object}
  */
-export function buildExport({ toolVersion, person, intent, scope = 'default', exportedAt, totals, elapsed }) {
+export function buildExport({
+  toolVersion,
+  person,
+  intent,
+  scope = 'default',
+  complexity = '',
+  exportedAt,
+  totals,
+  elapsed,
+  multipliers,
+}) {
   const hours = (stage) => (elapsed instanceof Map ? elapsed.get(stage) : undefined) ?? 0;
+  const mult = (stage) => (multipliers instanceof Map ? multipliers.get(stage) : undefined) ?? 1;
   return {
     format_version: FORMAT_VERSION,
     tool_version: toolVersion,
     person,
     intent,
     scope,
+    complexity,
     exported_at: exportedAt,
-    stages: totals.stages.map((s) => ({ stage: s.stage, credits: s.credits, elapsed_hours: hours(s.stage) })),
+    stages: totals.stages.map((s) => ({
+      stage: s.stage,
+      credits: s.credits,
+      elapsed_hours: hours(s.stage),
+      multiplier: mult(s.stage),
+    })),
     outside: totals.outside,
   };
 }
@@ -62,12 +104,12 @@ export function csvField(value) {
 
 /** CSV text of an export: one row per stage (kind "stage") and a last row with kind "outside". */
 export function toCsv(exp) {
-  const head = [exp.format_version, exp.tool_version, exp.person, exp.intent, exp.scope, exp.exported_at];
-  const row = (kind, stage, credits, hours) =>
-    [...head, kind, stage, credits, hours].map(csvField).join(',');
+  const head = [exp.format_version, exp.tool_version, exp.person, exp.intent, exp.scope, exp.complexity, exp.exported_at];
+  const row = (kind, stage, credits, hours, multiplier) =>
+    [...head, kind, stage, credits, hours, multiplier].map(csvField).join(',');
   const lines = [CSV_COLUMNS.join(',')];
-  for (const s of exp.stages) lines.push(row('stage', s.stage, s.credits, s.elapsed_hours));
-  lines.push(row('outside', '', exp.outside, ''));
+  for (const s of exp.stages) lines.push(row('stage', s.stage, s.credits, s.elapsed_hours, s.multiplier));
+  lines.push(row('outside', '', exp.outside, '', ''));
   return lines.join('\n') + '\n';
 }
 
@@ -133,9 +175,12 @@ const NUMBER_TEXT = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 function csvToExport(rows) {
   if (rows.length === 0) return { reason: 'the file is empty' };
   const head = rows[0].join(',');
-  const v2 = head === CSV_COLUMNS.join(',');
+  const v4 = head === CSV_COLUMNS.join(',');
+  const v3 = v4 || head === CSV_COLUMNS_V3.join(',');
+  const v2only = head === CSV_COLUMNS_V2.join(',');
+  const v2 = v3 || v2only;
   if (!v2 && head !== CSV_COLUMNS_V1.join(',')) return { reason: 'the CSV header row is not the expected one' };
-  const width = v2 ? CSV_COLUMNS.length : CSV_COLUMNS_V1.length;
+  const width = v4 ? CSV_COLUMNS.length : v3 ? CSV_COLUMNS_V3.length : v2 ? CSV_COLUMNS_V2.length : CSV_COLUMNS_V1.length;
   const body = rows.slice(1).filter((r) => !(r.length === 1 && r[0] === ''));
   if (body.length === 0) return { reason: 'there is no stage row' };
   let meta = null;
@@ -143,12 +188,13 @@ function csvToExport(rows) {
   let outside;
   for (const r of body) {
     if (r.length !== width) return { reason: `a CSV row does not have ${width} columns` };
-    let fv, tv, person, intent, scope, at, kind, stage, credits, hours;
-    if (v2) [fv, tv, person, intent, scope, at, kind, stage, credits, hours] = r;
+    let fv, tv, person, intent, scope, complexity, at, kind, stage, credits, hours, multiplier;
+    if (v3) [fv, tv, person, intent, scope, complexity, at, kind, stage, credits, hours, multiplier] = r;
+    else if (v2) [fv, tv, person, intent, scope, at, kind, stage, credits, hours] = r;
     else [fv, tv, person, intent, at, kind, stage, credits] = r;
-    const m = [fv, tv, person, intent, scope, at].join('\u0000');
-    if (meta === null) meta = { text: m, fv, tv, person, intent, scope, at };
-    else if (meta.text !== m) return { reason: 'the rows disagree on version, person, intent, scope or time' };
+    const m = [fv, tv, person, intent, scope, complexity, at].join('\u0000');
+    if (meta === null) meta = { text: m, fv, tv, person, intent, scope, complexity, at };
+    else if (meta.text !== m) return { reason: 'the rows disagree on version, person, intent, scope, complexity or time' };
     if (!NUMBER_TEXT.test(credits.trim())) return { reason: `credits "${credits}" is not a number` };
     const value = Number(credits);
     if (kind === 'stage') {
@@ -156,6 +202,10 @@ function csvToExport(rows) {
       if (v2) {
         if (!NUMBER_TEXT.test(hours.trim())) return { reason: `elapsed_hours "${hours}" is not a number` };
         s.elapsed_hours = Number(hours);
+      }
+      if (v4) {
+        if (!NUMBER_TEXT.test(multiplier.trim())) return { reason: `multiplier "${multiplier}" is not a number` };
+        s.multiplier = Number(multiplier);
       }
       stages.push(s);
     } else if (kind === 'outside') {
@@ -174,6 +224,7 @@ function csvToExport(rows) {
     outside,
   };
   if (v2) value.scope = meta.scope;
+  if (v3) value.complexity = meta.complexity;
   return { value };
 }
 
@@ -202,6 +253,13 @@ export function exportProblem(e) {
   if (v2 && (typeof e.scope !== 'string' || e.scope.trim() === '')) {
     return e.scope === undefined || e.scope === null ? 'required field "scope" is missing' : 'scope is empty';
   }
+  if (e.format_version >= 3) {
+    if (typeof e.complexity !== 'string' || !COMPLEXITY_VALUES.includes(e.complexity)) {
+      return e.complexity === undefined || e.complexity === null
+        ? 'required field "complexity" is missing'
+        : 'complexity is not empty, small, medium or large';
+    }
+  }
   if (!Array.isArray(e.stages)) return 'stages is not a list';
   if (e.stages.length === 0) return 'there is no stage row';
   const seen = new Set();
@@ -217,6 +275,12 @@ export function exportProblem(e) {
     if (v2) {
       if (!isNumber(s.elapsed_hours)) return `elapsed_hours of stage "${s.stage}" is not a number`;
       if (s.elapsed_hours < 0) return `elapsed_hours of stage "${s.stage}" is negative`;
+    }
+    if (e.format_version >= 4) {
+      if (!isNumber(s.multiplier)) return `multiplier of stage "${s.stage}" is not a number`;
+      if (s.multiplier < MULTIPLIER_RANGE[0] || s.multiplier > MULTIPLIER_RANGE[1]) {
+        return `multiplier of stage "${s.stage}" is outside ${MULTIPLIER_RANGE[0]} to ${MULTIPLIER_RANGE[1]}`;
+      }
     }
   }
   if (!isNumber(e.outside)) return 'outside credits is not a number';
@@ -255,25 +319,26 @@ export function parseExport(text) {
     person: obj.person.trim(),
     intent: obj.intent,
     exported_at: obj.exported_at,
-    stages: obj.stages.map((s) =>
-      v2 ? { stage: s.stage, credits: s.credits, elapsed_hours: s.elapsed_hours } : { stage: s.stage, credits: s.credits },
-    ),
+    // Multiplier 1 for an export older than v4 (NFR3).
+    stages: obj.stages.map((s) => {
+      const m = obj.format_version >= 4 ? s.multiplier : 1;
+      return v2
+        ? { stage: s.stage, credits: s.credits, elapsed_hours: s.elapsed_hours, multiplier: m }
+        : { stage: s.stage, credits: s.credits, multiplier: m };
+    }),
     outside: obj.outside,
   };
   if (v2) {
     // Same key order as buildExport, so a round trip gives equal objects.
-    return {
-      export: {
-        format_version: out.format_version,
-        tool_version: out.tool_version,
-        person: out.person,
-        intent: out.intent,
-        scope: obj.scope,
-        exported_at: out.exported_at,
-        stages: out.stages,
-        outside: out.outside,
-      },
+    const head = {
+      format_version: out.format_version,
+      tool_version: out.tool_version,
+      person: out.person,
+      intent: out.intent,
+      scope: obj.scope,
     };
+    if (obj.format_version >= 3) head.complexity = obj.complexity;
+    return { export: { ...head, exported_at: out.exported_at, stages: out.stages, outside: out.outside } };
   }
   return { export: out };
 }

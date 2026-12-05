@@ -42,7 +42,7 @@ test('BR6.1: no action means report, and its exit code is passed through', () =>
     const ok = main([], env);
     assert.equal(ok.exitCode, 0);
     assert.match(ok.stdout, /\nIntents: 1 /);
-    assert.match(ok.stdout, /i-1\s+alpha\s+2\.000/);
+    assert.match(ok.stdout, /i-1 \(no complexity\)\s+alpha\s+2\.000/);
     const missing = main(['report'], { ...env, sessionsRoot: join(p.base, 'nope') });
     assert.equal(missing.exitCode, 1);
     assert.match(missing.stderr, /^No Kiro data found/);
@@ -67,7 +67,7 @@ test('FR3/FR4: --intent and --intent=<name> narrow the report, repeat, and unkno
       assert.equal(r.exitCode, 0, argv.join(' '));
       assert.match(r.stdout, /\nIntents: 1 /);
       assert.doesNotMatch(r.stdout, /alpha/);
-      assert.match(r.stdout, /i-2\s+beta\s+0\.000/);
+      assert.match(r.stdout, /i-2 \(no complexity\)\s+beta\s+0\.000/);
     }
     const two = main(['report', '--intent', 'i-1', '--intent=i-2'], env);
     assert.match(two.stdout, /\nIntents: 2 /);
@@ -114,10 +114,41 @@ test('BR6.1: export reads --person and --force; combine passes its files and exi
   }
 });
 
+test('FR2.1/FR3.3/FR4.1: --adjust-file and --no-llm-adjust reach the actions; artifacts is routed; USAGE lists them', () => {
+  const p = project();
+  try {
+    const env = { cwd: p.root, sessionsRoot: p.sessionsRoot, now: NOW, toolVersion: '1.5.0' };
+    put(join(p.root, 'adj.json'), '{"format_version":1,"intents":{"i-1":{"alpha":{"multiplier":2}}}}');
+    for (const argv of [['report', '--adjust-file', 'adj.json'], ['--adjust-file=adj.json']]) {
+      const r = main(argv, env);
+      assert.equal(r.exitCode, 0, argv.join(' '));
+      assert.match(r.stdout, /adj manual h/);
+    }
+    put(join(p.root, 'bad.json'), '{oops');
+    assert.equal(main(['report', '--adjust-file', 'bad.json'], env).exitCode, 1);
+    assert.equal(main(['report', '--adjust-file', 'bad.json', '--no-llm-adjust'], env).exitCode, 0);
+    assert.equal(main(['--no-llm-adjust'], env).exitCode, 0);
+    const e = main(['export', 'x.json', '--person', 'ana', '--adjust-file', 'adj.json'], env);
+    assert.equal(e.exitCode, 0);
+    assert.equal(JSON.parse(readFileSync(join(p.root, 'x.json'), 'utf8')).stages[0].multiplier, 2);
+    assert.equal(main(['export', 'y.json', '--adjust-file', 'bad.json', '--no-llm-adjust'], env).exitCode, 0);
+    assert.equal(main(['combine', 'x.json', '--no-llm-adjust'], env).exitCode, 0);
+    assert.equal(main(['report', '--adjust-file'], env).exitCode, 1);
+    assert.match(main(['report', '--adjust-file='], env).stderr, /--adjust-file needs a path/);
+    const a = main(['artifacts'], env);
+    assert.equal(a.exitCode, 0);
+    assert.match(a.stdout, /Stage: alpha/);
+    assert.equal(main(['artifacts', '--intent'], env).exitCode, 1);
+    for (const opt of ['--adjust-file', '--no-llm-adjust', 'artifacts']) assert.ok(USAGE.includes(opt), opt);
+  } finally {
+    p.cleanup();
+  }
+});
+
 test('FR1.2: the tool version comes from package.json', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(toolVersion(), pkg.version);
-  assert.equal(pkg.version, '1.3.0');
+  assert.equal(pkg.version, '1.5.0');
   assert.equal(pkg.engines.node, '>=22');
   assert.equal(pkg.bin['aidlc-stage-credits'], 'bin/aidlc-stage-credits.mjs');
   assert.ok(pkg.files.includes('SKILL.md') && pkg.files.includes('README.md'));

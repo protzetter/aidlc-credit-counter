@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BUILT_IN_RATES, STAGES, loadRates, parseRates, resolveHours } from '../src/rates.mjs';
+import { applyAdjustments } from '../src/adjust.mjs';
 import { readIntentScopes } from '../src/project.mjs';
 import { attributeIntents, computeHours, formatIntentsReport, hoursHeadline } from '../src/intents.mjs';
 import { buildExport, parseExport, serializeExport, exportProblem } from '../src/exportfile.mjs';
@@ -130,12 +131,29 @@ test('FR3.1/FR3.3/NFR1/NFR2: columns, subtotals, total, stable output, same cred
   const h = computeHours([A, B], new Map(), rates);
   const text = formatIntentsReport(totals, h);
   assert.equal(text, formatIntentsReport(attributeIntents([A, B], recs), computeHours([A, B], new Map(), rates)));
-  assert.match(text, /^intent +stage +credits +manual h +actual h +saved h$/m);
-  assert.match(text, /^i-a +alpha +1\.500 +2\.00 +1\.00 +1\.00$/m);
-  assert.match(text, /^ +subtotal +1\.500 +2\.00 +1\.00 +1\.00$/m);
-  assert.match(text, /^ +TOTAL +1\.500 +2\.50 +4\.00 +-1\.50$/m);
+  assert.match(text, /^intent +stage +credits +manual h +actual h +saved h +adj manual h +adj saved h$/m);
+  assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +1\.00$/m);
+  assert.match(text, /^ +subtotal +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +1\.00$/m);
+  assert.match(text, /^ +TOTAL +1\.500 +2\.50 +4\.00 +-1\.50 +2\.50 +-1\.50$/m);
   // credit figures are those of the old layout
   assert.match(formatIntentsReport(totals), /i-a\s+alpha\s+1\.500/);
+});
+
+test('FR5.1/FR3.2/FR5.2/FR7.1: adjusted columns, clamped marker and footnote, headline with both figures', () => {
+  const recs = [{ timestamp: Date.parse('2026-01-01T10:30:00Z'), credits: 1.5 }];
+  const totals = attributeIntents([A, B], recs);
+  const adj = new Map([['i-a', new Map([['alpha', { multiplier: 1.5 }]])], ['i-b', new Map([['beta', { multiplier: 9 }]])]]);
+  const h = applyAdjustments(computeHours([A, B], new Map(), rates), adj);
+  const text = formatIntentsReport(totals, h);
+  assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +2\.00 +1\.00 +1\.00 +3\.00 +2\.00$/m);
+  assert.match(text, /alpha.* 3\.00 +2\.00$/m);
+  const betaLine = text.split('\n').find((l) => /\bbeta\b/.test(l));
+  assert.match(betaLine, /\d\.\d\d\*\s+-?\d+\.\d\d$/);
+  assert.match(text, /^\* multiplier limited to the 0\.25 to 4\.0 range\.$/m);
+  const head = hoursHeadline(h.total);
+  assert.match(head, /^Estimated hours saved: /);
+  assert.match(head, /Adjusted: -?\d+\.\d\d h saved \(manual \d+\.\d\d h\)\.$/);
+  assert.doesNotMatch(formatIntentsReport(totals, computeHours([A, B], new Map(), rates)), /^\* multiplier/m);
 });
 
 function project(t, { scope, rateFile } = {}) {
@@ -173,18 +191,20 @@ test('FR3.3/FR6.1: report prints the headline first and honours the project file
 });
 
 // ---- export v2 ----
-test('FR4.1/FR4.2/FR4.3/NFR2: v2 JSON and CSV round trip; v1 still parses; version 3 refused', () => {
+test('FR4.1/FR4.2/FR4.3/NFR2: v3 JSON and CSV round trip; v1 still parses; version 4 refused', () => {
   const exp = buildExport({
-    toolVersion: '1.3.0',
+    toolVersion: '1.4.0',
     person: 'ana',
     intent: 'i',
     scope: 'poc',
+    complexity: 'large',
     exportedAt: '2026-01-01T00:00:00.000Z',
     totals: { stages: [{ stage: 'a', credits: 1.5 }], outside: 0.25 },
     elapsed: new Map([['a', 2.5]]),
   });
-  assert.equal(exp.format_version, 2);
+  assert.equal(exp.format_version, 4);
   assert.equal(exp.scope, 'poc');
+  assert.equal(exp.complexity, 'large');
   assert.equal(exp.stages[0].elapsed_hours, 2.5);
   for (const f of ['json', 'csv']) {
     const text = serializeExport(exp, f);
@@ -194,7 +214,7 @@ test('FR4.1/FR4.2/FR4.3/NFR2: v2 JSON and CSV round trip; v1 still parses; versi
   const v1 = { format_version: 1, tool_version: '1', person: 'a', intent: 'i', exported_at: '2026-01-01T00:00:00Z', stages: [{ stage: 'a', credits: 1 }], outside: 0 };
   const r = parseExport(JSON.stringify(v1));
   assert.equal(r.export.scope, undefined);
-  assert.match(exportProblem({ ...v1, format_version: 3 }), /newer than this tool reads \(2\)/);
+  assert.match(exportProblem({ ...v1, format_version: 5 }), /newer than this tool reads \(4\)/);
   assert.match(exportProblem({ ...v1, format_version: 2 }), /"scope" is missing/);
 });
 
@@ -228,7 +248,7 @@ test('FR5.1 to FR5.4: v2 only, v1 only and mixed; blank hours and left-out note;
     const rf = (f) => join(t.base, f);
     const v2 = runCombine({ startDir: t.base, files: ['a.json'], ratesFile: rf('r.json') });
     assert.match(v2.stdout.split('\n\n')[1], /^Estimated hours saved: 6\.00 h/);
-    assert.match(v2.stdout, /^i +ana +poc +10\.00 +4\.00 +6\.00$/m);
+    assert.match(v2.stdout, /^i +ana +poc +no complexity +10\.00 +4\.00 +6\.00 +10\.00 +6\.00$/m);
     assert.doesNotMatch(v2.stdout, /left out/);
     const v1 = runCombine({ startDir: t.base, files: ['b.json'], ratesFile: rf('r.json') });
     assert.match(v1.stdout, /not available/);
@@ -237,11 +257,11 @@ test('FR5.1 to FR5.4: v2 only, v1 only and mixed; blank hours and left-out note;
     assert.equal(mixed.exitCode, 0);
     assert.match(mixed.stdout, /TEAM TOTAL\s+3\.000/);
     assert.match(mixed.stdout, /^i +bob +$/m);
-    assert.match(mixed.stdout, /^ +TEAM TOTAL +10\.00 +4\.00 +6\.00$/m);
+    assert.match(mixed.stdout, /^ +TEAM TOTAL +10\.00 +4\.00 +6\.00 +10\.00 +6\.00$/m);
     assert.match(mixed.stdout, /1 file left out/);
     const other = runCombine({ startDir: t.base, files: ['a.json', 'b.json'], ratesFile: rf('r2.json') });
     assert.match(other.stdout, /TEAM TOTAL\s+3\.000/);
-    assert.match(other.stdout, /^ +TEAM TOTAL +20\.00 +4\.00 +16\.00$/m);
+    assert.match(other.stdout, /^ +TEAM TOTAL +20\.00 +4\.00 +16\.00 +20\.00 +16\.00$/m);
     assert.match(runCombine({ startDir: t.base, files: ['a.json'], ratesFile: 'zzz.json' }).stderr, /zzz\.json cannot be read/);
   } finally {
     t.cleanup();
@@ -266,6 +286,125 @@ test('FR6.1/FR2.2: --rates-file is accepted by report, export and combine and re
     }
     assert.match(main(['combine', 'o.json', '--wat'], env).stderr, /Unknown option: --wat/);
     assert.match(main(['report', '--rates-file', 'nope.json'], env).stderr, /nope\.json cannot be read/);
+  } finally {
+    t.cleanup();
+  }
+});
+
+// ---- complexity levels ----
+test('FR2.2: built-in small and large cover every stage and are half and double of medium', () => {
+  for (const scope of ['poc', 'refactor', 'express', 'default']) {
+    const e = BUILT_IN_RATES[scope];
+    for (const stage of STAGES) {
+      assert.equal(e.levels.small.stages[stage], e.stages[stage] / 2, `${scope}/${stage} small`);
+      assert.equal(e.levels.large.stages[stage], e.stages[stage] * 2, `${scope}/${stage} large`);
+    }
+    assert.equal(e.levels.small.default, e.default / 2);
+    assert.equal(e.levels.large.default, e.default * 2);
+  }
+  assert.equal(BUILT_IN_RATES.express.levels.large.stages['code-generation'], 32);
+});
+
+test('FR2.3/FR2.5: level value, then level default, then the medium chain; no level is medium', () => {
+  const r = {
+    s: { default: 3, stages: { a: 1, b: 1, c: 1 }, levels: { large: { default: 9, stages: { a: 20 } } } },
+    default: { default: 7 },
+  };
+  assert.deepEqual(resolveHours(r, 's', 'a', 'large'), { hours: 20, noRate: false });
+  assert.deepEqual(resolveHours(r, 's', 'b', 'large'), { hours: 9, noRate: false });
+  assert.deepEqual(resolveHours(r, 's', 'b', 'small'), { hours: 1, noRate: false });
+  assert.deepEqual(resolveHours(r, 's', 'a'), { hours: 1, noRate: false });
+  assert.deepEqual(resolveHours(r, 's', 'a', 'medium'), { hours: 1, noRate: false });
+  assert.deepEqual(resolveHours(r, 'zz', 'q', 'large'), { hours: 7, noRate: false });
+});
+
+test('FR2.1/FR2.6: rates file levels and complexity limits are read; bad ones are refused with names', () => {
+  const ok = parseRates(
+    JSON.stringify({ poc: { default: 1, levels: { large: { default: 4, stages: { a: 5 } } } }, complexity: { small_max: 5, medium_max: 9 } }),
+    'r.json',
+  );
+  assert.deepEqual(ok.rates, { poc: { default: 1, levels: { large: { default: 4, stages: { a: 5 } } } } });
+  assert.deepEqual(ok.limits, { small_max: 5, medium_max: 9 });
+  assert.equal(parseRates('{"poc":{"default":1}}', 'r.json').limits, undefined);
+  const err = (o) => parseRates(JSON.stringify(o), 'r.json').error;
+  assert.match(err({ poc: { levels: { huge: {} } } }), /r\.json.*scope "poc" has unknown level "huge"/);
+  assert.match(err({ poc: { levels: { medium: {} } } }), /level "medium" is not allowed/);
+  assert.match(err({ poc: { levels: { large: { stages: { a: -1 } } } } }), /scope "poc", level "large", stage "a"/);
+  assert.match(err({ poc: { levels: { small: { default: 'x' } } } }), /scope "poc", level "small" default/);
+  assert.match(err({ complexity: { small_max: 9, medium_max: 5 } }), /small_max must be lower than medium_max/);
+  assert.match(err({ complexity: { small_max: -1, medium_max: 5 } }), /small_max must be a number/);
+  const t = tmp();
+  try {
+    put(join(t.base, 'aidlc', 'stage-credits-rates.json'), JSON.stringify({ complexity: { small_max: 2, medium_max: 3 }, default: { default: 1 } }));
+    assert.deepEqual(loadRates({ projectDir: t.base }).limits, { small_max: 2, medium_max: 3 });
+    assert.deepEqual(loadRates({ projectDir: join(t.base, 'none') }).limits, { small_max: 20, medium_max: 45 });
+    put(join(t.base, 'o.json'), JSON.stringify({ default: { default: 1 } }));
+    assert.deepEqual(loadRates({ projectDir: t.base, ratesFile: join(t.base, 'o.json') }).limits, { small_max: 20, medium_max: 45 });
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('FR3.1 to FR3.3: report shows the level, uses its hours and counts intents without complexity', () => {
+  const t = tmp();
+  try {
+    const p = project(t, { scope: 'poc', rateFile: { poc: { stages: { alpha: 4 }, levels: { large: { stages: { alpha: 8 } } } }, complexity: { small_max: 0, medium_max: 1 } } });
+    const run = () => runReport({ startDir: p.root, sessionsRoot: p.sessionsRoot });
+    const none = run();
+    assert.match(none.stdout.split('\n')[0], /manual 4\.00 h.*1 intent had no complexity; its manual hours are the unscaled medium figures\./);
+    assert.match(none.stdout, /i-1 \(no complexity\)/);
+    put(
+      join(p.root, 'aidlc', 'spaces', 'default', 'intents', 'i-1', 'inception', 'requirements-analysis', 'traceability.json'),
+      JSON.stringify({ ids: [{ id: 'FR1' }, { id: 'FR2' }] }),
+    );
+    const big = run();
+    assert.match(big.stdout.split('\n')[0], /manual 8\.00 h/);
+    assert.doesNotMatch(big.stdout, /no complexity/);
+    assert.match(big.stdout, /i-1 \(large\) +alpha +2\.000 +8\.00/);
+    assert.equal(big.stdout, run().stdout);
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('FR4.4: export writes the intent level and prints it', () => {
+  const t = tmp();
+  try {
+    const p = project(t, { scope: 'poc' });
+    put(
+      join(p.root, 'aidlc', 'spaces', 'default', 'intents', 'i-1', 'inception', 'requirements-analysis', 'traceability.json'),
+      JSON.stringify({ ids: [{ id: 'FR1' }] }),
+    );
+    const r = runExport({ startDir: p.root, sessionsRoot: p.sessionsRoot, file: 'o.json', person: 'ana', now: Date.parse('2026-01-01T12:00:00Z'), toolVersion: '1.4.0' });
+    assert.equal(r.exitCode, 0);
+    assert.match(r.stdout, /Intent: i-1 \(small\)/);
+    const w = runCombine({ startDir: p.root, files: ['o.json'] });
+    assert.match(w.stdout, /^i-1 +ana +poc +small /m);
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('FR5.1 to FR5.3: combine uses each v3 level; v2 and empty-level v3 are marked no complexity', () => {
+  const t = tmp();
+  try {
+    const v3 = (person, complexity) =>
+      JSON.stringify({ format_version: 3, tool_version: '1.4.0', person, intent: 'i', scope: 'poc', complexity, exported_at: '2026-01-01T00:00:00Z', stages: [{ stage: 'alpha', credits: 1, elapsed_hours: 1 }], outside: 0 });
+    put(join(t.base, 'r.json'), JSON.stringify({ poc: { stages: { alpha: 10 }, levels: { small: { stages: { alpha: 5 } }, large: { stages: { alpha: 20 } } } } }));
+    put(join(t.base, 'big.json'), v3('ana', 'large'));
+    put(join(t.base, 'small.json'), v3('bob', 'small'));
+    put(join(t.base, 'none.json'), v3('cy', ''));
+    put(join(t.base, 'old.json'), exp2('dee', 'poc', 1));
+    const ratesFile = join(t.base, 'r.json');
+    const r = runCombine({ startDir: t.base, files: ['big.json', 'small.json', 'none.json', 'old.json'], ratesFile });
+    assert.equal(r.exitCode, 0);
+    assert.match(r.stdout, /^i +ana +poc +large +20\.00 +1\.00 +19\.00 +20\.00 +19\.00$/m);
+    assert.match(r.stdout, /^i +bob +poc +small +5\.00 +1\.00 +4\.00 +5\.00 +4\.00$/m);
+    assert.match(r.stdout, /^i +cy +poc +no complexity +10\.00 +1\.00 +9\.00 +10\.00 +9\.00$/m);
+    assert.match(r.stdout, /^i +dee +poc +no complexity +10\.00 +1\.00 +9\.00 +10\.00 +9\.00$/m);
+    assert.match(r.stdout, /2 intents had no complexity/);
+    assert.match(r.stdout, /TEAM TOTAL +45\.00 +4\.00 +41\.00/);
+    assert.match(r.stdout, /TEAM TOTAL\s+4\.000/);
   } finally {
     t.cleanup();
   }
