@@ -4,13 +4,7 @@ Reports Kiro credits used per AI-DLC stage. Plain Node JavaScript (version 22 or
 
 ## Install
 
-The package is private (not published). Use it from this folder or the repository:
-
-```
-npm install -g ./aidlc-stage-credits    # installs the command: aidlc-stage-credits
-```
-
-or run it without installing: `node aidlc-stage-credits/bin/aidlc-stage-credits.mjs`.
+See the [repository README](../README.md#install) for install, update and the Kiro skill. Quick form, from the repository root: `node aidlc-stage-credits/bin/aidlc-stage-credits.mjs`, or `npm install -g ./aidlc-stage-credits` for the `aidlc-stage-credits` command. The package is private (not published).
 
 ## Commands
 
@@ -45,6 +39,66 @@ Manual hours come from the intent's scope (the `scope` field in `intents.json`; 
 
 - For a stage the hours are: the scope's stage value, else the scope's `default`, else the `default` scope's stage value, else its `default`, else 0 marked `no rate`. A file that is missing, not valid JSON or misshapen is refused with a message naming the file, scope and stage.
 - `combine` works out manual hours itself from the rates in effect and the scope and complexity level stored in each v3 or v4 export, and adds an hours block (headline, then scope, complexity, manual, actual, saved, adj manual and adj saved per person and intent). A v2 export, or a v3 one with an empty level, has no complexity: it uses the medium figures and shows `no complexity`; the headline counts them. A v1 export has no scope or hours: its hours are blank, it is left out of the hours figures, and the report says how many files were left out.
+
+### COCOMO II baseline (`cocomo h`)
+
+Beside `manual h` and `adj manual h`, `report` shows a third, independently computed estimate, `cocomo h`: the COCOMO II.2000 Post-Architecture effort in hours for the code written, computed once per intent and split to its stages by share of lines. It is shown for comparison only: it is not used for `saved h`, `adj saved h` or the headline, and nothing combines the three figures.
+
+- Size: the lines added in the project files Kiro wrote during the stage's audit windows (the same count as `changed files` in `artifacts`; `aidlc/`, `.kiro/` and `.git/` are left out, tests and documentation count). The tool does not run git for it. A stage with no counted lines has no figure and shows `n/a`, never 0. With no recorded file writes, every stage shows `n/a`.
+- Formula: `PM = A x KLOC^B x (product of the 17 effort multipliers)`, `KLOC = lines / 1000`, `B = 0.91 + 0.01 x (sum of the 5 scale factors)`, hours = `PM x hours per person-month`. Defaults: `A` 2.94, every scale factor and multiplier nominal (the scale factors sum to 18.97, so `B` = 1.0997; every multiplier is 1.00), 152 hours per person-month. Example: 10 KLOC, all nominal, is about 36.99 person-months, about 5,622 hours.
+- The figure is computed once per intent, on the total lines of the stages that have lines, and split to the stages by their share of those lines, so the shares add up to the intent figure. The intent subtotal shows the intent figure and TOTAL the sum of the intent figures. A running intent's shares move as it gains lines. Because `B` is above 1, the intent figure is larger than the sum of separate per-stage runs (3,000 and 1,000 lines give the figure for 4,000 lines, split 3 to 1). A line says for how many stages the figure is split: `cocomo h: 37.60 over 2 of 8 stages` (with more than one intent, one such line per intent follows).
+- COCOMO II was calibrated on projects of about 2 KLOC and up; for the few hundred lines of a typical stage the figure is a rough reference, not a precise one. No calibration against this team's hours has been done.
+
+The optional `cocomo` block of the rates file (a reserved key, not a scope) overrides the defaults. Every field is optional:
+
+```
+{
+  "cocomo": {
+    "a": 2.94,
+    "hours_per_person_month": 152,
+    "scale": { "PREC": "nominal", "FLEX": "high" },
+    "multipliers": { "CPLX": "high", "RELY": "low" }
+  }
+}
+```
+
+`scale` takes any of `PREC`, `FLEX`, `RESL`, `TEAM`, `PMAT`; `multipliers` takes any of `RELY`, `DATA`, `CPLX`, `RUSE`, `DOCU`, `TIME`, `STOR`, `PVOL`, `ACAP`, `PCAP`, `PCON`, `APEX`, `PLEX`, `LTEX`, `TOOL`, `SITE`, `SCED`. Each is a rating name: `very_low`, `low`, `nominal`, `high`, `very_high` or `extra_high`. A rating the model gives no value for (a `-` in the tables below) is refused, as is an unknown key, name or rating, a `scale` or `multipliers` that is not an object, or an `a` or `hours_per_person_month` that is not a number above zero; the message names the file and the field (for example `Rates file r.json: cocomo.multipliers.RELY has no value for rating "extra_high".`), the command exits 1 and no figures are printed. Layering is the same as for the rates: the project file replaces the defaults, `--rates-file` replaces the project file and the defaults, and blocks are never merged. A file that holds only `cocomo` (and `assistant` or `complexity`), with no scopes, sets the COCOMO settings and keeps the built-in hours rates.
+
+Published COCOMO II.2000 values built into the tool (check them against the model manual):
+
+Scale factors (`B = 0.91 + 0.01 x sum`):
+
+| Factor | very_low | low | nominal | high | very_high | extra_high |
+|---|---|---|---|---|---|---|
+| PREC | 6.20 | 4.96 | 3.72 | 2.48 | 1.24 | 0.00 |
+| FLEX | 5.07 | 4.05 | 3.04 | 2.03 | 1.01 | 0.00 |
+| RESL | 7.07 | 5.65 | 4.24 | 2.83 | 1.41 | 0.00 |
+| TEAM | 5.48 | 4.38 | 3.29 | 2.19 | 1.10 | 0.00 |
+| PMAT | 7.80 | 6.24 | 4.68 | 3.12 | 1.56 | 0.00 |
+
+Effort multipliers (`-` = no value, refused):
+
+| Multiplier | very_low | low | nominal | high | very_high | extra_high |
+|---|---|---|---|---|---|---|
+| RELY | 0.82 | 0.92 | 1.00 | 1.10 | 1.26 | - |
+| DATA | - | 0.90 | 1.00 | 1.14 | 1.28 | - |
+| CPLX | 0.73 | 0.87 | 1.00 | 1.17 | 1.34 | 1.74 |
+| RUSE | - | 0.95 | 1.00 | 1.07 | 1.15 | 1.24 |
+| DOCU | 0.81 | 0.91 | 1.00 | 1.11 | 1.23 | - |
+| TIME | - | - | 1.00 | 1.11 | 1.29 | 1.63 |
+| STOR | - | - | 1.00 | 1.05 | 1.17 | 1.46 |
+| PVOL | - | 0.87 | 1.00 | 1.15 | 1.30 | - |
+| ACAP | 1.42 | 1.19 | 1.00 | 0.85 | 0.71 | - |
+| PCAP | 1.34 | 1.15 | 1.00 | 0.88 | 0.76 | - |
+| PCON | 1.29 | 1.12 | 1.00 | 0.90 | 0.81 | - |
+| APEX | 1.22 | 1.10 | 1.00 | 0.88 | 0.81 | - |
+| PLEX | 1.19 | 1.09 | 1.00 | 0.91 | 0.85 | - |
+| LTEX | 1.20 | 1.09 | 1.00 | 0.91 | 0.84 | - |
+| TOOL | 1.17 | 1.09 | 1.00 | 0.90 | 0.78 | - |
+| SITE | 1.22 | 1.09 | 1.00 | 0.93 | 0.86 | 0.80 |
+| SCED | 1.43 | 1.14 | 1.00 | 1.00 | 1.00 | - |
+
+`export` stores each stage's figure as `cocomo_hours` (see Export format) and `combine` shows `cocomo h` from those stored values, with `n/a` for a stage without one and the same count line. `combine` never recomputes it, so `--rates-file` on `combine` does not change it.
 
 ### Content-adjusted hours
 
@@ -120,7 +174,7 @@ Each credit record goes to the stage window that contains its timestamp, across 
 
 ## Export format
 
-Format version 4. JSON: `format_version`, `tool_version`, `person`, `intent`, `scope`, `complexity` (`small`, `medium`, `large`, or empty for no complexity), `exported_at`, `stages` (each with `stage`, `credits`, `elapsed_hours` and `multiplier`, 0.25 to 4.0) and `outside`. CSV: the columns `format_version,tool_version,person,intent,scope,complexity,exported_at,kind,stage,credits,elapsed_hours,multiplier`, one row per stage (`kind` is `stage`) and one last row with `kind` `outside` (empty multiplier). Manual hours are not stored; `combine` multiplies its own rate-table hours by each stage's multiplier. Version 1 (no scope, no hours), version 2 (no complexity) and version 3 (no multiplier, read as 1) files are still read; a version above 4 is refused. An export holds nothing else: no paths, commit hashes, basis text, session ids, project names or prompts.
+Format version 5. JSON: `format_version`, `tool_version`, `person`, `intent`, `scope`, `complexity` (`small`, `medium`, `large`, or empty for no complexity), `exported_at`, `stages` (each with `stage`, `credits`, `elapsed_hours`, `multiplier`, 0.25 to 4.0, and `cocomo_hours`: the COCOMO II hours as a number, or null for a stage with no figure) and `outside`. CSV: the columns `format_version,tool_version,person,intent,scope,complexity,exported_at,kind,stage,credits,elapsed_hours,multiplier,cocomo_hours`, one row per stage (`kind` is `stage`; an empty `cocomo_hours` means none) and one last row with `kind` `outside` (empty multiplier and `cocomo_hours`). Manual hours are not stored; `combine` multiplies its own rate-table hours by each stage's multiplier. Version 1 (no scope, no hours), version 2 (no complexity), version 3 (no multiplier, read as 1) and version 4 (no `cocomo_hours`) files are still read; a version above 5 is refused. An export holds nothing else: no paths, file names, line counts, commit hashes, basis text, session ids, project names or prompts.
 
 ## Tests
 
