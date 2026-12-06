@@ -10,6 +10,12 @@ description: >
   Supports Performance Validation.
 tools: ["read", "write", "shell"]
 includeMcpJson: true
+resources:
+  - "file://.kiro/knowledge/aidlc-shared/adding-a-repo.md"
+  - "file://.kiro/knowledge/aidlc-shared/ai-dlc-principles.md"
+  - "file://.kiro/knowledge/aidlc-shared/brownfield.md"
+  - "file://.kiro/knowledge/aidlc-shared/rules-reading.md"
+  - "file://.kiro/knowledge/aidlc-shared/verification.md"
 permissions:
   rules:
     - capability: shell
@@ -40,7 +46,6 @@ permissions:
         - "aidlc --doctor"
         - "aidlc --doctor --verbose"
         - "aidlc --version"
-        - "aidlc status"
         - "aidlc --status"
         - "aidlc config --help"
         - "aidlc config --show"

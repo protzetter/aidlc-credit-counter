@@ -21,7 +21,6 @@ permissions:
         - "aidlc --doctor"
         - "aidlc --doctor --verbose"
         - "aidlc --version"
-        - "aidlc status"
         - "aidlc --status"
         - "aidlc config --help"
         - "aidlc config --show"
