@@ -834,7 +834,7 @@ function withWrites(f) {
   writeFileSync(file, `${readFileSync(file, 'utf8')}\n${extra.join('\n')}`);
 }
 
-test('FR2.1/FR2.2/FR4.1/FR4.2: a stage with counted lines shows its figure, others n/a, count line says how many', () => {
+test('FR2.1/FR2.2/FR4.1/FR4.2: a stage with counted lines shows its figure, others n/a, no count line', () => {
   const f = fixture();
   try {
     withWrites(f);
@@ -844,7 +844,8 @@ test('FR2.1/FR2.2/FR4.1/FR4.2: a stage with counted lines shows its figure, othe
     assert.match(r.stdout, new RegExp(`alpha +1\\.500 .* ${fig.replace('.', '\\.')} +[\\d.-]+$`, 'm'));
     assert.match(r.stdout, /^ +beta +0\.000 .* n\/a +[\d.-]+$/m);
     assert.match(r.stdout, new RegExp(`^ +subtotal +1\\.500 .* ${fig.replace('.', '\\.')} +[\\d.-]+$`, 'm'));
-    assert.match(r.stdout, new RegExp(`^cocomo h: ${fig.replace('.', '\\.')} over 1 of 2 stages$`, 'm'));
+    assert.match(r.stdout, new RegExp(`^ +TOTAL +[\\d.]+ .* ${fig.replace('.', '\\.')} +[\\d.-]+$`, 'm'));
+    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?cocomo h:/m);
     assert.equal(r.stdout, runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot }).stdout);
   } finally {
     f.cleanup();
@@ -880,7 +881,8 @@ test('FR3.1/FR3.4/FR3.5: a cocomo block in the project file is used; a bad one s
     const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot });
     assert.equal(r.exitCode, 0);
     const fig = (cocomoHours(120) * 2).toFixed(2);
-    assert.match(r.stdout, new RegExp(`^cocomo h: ${fig.replace('.', '\\.')} over 1 of 2 stages$`, 'm'));
+    assert.match(r.stdout, new RegExp(`^ +TOTAL +[\\d.]+ .* ${fig.replace('.', '\\.')} +[\\d.-]+$`, 'm'));
+    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?cocomo h:/m);
     // a file with only cocomo keeps the built-in hours rates
     assert.equal(r.stdout.split('\n')[0], base.split('\n')[0]);
     put(join(f.root, 'aidlc', 'stage-credits-rates.json'), JSON.stringify({ cocomo: { multipliers: { RELY: 'extra_high' } } }));
@@ -902,10 +904,12 @@ test('FR3.4: --rates-file replaces the project file cocomo block and the built-i
     put(join(f.root, 'aidlc', 'stage-credits-rates.json'), JSON.stringify({ cocomo: { a: 5.88 } }));
     put(join(f.root, 'other.json'), JSON.stringify({ default: { default: 1 } }));
     const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'other.json' });
-    assert.match(r.stdout, new RegExp(`^cocomo h: ${cocomoHours(120).toFixed(2).replace('.', '\\.')} over 1 of 2 stages$`, 'm'));
+    const f1 = cocomoHours(120).toFixed(2).replace('.', '\\.');
+    assert.match(r.stdout, new RegExp(`^ +TOTAL +[\\d.]+ .* ${f1} +[\\d.-]+$`, 'm'));
+    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?cocomo h:/m);
     put(join(f.root, 'only.json'), JSON.stringify({ cocomo: { hours_per_person_month: 76 } }));
     const o = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'only.json' });
-    assert.match(o.stdout, new RegExp(`^cocomo h: ${(cocomoHours(120) / 2).toFixed(2).replace('.', '\\.')} over`, 'm'));
+    assert.match(o.stdout, new RegExp(`^ +TOTAL .* ${(cocomoHours(120) / 2).toFixed(2).replace('.', '\\.')} +[\\d.-]+$`, 'm'));
     // a cocomo-only file keeps the built-in hours rates (the manual hours of the default scope)
     assert.match(o.stdout, /^i-1 \(no complexity\) +alpha +1\.500 +6\.00 /m);
   } finally {
@@ -913,19 +917,48 @@ test('FR3.4: --rates-file replaces the project file cocomo block and the built-i
   }
 });
 
-test('FR5.1/FR4.2/NFR5: export stores cocomo_hours per stage (null when none), prints the count line, no sizes', () => {
+test('FR5.1/FR4.2/NFR5: export stores cocomo_hours per stage (null when none), prints no count line, no sizes', () => {
   const f = fixture();
   try {
     withWrites(f);
     const r = runExport({ startDir: f.root, sessionsRoot: f.sessionsRoot, file: 'o.json', person: 'ana', now: NOW, toolVersion: '1.7.0' });
     assert.equal(r.exitCode, 0);
-    assert.match(r.stdout, /^cocomo h: \d+\.\d\d over 1 of 2 stages$/m);
+    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?cocomo h:/m);
     const text = readFileSync(join(f.root, 'o.json'), 'utf8');
     const exp = parseExport(text).export;
     assert.equal(exp.format_version, 5);
     assert.equal(exp.stages[0].cocomo_hours, cocomoHours(120));
     assert.equal(exp.stages[1].cocomo_hours, null);
     assert.doesNotMatch(text, /a\.js|README|src\/|lines|\b120\b/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR1.1/FR1.2/FR2.1/FR2.3/FR3.1: report, export and combine print no cocomo h line, for one intent and several', () => {
+  const f = fixture();
+  try {
+    withWrites(f);
+    const none = /^\s*(\S+: )?cocomo h:/m;
+    const fig = cocomoHours(120).toFixed(2).replace('.', '\\.');
+    const one = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot });
+    assert.doesNotMatch(one.stdout, none);
+    assert.match(one.stdout, new RegExp(`^ +subtotal +1\\.500 .* ${fig} +[\\d.-]+$`, 'm'));
+    assert.match(one.stdout, /^ +beta +0\.000 .* n\/a +[\d.-]+$/m);
+    addSecondIntent(f);
+    const many = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot });
+    assert.match(many.stdout, /\nIntents: 2 /);
+    assert.doesNotMatch(many.stdout, none);
+    assert.match(many.stdout, new RegExp(`^ +subtotal +1\\.500 .* ${fig} +[\\d.-]+$`, 'm'));
+    assert.match(many.stdout, new RegExp(`^ +TOTAL +3\\.750 .* ${fig} +[\\d.-]+$`, 'm'));
+    const exp = runExport({ startDir: f.root, sessionsRoot: f.sessionsRoot, file: 'o.json', person: 'ana', now: NOW, toolVersion: '1.7.2' });
+    assert.equal(exp.exitCode, 0);
+    assert.doesNotMatch(exp.stdout, none);
+    put(join(f.root, 'a.json'), cocomoExport(5, 'ana', 3));
+    put(join(f.root, 'b.json'), cocomoExport(5, 'bob', 4).replace('"intent":"i"', '"intent":"j"'));
+    const comb = runCombine({ startDir: f.root, files: ['a.json', 'b.json'] });
+    assert.doesNotMatch(comb.stdout, none);
+    assert.match(comb.stdout, /^ +TEAM TOTAL +.* 7\.00 +[-\d.]+$/m);
   } finally {
     f.cleanup();
   }
@@ -958,15 +991,18 @@ test('FR6.1/FR6.2: combine shows cocomo h from v5 exports, n/a for v4, never rec
     const only5 = runCombine({ startDir: f.root, files: ['v5.json'], ratesFile: 'r1.json' });
     assert.match(only5.stdout, /adj manual h +cocomo h +adj saved h/);
     assert.match(only5.stdout, /^i +ana +poc +no complexity +.* 12\.50 +[-\d.]+$/m);
-    assert.match(only5.stdout, /^cocomo h: 12\.50 over 1 of 2 stages$/m);
+    assert.doesNotMatch(only5.stdout, /^\s*(\S+: )?cocomo h:/m);
+    assert.match(only5.stdout, /^ +TEAM TOTAL +.* 12\.50 +[-\d.]+$/m);
     const only4 = runCombine({ startDir: f.root, files: ['v4.json'], ratesFile: 'r1.json' });
     assert.match(only4.stdout, /^i +bob +poc +no complexity +.* n\/a +[-\d.]+$/m);
-    assert.match(only4.stdout, /^cocomo h: n\/a over 0 of 2 stages$/m);
+    assert.match(only4.stdout, /^ +TEAM TOTAL +.* n\/a +[-\d.]+$/m);
+    assert.doesNotMatch(only4.stdout, /^\s*(\S+: )?cocomo h:/m);
     const mixed = runCombine({ startDir: f.root, files: ['v5.json', 'v4.json'], ratesFile: 'r1.json' });
     assert.match(mixed.stdout, /^ +TEAM TOTAL +.* 12\.50 +[-\d.]+$/m);
-    assert.match(mixed.stdout, /^cocomo h: 12\.50 over 1 of 4 stages$/m);
+    assert.doesNotMatch(mixed.stdout, /^\s*(\S+: )?cocomo h:/m);
     const other = runCombine({ startDir: f.root, files: ['v5.json'], ratesFile: 'r2.json' });
-    assert.match(other.stdout, /^cocomo h: 12\.50 over 1 of 2 stages$/m);
+    assert.match(other.stdout, /^ +TEAM TOTAL +.* 12\.50 +[-\d.]+$/m);
+    assert.doesNotMatch(other.stdout, /^\s*(\S+: )?cocomo h:/m);
   } finally {
     f.cleanup();
   }
@@ -980,7 +1016,8 @@ test('FR6.2: the newest export per person and intent still wins for cocomo h', (
     put(join(f.root, 'old.json'), JSON.stringify(older));
     put(join(f.root, 'new.json'), cocomoExport(5, 'ana', 7));
     const r = runCombine({ startDir: f.root, files: ['old.json', 'new.json'] });
-    assert.match(r.stdout, /^cocomo h: 7\.00 over 1 of 2 stages$/m);
+    assert.match(r.stdout, /^ +TEAM TOTAL +.* 7\.00 +[-\d.]+$/m);
+    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?cocomo h:/m);
   } finally {
     f.cleanup();
   }

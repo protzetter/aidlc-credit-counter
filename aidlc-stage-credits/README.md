@@ -46,7 +46,7 @@ Beside `manual h` and `adj manual h`, `report` shows a third, independently comp
 
 - Size: the lines added in the project files Kiro wrote during the stage's audit windows (the same count as `changed files` in `artifacts`; `aidlc/`, `.kiro/` and `.git/` are left out, tests and documentation count). The tool does not run git for it. A stage with no counted lines has no figure and shows `n/a`, never 0. With no recorded file writes, every stage shows `n/a`.
 - Formula: `PM = A x KLOC^B x (product of the 17 effort multipliers)`, `KLOC = lines / 1000`, `B = 0.91 + 0.01 x (sum of the 5 scale factors)`, hours = `PM x hours per person-month`. Defaults: `A` 2.94, every scale factor and multiplier nominal (the scale factors sum to 18.97, so `B` = 1.0997; every multiplier is 1.00), 152 hours per person-month. Example: 10 KLOC, all nominal, is about 36.99 person-months, about 5,622 hours.
-- The figure is computed once per intent, on the total lines of the stages that have lines, and split to the stages by their share of those lines, so the shares add up to the intent figure. The intent subtotal shows the intent figure and TOTAL the sum of the intent figures. A running intent's shares move as it gains lines. Because `B` is above 1, the intent figure is larger than the sum of separate per-stage runs (3,000 and 1,000 lines give the figure for 4,000 lines, split 3 to 1). A line says for how many stages the figure is split: `cocomo h: 37.60 over 2 of 8 stages` (with more than one intent, one such line per intent follows).
+- The figure is computed once per intent, on the total lines of the stages that have lines, and split to the stages by their share of those lines, so the shares add up to the intent figure. The intent subtotal shows the intent figure and TOTAL the sum of the intent figures. A running intent's shares move as it gains lines. Because `B` is above 1, the intent figure is larger than the sum of separate per-stage runs (3,000 and 1,000 lines give the figure for 4,000 lines, split 3 to 1). The `cocomo h` figure sits on the subtotal and TOTAL rows and covers the stages that wrote lines; the other stages show `n/a`. (Before 1.7.2 a `cocomo h: ... over n of m stages` line was printed under the table; it is gone.)
 - COCOMO II was calibrated on projects of about 2 KLOC and up; for the few hundred lines of a typical stage the figure is a rough reference, not a precise one. No calibration against this team's hours has been done.
 
 The optional `cocomo` block of the rates file (a reserved key, not a scope) overrides the defaults. Every field is optional:
@@ -98,7 +98,7 @@ Effort multipliers (`-` = no value, refused):
 | SITE | 1.22 | 1.09 | 1.00 | 0.93 | 0.86 | 0.80 |
 | SCED | 1.43 | 1.14 | 1.00 | 1.00 | 1.00 | - |
 
-`export` stores each stage's figure as `cocomo_hours` (see Export format) and `combine` shows `cocomo h` from those stored values, with `n/a` for a stage without one and the same count line. `combine` never recomputes it, so `--rates-file` on `combine` does not change it.
+`export` stores each stage's figure as `cocomo_hours` (see Export format) and `combine` shows `cocomo h` from those stored values, with `n/a` for a stage without one. `combine` never recomputes it, so `--rates-file` on `combine` does not change it.
 
 ### Content-adjusted hours
 

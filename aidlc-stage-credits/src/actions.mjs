@@ -22,7 +22,6 @@ import {
   computeHours,
   formatIntentsReport,
   hoursHeadline,
-  cocomoCountLine,
   stageElapsedHours,
   stageSizes,
 } from './intents.mjs';
@@ -121,8 +120,7 @@ function reportText(run) {
     `Intent: ${run.intent} (${run.level ?? 'no complexity'})   Sessions: ${run.sessionCount}   Credit records: ${run.recordCount}\n` +
     formatReport(run.totals) +
     `\nHours (estimate): manual ${run.hours.total.manual.toFixed(2)}, actual ${run.hours.total.actual.toFixed(2)}, saved ${run.hours.total.saved.toFixed(2)}; ` +
-    `adjusted manual ${run.hours.total.adjManual.toFixed(2)}, adjusted saved ${run.hours.total.adjSaved.toFixed(2)}\n` +
-    cocomoCountLine(run.hours.total.cocomo, run.hours.total.cocomoCount, run.hours.total.stageCount)
+    `adjusted manual ${run.hours.total.adjManual.toFixed(2)}, adjusted saved ${run.hours.total.adjSaved.toFixed(2)}`
   );
 }
 
@@ -255,7 +253,6 @@ function combineHours(byIntent, rates, noAdjust = false) {
   let leftOut = 0;
   let cocomoSum = 0;
   let cocomoN = 0;
-  let cocomoOf = 0;
   for (const intent of [...byIntent.keys()].sort(byText)) {
     for (const e of byIntent.get(intent).sort((x, y) => byText(x.person, y.person))) {
       if (e.format_version < 2) {
@@ -273,7 +270,6 @@ function combineHours(byIntent, rates, noAdjust = false) {
       let cn = 0;
       for (const st of e.stages) {
         // cocomo h comes from the export (v5 only), never recomputed from the rates file (FR6.1).
-        cocomoOf++;
         if (typeof st.cocomo_hours === 'number') {
           c += st.cocomo_hours;
           cn++;
@@ -320,7 +316,6 @@ function combineHours(byIntent, rates, noAdjust = false) {
     rule,
     line(total),
   ];
-  if (leftOut < rows.length) out.push(cocomoCountLine(cocomoSum, cocomoN, cocomoOf));
   if (leftOut > 0) {
     out.push(`${leftOut} file${leftOut === 1 ? '' : 's'} left out of the hours figures (v1 exports have no scope or hours).`);
   }

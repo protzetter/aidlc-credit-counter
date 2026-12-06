@@ -1,5 +1,7 @@
 # aidlc-credit-counter
 
+> **Disclaimer:** This is ongoing research and part of a personal project. It is not an official Kiro or AI-DLC product. Figures, estimates and behavior may change or be wrong, so treat the output as indicative only.
+
 A small Kiro skill and CLI that reports how many Kiro credits each AI-DLC stage used. It reads Kiro's own session records and the AI-DLC audit trail, and attributes credits to stages by timestamp. No dependencies, Node 22 or newer.
 
 The tool lives in [`aidlc-stage-credits/`](aidlc-stage-credits/README.md). This repository was built with AI-DLC, so it also holds the workflow record in `aidlc/`.
@@ -99,11 +101,17 @@ aidlc-stage-credits adjust --assistant 'claude -p' --yes    # run it
 aidlc-stage-credits                                         # see adj manual h / adj saved h
 ```
 
+With Kiro CLI, use its non-interactive chat mode as the assistant. It takes the prompt as a positional argument (`kiro-cli chat --no-interactive "your prompt here"`):
+
+```
+aidlc-stage-credits adjust --assistant 'kiro-cli chat --no-interactive' --yes
+```
+
 The assistant must read a prompt on standard input and answer once on standard output, so use its non-interactive flag. Options, reply format and exit codes are in the [package README](aidlc-stage-credits/README.md#the-adjust-command).
 
 ## COCOMO II baseline (`cocomo h`)
 
-`report` also shows `cocomo h`, an independent COCOMO II.2000 estimate computed from the lines Kiro wrote. It is for comparison only and does not change the headline or the saved-hours figures. Formula, defaults, overrides and limits are in the [package README](aidlc-stage-credits/README.md#cocomo-ii-baseline-cocomo-h).
+`report` also shows `cocomo h`, an independent COCOMO II.2000 estimate computed from the lines Kiro wrote. It is for comparison only and does not change the headline or the saved-hours figures. The figure is on the subtotal and TOTAL rows and covers the stages that wrote lines (the others show `n/a`). Formula, defaults, overrides and limits are in the [package README](aidlc-stage-credits/README.md#cocomo-ii-baseline-cocomo-h).
 
 ## Repository layout
 

@@ -176,7 +176,7 @@ test('FR3.1/FR3.3/NFR1/NFR2: columns, subtotals, total, stable output, same cred
   assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +n\/a +1\.00$/m);
   assert.match(text, /^ +subtotal +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +n\/a +1\.00$/m);
   assert.match(text, /^ +TOTAL +1\.500 +2\.50 +4\.00 +-1\.50 +2\.50 +n\/a +-1\.50$/m);
-  assert.match(text, /^cocomo h: n\/a over 0 of 4 stages$/m);
+  assert.doesNotMatch(text, /^\s*(\S+: )?cocomo h:/m);
   // credit figures are those of the old layout
   assert.match(formatIntentsReport(totals), /i-a\s+alpha\s+1\.500/);
 });
@@ -454,7 +454,6 @@ test('FR5.1 to FR5.3: combine uses each v3 level; v2 and empty-level v3 are mark
 
 test('FR2.3/FR2.4/FR4.2/FR5.1: cocomo is computed once per intent, split by lines, intents apart, export holds the shares', async () => {
   const { cocomoHours, DEFAULT_COCOMO } = await import('../src/cocomo.mjs');
-  const { cocomoCountLine } = await import('../src/intents.mjs');
   const T = (n) => `2026-01-01T0${n}:00:00Z`;
   const aud = (intent) => ({
     intent,
@@ -481,8 +480,8 @@ test('FR2.3/FR2.4/FR4.2/FR5.1: cocomo is computed once per intent, split by line
   assert.ok(Math.abs(get('i-2', 'alpha') - cocomoHours(200)) < 1e-9);
   assert.equal(get('i-2', 'beta'), null);
   assert.ok(Math.abs(total.cocomo - (fig1 + cocomoHours(200))) < 1e-9);
-  assert.equal(total.cocomoCount, 3);
-  assert.equal(total.stageCount, 6);
+  assert.equal(Object.hasOwn(total, 'cocomoCount'), false);
+  assert.equal(Object.hasOwn(total, 'stageCount'), false);
   assert.ok(fig1 > cocomoHours(3000) + cocomoHours(1000));
   // identical across two runs
   assert.deepEqual(run(), run());
@@ -492,7 +491,8 @@ test('FR2.3/FR2.4/FR4.2/FR5.1: cocomo is computed once per intent, split by line
     applyAdjustments(computeHours([aud('i-1')], new Map(), BUILT_IN_RATES, undefined, { settings: DEFAULT_COCOMO, sizes }), null),
   );
   assert.match(text, new RegExp(`^ +subtotal .* ${fig1.toFixed(2).replace('.', '\\.')} +[\\d.-]+$`, 'm'));
-  assert.ok(text.includes(cocomoCountLine(fig1, 2, 3)));
+  assert.doesNotMatch(text, /^\s*(\S+: )?cocomo h:/m);
+  assert.match(text, new RegExp(`^ +TOTAL .* ${fig1.toFixed(2).replace('.', '\\.')} +[\\d.-]+$`, 'm'));
   // export stores the shares
   const exp = buildExport({
     toolVersion: '1.7.0',
