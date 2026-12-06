@@ -1,0 +1,294 @@
+{
+  "format_version": 1,
+  "intents": {
+    "261122-credit-counter-industria": {
+      "build-and-test": {
+        "multiplier": 0.25,
+        "basis": [
+          "construction/build-and-test/build-and-test-summary.md",
+          "construction/build-and-test/test-results.md"
+        ]
+      },
+      "code-generation": {
+        "multiplier": 2.3,
+        "basis": [
+          "construction/code-generation/code-summary.md",
+          "aidlc-stage-credits/src/exportfile.mjs",
+          "aidlc-stage-credits/src/actions.mjs",
+          "aidlc-stage-credits/test/actions.test.mjs",
+          "aidlc-stage-credits/test/project.test.mjs"
+        ]
+      },
+      "deployment-execution": {
+        "multiplier": 1.3,
+        "basis": [
+          "operation/deployment-execution/deployment-log.md",
+          ".github/workflows/release.yml",
+          "aidlc-stage-credits/src/project.mjs"
+        ]
+      },
+      "deployment-pipeline": {
+        "multiplier": 0.75,
+        "basis": [
+          "operation/deployment-pipeline/cd-config.md",
+          "operation/deployment-pipeline/deployment-strategy.md",
+          "operation/deployment-pipeline/rollback-runbook.md"
+        ]
+      },
+      "functional-design": {
+        "multiplier": 1.3,
+        "basis": [
+          "construction/functional-design/entities.md",
+          "construction/functional-design/functional-spec.md",
+          "construction/functional-design/rules.md"
+        ]
+      },
+      "requirements-analysis": {
+        "multiplier": 0.63,
+        "basis": [
+          "inception/requirements-analysis/requirements.md",
+          "inception/requirements-analysis/requirements-analysis-questions.md"
+        ]
+      },
+      "reverse-engineering": {
+        "multiplier": 0.25,
+        "basis": [
+          "inception/reverse-engineering/developer-scan.md"
+        ]
+      }
+    },
+    "261122-stage-credit-counter": {
+      "build-and-test": {
+        "multiplier": 0.67,
+        "basis": [
+          "construction/build-and-test/build-and-test-summary.md",
+          "construction/build-and-test/test-results.md"
+        ]
+      },
+      "code-generation": {
+        "multiplier": 0.75,
+        "basis": [
+          "construction/code-generation/code-summary.md",
+          "construction/code-generation/code-generation-plan.md"
+        ]
+      },
+      "intent-capture": {
+        "multiplier": 1.5,
+        "basis": [
+          "ideation/intent-capture/intent-capture-questions.md",
+          "ideation/intent-capture/intent-statement.md",
+          "ideation/intent-capture/stakeholder-map.md"
+        ]
+      },
+      "requirements-analysis": {
+        "multiplier": 0.75,
+        "basis": [
+          "inception/requirements-analysis/requirements.md",
+          "inception/requirements-analysis/requirements-analysis-questions.md"
+        ]
+      }
+    },
+    "261128-hours-saved-estimates": {
+      "build-and-test": {
+        "multiplier": 0.25,
+        "basis": [
+          "construction/build-and-test/build-and-test-summary.md",
+          "construction/build-and-test/test-results.md"
+        ]
+      },
+      "code-generation": {
+        "multiplier": 1.8,
+        "basis": [
+          "construction/code-generation/code-summary.md",
+          "aidlc-stage-credits/src/rates.mjs",
+          "aidlc-stage-credits/src/exportfile.mjs",
+          "aidlc-stage-credits/test/hours.test.mjs"
+        ]
+      },
+      "deployment-execution": {
+        "multiplier": 0.38,
+        "basis": [
+          "operation/deployment-execution/deployment-log.md"
+        ]
+      },
+      "requirements-analysis": {
+        "multiplier": 0.88,
+        "basis": [
+          "inception/requirements-analysis/requirements.md",
+          "inception/requirements-analysis/requirements-analysis-questions.md"
+        ]
+      },
+      "reverse-engineering": {
+        "multiplier": 0.63,
+        "basis": [
+          "inception/reverse-engineering/developer-scan.md"
+        ]
+      }
+    },
+    "261128-multi-intent-credits": {
+      "build-and-test": {
+        "multiplier": 0.5,
+        "basis": [
+          "construction/build-and-test/build-and-test-summary.md",
+          "construction/build-and-test/test-results.md"
+        ]
+      },
+      "code-generation": {
+        "multiplier": 1.8,
+        "basis": [
+          "construction/code-generation/code-summary.md",
+          "aidlc-stage-credits/src/intents.mjs",
+          "aidlc-stage-credits/test/intents.test.mjs",
+          "aidlc-stage-credits/test/actions.test.mjs"
+        ]
+      },
+      "deployment-execution": {
+        "multiplier": 1.5,
+        "basis": [
+          "operation/deployment-execution/deployment-log.md",
+          "aidlc-stage-credits/src/intents.mjs",
+          "aidlc-stage-credits/test/intents.test.mjs"
+        ]
+      },
+      "requirements-analysis": {
+        "multiplier": 1,
+        "basis": [
+          "inception/requirements-analysis/requirements.md",
+          "inception/requirements-analysis/requirements-analysis-questions.md"
+        ]
+      },
+      "reverse-engineering": {
+        "multiplier": 1,
+        "basis": [
+          "inception/reverse-engineering/developer-scan.md"
+        ]
+      }
+    },
+    "261204-complexity-estimate": {
+      "build-and-test": {
+        "multiplier": 0.4,
+        "basis": [
+          "construction/build-and-test/test-results.md",
+          "construction/build-and-test/build-and-test-summary.md"
+        ]
+      },
+      "code-generation": {
+        "multiplier": 0.9,
+        "basis": [
+          "construction/code-generation/code-summary.md",
+          "construction/code-generation/code-generation-plan.md",
+          "construction/code-generation/traceability.json"
+        ]
+      },
+      "deployment-execution": {
+        "multiplier": 0.25,
+        "basis": [
+          "operation/deployment-execution/deployment-execution-questions.md"
+        ]
+      },
+      "requirements-analysis": {
+        "multiplier": 1,
+        "basis": [
+          "inception/requirements-analysis/requirements.md",
+          "inception/requirements-analysis/requirements-analysis-questions.md",
+          "inception/requirements-analysis/traceability.json"
+        ]
+      },
+      "reverse-engineering": {
+        "multiplier": 0.6,
+        "basis": [
+          "inception/reverse-engineering/developer-scan.md"
+        ]
+      }
+    },
+    "261205-content-adjusted-hours": {
+      "build-and-test": {
+        "multiplier": 0.33,
+        "basis": [
+          "construction/build-and-test/build-and-test-summary.md",
+          "construction/build-and-test/test-results.md",
+          "construction/build-and-test/cross-unit-traceability.md"
+        ]
+      },
+      "code-generation": {
+        "multiplier": 2.3,
+        "basis": [
+          "construction/code-generation/code-summary.md",
+          "aidlc-stage-credits/src/adjust.mjs",
+          "aidlc-stage-credits/src/actions.mjs",
+          "aidlc-stage-credits/src/cli.mjs",
+          "aidlc-stage-credits/test/artifacts.test.mjs",
+          "aidlc-stage-credits/test/adjust.test.mjs"
+        ]
+      },
+      "deployment-execution": {
+        "multiplier": 0.75,
+        "basis": [
+          "operation/deployment-execution/deployment-log.md",
+          "operation/deployment-execution/smoke-test-results.md"
+        ]
+      },
+      "requirements-analysis": {
+        "multiplier": 0.88,
+        "basis": [
+          "inception/requirements-analysis/requirements.md",
+          "inception/requirements-analysis/requirements-analysis-questions.md"
+        ]
+      },
+      "reverse-engineering": {
+        "multiplier": 0.75,
+        "basis": [
+          "inception/reverse-engineering/developer-scan.md"
+        ]
+      }
+    },
+    "261206-adjust-option": {
+      "build-and-test": {
+        "multiplier": 0.75,
+        "basis": [
+          "Four standard build and test documents",
+          "No code changes at this stage"
+        ]
+      },
+      "code-generation": {
+        "multiplier": 1.5,
+        "basis": [
+          "14 files changed, +1214 -131 lines",
+          "Seven source modules touched, including a new assistant module",
+          "Matching tests added or extended across four test files plus a fake assistant",
+          "README and SKILL docs also updated"
+        ]
+      },
+      "deployment-execution": {
+        "multiplier": 0.75,
+        "basis": [
+          "Single commit with the code changes",
+          "Local tool, so deployment is simple",
+          "Standard log, health check and smoke test files"
+        ]
+      },
+      "observability-setup": {
+        "multiplier": 0.5,
+        "basis": [
+          "Seven documents produced",
+          "Small local CLI tool needs little observability",
+          "No code or infrastructure changes"
+        ]
+      },
+      "requirements-analysis": {
+        "multiplier": 0.75,
+        "basis": [
+          "Questions, requirements and traceability produced",
+          "Express scope with a medium-complexity change"
+        ]
+      },
+      "reverse-engineering": {
+        "multiplier": 0.5,
+        "basis": [
+          "Single developer-scan file produced",
+          "No code changes; scan of a small existing project"
+        ]
+      }
+    }
+  }
+}
