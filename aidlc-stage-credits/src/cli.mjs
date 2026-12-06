@@ -1,7 +1,7 @@
 // Command-line layer: reads the action and options, calls the actions, returns what to print and
 // the exit code. `bin/aidlc-stage-credits.mjs` prints it and ends the process (BR6.1, BR6.3).
 import { readFileSync } from 'node:fs';
-import { runArtifacts, runCombine, runExport, runReport } from './actions.mjs';
+import { runAdjust, runArtifacts, runCombine, runExport, runReport } from './actions.mjs';
 
 /** Usage text shown for an unknown action or a bad option. */
 export const USAGE = [
@@ -10,6 +10,9 @@ export const USAGE = [
   '  aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force] [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust]',
   '  aidlc-stage-credits combine <file>... [--rates-file <path>] [--no-llm-adjust]',
   '  aidlc-stage-credits artifacts [--intent <name>]...',
+  '  aidlc-stage-credits adjust [--intent <name>]... [--all] [--assistant <command>] [--timeout <seconds>] [--yes] [--rates-file <path>] [--adjust-file <path>]',
+  '    adjust asks a command-line assistant for one multiplier per stage and writes the adjustments file;',
+  '    it is the only command that starts a program, and without --yes it only shows what would be sent.',
 ].join('\n');
 
 /** The package version from package.json. */
@@ -37,6 +40,23 @@ function pathOption(name, args, i) {
   if (a.startsWith(`${name}=`)) {
     const v = a.slice(name.length + 1);
     return v === '' ? { error: `${name} needs a path.` } : { value: v, next: i };
+  }
+  return null;
+}
+
+/**
+ * Read `<name> <value>` or `<name>=<value>` at args[i]; `what` names the value in the message.
+ * @returns {{value:string, next:number}|{error:string}|null} null when args[i] is another argument
+ */
+function valueOption(name, what, args, i) {
+  const a = args[i];
+  if (a === name) {
+    if (i + 1 >= args.length || args[i + 1] === '') return { error: `${name} needs ${what}.` };
+    return { value: args[i + 1], next: i + 1 };
+  }
+  if (a.startsWith(`${name}=`)) {
+    const v = a.slice(name.length + 1);
+    return v === '' ? { error: `${name} needs ${what}.` } : { value: v, next: i };
   }
   return null;
 }
@@ -170,7 +190,51 @@ export function main(argv, env) {
         intents.push(v);
       } else return usageError(`Unexpected argument: ${a}`);
     }
-    return runArtifacts({ startDir: env.cwd, intents });
+    return runArtifacts({ startDir: env.cwd, sessionsRoot: env.sessionsRoot, intents });
+  }
+
+  if (action === 'adjust') {
+    const intents = [];
+    let all = false;
+    let yes = false;
+    let ratesFile;
+    let adjustFile;
+    let assistant;
+    let timeout;
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i];
+      const rf = ratesOption(rest, i);
+      const af = adjustOption(rest, i);
+      const as = valueOption('--assistant', 'a command', rest, i);
+      const to = valueOption('--timeout', 'a number of seconds', rest, i);
+      const it = valueOption('--intent', 'a name', rest, i);
+      if (rf) {
+        if (rf.error) return usageError(rf.error);
+        ratesFile = rf.value;
+        i = rf.next;
+      } else if (af) {
+        if (af.error) return usageError(af.error);
+        adjustFile = af.value;
+        i = af.next;
+      } else if (as) {
+        if (as.error) return usageError(as.error);
+        assistant = as.value;
+        i = as.next;
+      } else if (to) {
+        if (to.error) return usageError(to.error);
+        const n = Number(to.value);
+        if (!Number.isFinite(n) || n <= 0) return usageError('--timeout needs a number of seconds above zero.');
+        timeout = n;
+        i = to.next;
+      } else if (it) {
+        if (it.error) return usageError(it.error);
+        intents.push(it.value);
+        i = it.next;
+      } else if (a === '--all') all = true;
+      else if (a === '--yes') yes = true;
+      else return usageError(a.startsWith('--') ? `Unknown option: ${a}` : `Unexpected argument: ${a}`);
+    }
+    return runAdjust({ ...common, intents, all, yes, ratesFile, adjustFile, assistant, timeout });
   }
 
   return usageError(`Unknown action: ${action}`);

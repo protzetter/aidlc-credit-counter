@@ -1,57 +1,50 @@
 # Component Inventory
 ## lib.mjs
 - Type: library module. Path: aidlc-stage-credits/src/lib.mjs.
-- Responsibility: parse stage windows and credit records, select sessions, attribute credits for ONE intent (`attribute`), format the single-intent table (`formatReport`, used by `export` output). Pure, no I/O.
+- Responsibility: parse stage windows (start, complete and skip events) and credit records, select sessions, attribute credits for ONE intent (`attribute`), format the single-intent table (`formatReport`). Pure.
 - Depends on: nothing.
 ## intents.mjs
 - Type: library module. Path: aidlc-stage-credits/src/intents.mjs.
-- Responsibility: `attributeIntents` (credits per intent and stage across all intents), `stageElapsedHours`, `computeHours` (manual, actual, saved per intent and stage via `resolveHours`, with the intent's level), `hoursHeadline` (adds no-rate and no-complexity notes), and `formatIntentsReport` (table with credits and hours columns, level beside the intent name, subtotal per intent, `outside any stage` line and TOTAL). Pure.
-- Depends on: lib.mjs (`parseStageWindows`), rates.mjs (`DEFAULT_SCOPE`, `resolveHours`).
+- Responsibility: `attributeIntents`, `stageElapsedHours`, `computeHours` (manual, actual, saved per intent and stage via `resolveHours`), `hoursHeadline` (adds no-rate, no-complexity and adjusted notes), `formatIntentsReport` (table with credits and hours columns). Pure.
+- Depends on: lib.mjs, rates.mjs.
 ## rates.mjs
 - Type: configuration module. Path: aidlc-stage-credits/src/rates.mjs.
-- Responsibility: built-in manual-hours table (33 stages x express/poc/refactor/default, scope defaults, derived small/large levels), `parseRates` validation (scopes, `levels`, reserved `complexity` limits), `loadRates` (`--rates-file` over project file `aidlc/stage-credits-rates.json` over built-ins; returns limits), `resolveHours` fallback chain with level. Reads a file only in `loadRates`.
-- Depends on: complexity.mjs (`DEFAULT_LIMITS`), node:fs, node:path.
+- Responsibility: built-in manual-hours table, `parseRates` validation, `loadRates` (`--rates-file` over project file over built-ins; returns limits), `resolveHours` fallback chain with level. Reads a file only in `loadRates`.
+- Depends on: complexity.mjs, node:fs, node:path.
 ## complexity.mjs
-- Type: library module (new since the prior scan). Path: aidlc-stage-credits/src/complexity.mjs.
-- Responsibility: `complexityPoints(windows, idCount)` (distinct non-bootstrap stages + requirement IDs), `levelFor(points, limits)`, `BOOTSTRAP_STAGES`, `DEFAULT_LIMITS`. Pure.
+- Type: library module. Path: aidlc-stage-credits/src/complexity.mjs.
+- Responsibility: `complexityPoints(windows, idCount)`, `levelFor(points, limits)`, `BOOTSTRAP_STAGES`, `DEFAULT_LIMITS`. Pure.
 - Depends on: nothing.
+## adjust.mjs
+- Type: library module (adjustment logic; in the working tree modified since the build). Path: aidlc-stage-credits/src/adjust.mjs.
+- Responsibility: `parseAdjustments` (validate the adjustments file text, drop `basis`), `clampMultiplier` (0.25 to 4.0), `applyAdjustments` (adds multiplier, clamped, adjManual, adjSaved to rows and totals; unmatched-entry warnings). It computes no multiplier from content. Pure.
+- Depends on: nothing.
+## changes.mjs
+- Type: library module (new, untracked in git). Path: aidlc-stage-credits/src/changes.mjs.
+- Responsibility: for `artifacts`: file writes from Kiro session text (`parseFileWrites`, `writeSize` lines added and removed), `projectRelative` (skips `aidlc`, `.kiro`, `.git`), `changedFilesInWindows`, `parseGitLog`, `commitsBetween`, `locateChanges` (first later commit per file, else uncommitted). Pure.
+- Depends on: node:path.
 ## project.mjs
 - Type: data-access module. Path: aidlc-stage-credits/src/project.mjs.
-- Responsibility: find the project root, active space and active intent; list intents (`listIntents`); read each intent's `scope` (`readIntentScopes`); count requirement IDs (`readRequirementIdCount`, the only stage-artifact reader); read an intent's audit text (`readAudit`, `readIntentAudits`); find the project's Kiro sessions (by `workspacePaths` or `rootPaths`); read credit records. Read-only.
-- Depends on: lib.mjs, rates.mjs (`DEFAULT_SCOPE`), node:fs, node:path.
+- Responsibility: find the project root, active space and intent; list intents and read scopes; count requirement IDs; read audit text; find Kiro sessions and credit records; `loadAdjustments`; `stageArtifactFiles`; `commitsInWindow`; `readFileWrites`; `readGitHistory` (runs `git log`). Read-only.
+- Depends on: lib.mjs, rates.mjs, adjust.mjs, changes.mjs, node:fs, node:path, node:child_process.
 ## exportfile.mjs
 - Type: library module. Path: aidlc-stage-credits/src/exportfile.mjs.
-- Responsibility: build, serialize (JSON/CSV), parse and validate the export file (format version 3, 11 CSV columns; v1 and v2 read). Pure.
+- Responsibility: build, serialize (JSON/CSV), parse and validate the export file (format version 4, 12 CSV columns incl. multiplier; v1 to v3 read). Pure.
 - Depends on: lib.mjs (`OUTSIDE`).
 ## actions.mjs
 - Type: service module. Path: aidlc-stage-credits/src/actions.mjs.
-- Responsibility: `runReport` (all or named intents, with hours and levels), `runExport` (active intent, via `collectRun`), `runCombine` (with `combineHours`), `levelOfIntent` (private: ID count + windows -> level). Never prints or exits.
-- Depends on: lib.mjs, intents.mjs, rates.mjs, complexity.mjs, project.mjs, exportfile.mjs, node:fs, node:os, node:path.
+- Responsibility: `runReport`, `runExport` (active intent, via `collectRun`), `runCombine` (with `combineHours`), `runArtifacts`; private `adjustHours` (the single place the adjustments are loaded and applied for report and export), `levelOfIntent`, `reportText`. Never prints or exits.
+- Depends on: lib, intents, rates, complexity, adjust, changes, project, exportfile, node:fs, node:os, node:path.
 ## cli.mjs
 - Type: command-line layer. Path: aidlc-stage-credits/src/cli.mjs.
-- Responsibility: read the action and options (`--intent`, `--person`, `--force`, `--rates-file`), call the actions, return what to print and the exit code; usage text; tool version from package.json.
+- Responsibility: read the action and options (`--intent`, `--person`, `--force`, `--rates-file`, `--adjust-file`, `--no-llm-adjust`), call the actions, return what to print and the exit code; usage text; tool version from package.json.
 - Depends on: actions.mjs, node:fs.
 ## aidlc-stage-credits.mjs
 - Type: entry script (bin). Path: aidlc-stage-credits/bin/aidlc-stage-credits.mjs.
 - Responsibility: passes `process.cwd()` and `~/.kiro/sessions` to `main`, prints stdout and stderr, sets the exit code; the only file that prints.
 - Depends on: cli.mjs, node:os, node:path.
-## actions.test.mjs
-- Type: tests (19 cases: report, error paths, export, combine). Path: aidlc-stage-credits/test/actions.test.mjs. Depends on: actions.mjs, exportfile.mjs.
-## cli.test.mjs
-- Type: tests (6 cases, one spawns the bin script, one compares the version with package.json). Path: aidlc-stage-credits/test/cli.test.mjs. Depends on: cli.mjs.
-## complexity.test.mjs
-- Type: unit tests (3 cases: points, level limits 20/21/45/46, `readRequirementIdCount` on temp folders). Path: aidlc-stage-credits/test/complexity.test.mjs. Depends on: complexity.mjs, project.mjs.
-## credits.test.mjs
-- Type: unit tests (6 cases on made-up data). Path: aidlc-stage-credits/test/credits.test.mjs. Depends on: lib.mjs.
-## exportfile.test.mjs
-- Type: unit tests (8 cases: round trip, exact field list, CSV quoting, rejections including a newer version). Path: aidlc-stage-credits/test/exportfile.test.mjs. Depends on: exportfile.mjs.
-## figures.test.mjs
-- Type: figure check (3 cases) on anonymized real records. Path: aidlc-stage-credits/test/figures.test.mjs. Fixtures: test/fixtures/real-sample/{records,windows,expected}.json. Depends on: lib.mjs.
-## hours.test.mjs
-- Type: tests (18 cases: built-in rates, rates file and `--rates-file`, fallback chain, scopes, hours columns and headline, export round trip, combine hours, complexity levels in rates, report, export and combine). Path: aidlc-stage-credits/test/hours.test.mjs. Depends on: rates.mjs, project.mjs, intents.mjs, exportfile.mjs, actions.mjs, cli.mjs.
-## intents.test.mjs
-- Type: unit tests (7 cases: cross-intent attribution, overlap, open windows, exact table layout, subtotals). Path: aidlc-stage-credits/test/intents.test.mjs. Depends on: intents.mjs.
-## project.test.mjs
-- Type: unit tests (9 cases on temp folders, incl. `listIntents`, `readIntentAudits`). Path: aidlc-stage-credits/test/project.test.mjs. Depends on: project.mjs.
+## Tests (aidlc-stage-credits/test/)
+- actions.test.mjs (26 cases: report, errors, export, combine), adjust.test.mjs (7), artifacts.test.mjs (13: artifacts action and changes logic), cli.test.mjs (7, one spawns the bin script), complexity.test.mjs (3), credits.test.mjs (7), exportfile.test.mjs (12), figures.test.mjs (3, anonymized real records in fixtures/real-sample/), hours.test.mjs (19), intents.test.mjs (7), project.test.mjs (9). Counts are of `test(` calls; adjust, artifacts, credits and cli files were listed, not read line by line.
+- Each test file depends on the module it names; hours.test.mjs also uses rates, project, intents, exportfile, actions and cli.
 ## Outside the focused scan (prior knowledge kept)
-- .github/workflows/test.yml and release.yml: CI (tests on Node 22; release).
+- .github/workflows/test.yml (tests on Node 22 in aidlc-stage-credits) and release.yml.

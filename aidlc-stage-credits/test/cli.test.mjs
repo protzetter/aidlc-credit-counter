@@ -139,7 +139,48 @@ test('FR2.1/FR3.3/FR4.1: --adjust-file and --no-llm-adjust reach the actions; ar
     assert.equal(a.exitCode, 0);
     assert.match(a.stdout, /Stage: alpha/);
     assert.equal(main(['artifacts', '--intent'], env).exitCode, 1);
-    for (const opt of ['--adjust-file', '--no-llm-adjust', 'artifacts']) assert.ok(USAGE.includes(opt), opt);
+    for (const opt of ['--adjust-file', '--no-llm-adjust', 'artifacts', 'adjust']) assert.ok(USAGE.includes(opt), opt);
+  } finally {
+    p.cleanup();
+  }
+});
+
+test('FR1.4: adjust reads every option in both forms and refuses a bad one with the usage', () => {
+  const p = project();
+  try {
+    put(join(p.root, 'aidlc', 'spaces', 'default', 'intents', 'i-1', 'inception', 'alpha', 'doc.md'), 'x');
+    const fake = fileURLToPath(new URL('./fake-assistant.mjs', import.meta.url));
+    put(join(p.root, 'rates.json'), JSON.stringify({ default: { default: 6 }, assistant: [process.execPath, fake, 'json:2', '-'] }));
+    const env = { cwd: p.root, sessionsRoot: p.sessionsRoot, now: NOW };
+    const written = () => JSON.parse(readFileSync(join(p.root, 'out.json'), 'utf8')).intents['i-1'].alpha.multiplier;
+    const spaced = main(['adjust', '--intent', 'i-1', '--rates-file', 'rates.json', '--adjust-file', 'out.json', '--timeout', '20', '--yes'], env);
+    assert.equal(spaced.exitCode, 0, spaced.stderr);
+    assert.equal(written(), 2);
+    rmSync(join(p.root, 'out.json'));
+    const equals = main(['adjust', '--intent=i-1', '--all', '--rates-file=rates.json', '--adjust-file=out.json', '--timeout=20', '--yes'], env);
+    assert.equal(equals.exitCode, 0, equals.stderr);
+    assert.equal(written(), 2);
+    const preview = main(['adjust', '--assistant', 'my-llm --flag'], env);
+    assert.equal(preview.exitCode, 0);
+    assert.match(preview.stdout, /Assistant: my-llm --flag \(from --assistant\)/);
+    assert.match(main(['adjust', '--assistant=other-llm'], env).stdout, /Assistant: other-llm \(from --assistant\)/);
+    for (const argv of [
+      ['adjust', '--timeout'],
+      ['adjust', '--timeout', 'abc'],
+      ['adjust', '--timeout=0'],
+      ['adjust', '--assistant'],
+      ['adjust', '--assistant='],
+      ['adjust', '--intent'],
+      ['adjust', '--adjust-file'],
+      ['adjust', '--rates-file='],
+      ['adjust', '--wat'],
+      ['adjust', 'stray'],
+    ]) {
+      const r = main(argv, env);
+      assert.equal(r.exitCode, 1, argv.join(' '));
+      assert.ok(r.stderr.endsWith(USAGE), argv.join(' '));
+    }
+    for (const opt of ['adjust', '--all', '--assistant', '--timeout', '--yes']) assert.ok(USAGE.includes(opt), opt);
   } finally {
     p.cleanup();
   }
@@ -148,7 +189,7 @@ test('FR2.1/FR3.3/FR4.1: --adjust-file and --no-llm-adjust reach the actions; ar
 test('FR1.2: the tool version comes from package.json', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(toolVersion(), pkg.version);
-  assert.equal(pkg.version, '1.5.0');
+  assert.equal(pkg.version, '1.6.0');
   assert.equal(pkg.engines.node, '>=22');
   assert.equal(pkg.bin['aidlc-stage-credits'], 'bin/aidlc-stage-credits.mjs');
   assert.ok(pkg.files.includes('SKILL.md') && pkg.files.includes('README.md'));

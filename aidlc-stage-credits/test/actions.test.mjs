@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, rmSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, rmSync, realpathSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runReport, runExport, runCombine, runArtifacts } from '../src/actions.mjs';
+import { fileURLToPath } from 'node:url';
+import { runReport, runExport, runCombine, runArtifacts, runAdjust } from '../src/actions.mjs';
 import { parseExport } from '../src/exportfile.mjs';
 
 const NOW = Date.parse('2026-01-01T11:00:00Z');
@@ -566,6 +567,250 @@ test('FR4.1/FR4.3/NFR5: artifacts lists stage files, says no readable artifact f
     assert.match(r.stdout, /Stage: beta\n {2}no readable artifact/);
     assert.deepEqual(snapshot(f.base), before);
     assert.equal(runArtifacts({ startDir: f.root, intents: ['nope'] }).exitCode, 1);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR2.3/NFR1: artifacts prints exactly the same text as before the evidence was split from the formatting', () => {
+  const f = fixture();
+  try {
+    put(join(f.root, 'aidlc', 'spaces', 'default', 'intents', 'i-1', 'inception', 'alpha', 'doc.md'), 'x');
+    const r = runArtifacts({ startDir: f.root });
+    assert.equal(
+      r.stdout,
+      'Intent: i-1\nFolder: aidlc/spaces/default/intents/i-1\n\nStage: alpha\n  files:\n    inception/alpha/doc.md\n\nStage: beta\n  no readable artifact',
+    );
+  } finally {
+    f.cleanup();
+  }
+});
+
+// ---- adjust command (FR1 to FR6, NFR1, NFR5) ----
+
+const FAKE = fileURLToPath(new URL('./fake-assistant.mjs', import.meta.url));
+const INTENTS = (f) => join(f.root, 'aidlc', 'spaces', 'default', 'intents');
+const ADJ_FILE = (f) => join(f.root, 'aidlc', 'stage-credits-adjustments.json');
+const SECRET = 'SECRET-FILE-CONTENT';
+
+/** Write a rates file whose assistant is the fake (as a list, so spaces in paths are safe). */
+function useFake(f, mode, name = 'rates.json') {
+  const marker = join(f.base, `marker-${mode.replace(/\W/g, '_')}.txt`);
+  put(join(f.root, name), JSON.stringify({ default: { default: 6 }, assistant: [process.execPath, FAKE, mode, marker] }));
+  return { ratesFile: name, marker };
+}
+
+/** The fixture plus a file in stage alpha and a second intent i-2 with one stage. */
+function adjustFixture() {
+  const f = fixture();
+  put(join(INTENTS(f), 'i-1', 'inception', 'alpha', 'doc.md'), SECRET);
+  put(
+    join(INTENTS(f), 'i-2', 'audit', 'a.md'),
+    '**Timestamp**: 2026-01-01T12:00:00Z\n**Event**: STAGE_STARTED\n**Stage**: gamma\n' +
+      '\n---\n**Timestamp**: 2026-01-01T12:10:00Z\n**Event**: STAGE_COMPLETED\n**Stage**: gamma\n',
+  );
+  put(join(INTENTS(f), 'i-2', 'construction', 'gamma', 'plan.md'), SECRET);
+  return f;
+}
+
+test('FR1.1/FR1.3/FR2.2/FR6.1: with --yes the fake assistant writes the stage multipliers and basis', () => {
+  const f = adjustFixture();
+  try {
+    const { ratesFile, marker } = useFake(f, 'json:2');
+    const r = runAdjust({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile, yes: true });
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.deepEqual(JSON.parse(readFileSync(ADJ_FILE(f), 'utf8')), {
+      format_version: 1,
+      intents: { 'i-1': { alpha: { multiplier: 2, basis: ['fake reason for alpha', 'second line'] } } },
+    });
+    assert.match(r.stdout, /Adjustments written to aidlc\/stage-credits-adjustments\.json/);
+    assert.match(r.stdout, /Stages adjusted: 1; limited to the range: 0; skipped for no readable artifact: 1/);
+    assert.match(r.stdout, / i-1 alpha: none -> 2 {2}fake reason for alpha/);
+    assert.match(r.stdout, /`report` now shows the adjusted figures.*estimate/);
+    const prompt = readFileSync(marker, 'utf8');
+    assert.match(prompt, /^ {2}Stage: alpha$/m);
+    assert.doesNotMatch(prompt, /Stage: beta/);
+    assert.match(prompt, /rate-table manual hours: 6/);
+    assert.match(prompt, /inception\/alpha\/doc\.md/);
+    assert.doesNotMatch(prompt, new RegExp(SECRET));
+    // the written file feeds report as before
+    const rep = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, intents: ['i-1'], ratesFile });
+    assert.match(rep.stdout, /Adjusted: -?\d+\.\d\d h saved/);
+    assert.doesNotMatch(rep.stderr, /Warning/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR4.2: without --yes it prints what would be sent, exits 0, starts nothing and writes nothing', () => {
+  const f = adjustFixture();
+  try {
+    const { ratesFile, marker } = useFake(f, 'json');
+    const before = snapshot(f.base);
+    const r = runAdjust({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile });
+    assert.equal(r.exitCode, 0);
+    assert.match(r.stdout, /Adjust: 1 stage of 1 intent \(1 files, 0 changed files, 0 commits\); 1 skipped for no readable artifact\./);
+    assert.match(r.stdout, /^ {2}i-1: alpha$/m);
+    assert.match(r.stdout, /Assistant: .*fake-assistant\.mjs json .* \(from rates file rates\.json\)/);
+    assert.match(r.stdout, /Run again with --yes/);
+    assert.equal(existsSync(marker), false);
+    assert.equal(existsSync(ADJ_FILE(f)), false);
+    assert.deepEqual(snapshot(f.base), before);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR1.2: --intent and --all choose the intents and an unknown intent is refused', () => {
+  const f = adjustFixture();
+  try {
+    const { ratesFile } = useFake(f, 'json:1.5');
+    const run = (extra) => runAdjust({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile, yes: true, ...extra });
+    assert.equal(run({ intents: ['i-2'] }).exitCode, 0);
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(ADJ_FILE(f), 'utf8')).intents), ['i-2']);
+    assert.equal(run({ all: true }).exitCode, 0);
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(ADJ_FILE(f), 'utf8')).intents), ['i-1', 'i-2']);
+    const bad = run({ intents: ['nope'] });
+    assert.equal(bad.exitCode, 1);
+    assert.match(bad.stderr, /^Unknown intent: nope\./);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR1.3: --adjust-file names the file written, and creates it when it does not exist', () => {
+  const f = adjustFixture();
+  try {
+    const { ratesFile } = useFake(f, 'json');
+    const r = runAdjust({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile, adjustFile: 'out/mine.json', yes: true });
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.equal(existsSync(join(f.root, 'out', 'mine.json')), true);
+    assert.equal(existsSync(ADJ_FILE(f)), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR3.1: with no assistant set it refuses and says how to set one', () => {
+  const f = adjustFixture();
+  try {
+    const r = runAdjust({ startDir: f.root, sessionsRoot: f.sessionsRoot, yes: true });
+    assert.equal(r.exitCode, 1);
+    assert.match(r.stderr, /No assistant command is set\. Give one with --assistant <command>.*"assistant" entry/);
+    assert.equal(existsSync(ADJ_FILE(f)), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR3.1: the --assistant flag beats the assistant of the rates file', (t) => {
+  if (process.execPath.includes(' ') || FAKE.includes(' ')) return t.skip('the flag form splits on spaces');
+  const f = adjustFixture();
+  try {
+    put(join(f.root, 'rates.json'), JSON.stringify({ default: { default: 6 }, assistant: 'no-such-program-xyz' }));
+    const marker = join(f.base, 'flag-marker.txt');
+    const r = runAdjust({
+      startDir: f.root,
+      sessionsRoot: f.sessionsRoot,
+      ratesFile: 'rates.json',
+      assistant: `${process.execPath} ${FAKE} json:3 ${marker}`,
+      yes: true,
+    });
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.match(r.stdout, /\(from --assistant\)/);
+    assert.equal(existsSync(marker), true);
+    assert.equal(JSON.parse(readFileSync(ADJ_FILE(f), 'utf8')).intents['i-1'].alpha.multiplier, 3);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR5.3: an invalid existing adjustments file stops it before the assistant starts and is left as it is', () => {
+  const f = adjustFixture();
+  try {
+    const { ratesFile, marker } = useFake(f, 'json');
+    put(ADJ_FILE(f), '{oops');
+    const r = runAdjust({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile, yes: true });
+    assert.equal(r.exitCode, 1);
+    assert.match(r.stderr, /not valid JSON/);
+    assert.equal(existsSync(marker), false);
+    assert.equal(readFileSync(ADJ_FILE(f), 'utf8'), '{oops');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR3.5: a bad reply, a failing assistant and a bad rates file write nothing and exit non-zero', () => {
+  const f = adjustFixture();
+  try {
+    for (const mode of ['text', 'unknown', 'empty', 'fail']) {
+      const { ratesFile } = useFake(f, mode);
+      const r = runAdjust({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile, yes: true });
+      assert.notEqual(r.exitCode, 0, mode);
+      assert.notEqual(r.stderr, '', mode);
+      assert.equal(existsSync(ADJ_FILE(f)), false, mode);
+    }
+    put(join(f.root, 'bad-rates.json'), '{oops');
+    assert.match(runAdjust({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'bad-rates.json', yes: true }).stderr, /not valid JSON/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR3.2: --timeout stops an assistant that does not answer', () => {
+  const f = adjustFixture();
+  try {
+    const { ratesFile } = useFake(f, 'sleep');
+    const r = runAdjust({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile, timeout: 0.5, yes: true });
+    assert.equal(r.exitCode, 1);
+    assert.match(r.stderr, /did not answer within/);
+    assert.equal(existsSync(ADJ_FILE(f)), false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR5.1/FR6.1/NFR2: hand-written entries stay, covered ones are replaced and limited ones are marked, bytes are stable', () => {
+  const f = adjustFixture();
+  try {
+    const { ratesFile } = useFake(f, 'json:9');
+    put(
+      ADJ_FILE(f),
+      JSON.stringify({
+        format_version: 1,
+        intents: {
+          'i-1': { alpha: { multiplier: 3, basis: ['old'] }, beta: { multiplier: 0.5, basis: ['by hand'] } },
+          'i-9': { zeta: { multiplier: 2 } },
+        },
+      }),
+    );
+    const run = () => runAdjust({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile, yes: true });
+    const r = run();
+    assert.equal(r.exitCode, 0, r.stderr);
+    const first = readFileSync(ADJ_FILE(f), 'utf8');
+    const file = JSON.parse(first);
+    assert.equal(file.intents['i-1'].alpha.multiplier, 9);
+    assert.deepEqual(file.intents['i-1'].beta, { multiplier: 0.5, basis: ['by hand'] });
+    assert.deepEqual(file.intents['i-9'], { zeta: { multiplier: 2 } });
+    assert.match(r.stdout, /limited to the range: 1/);
+    assert.match(r.stdout, /i-1 alpha: 3 -> 9 \(limited to 4\)/);
+    run();
+    assert.equal(readFileSync(ADJ_FILE(f), 'utf8'), first);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR4.1/NFR5: report, export, combine and artifacts start no program', () => {
+  const f = adjustFixture();
+  try {
+    const { ratesFile, marker } = useFake(f, 'json');
+    const exp = join(f.base, 'exp.json');
+    assert.equal(runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile }).exitCode, 0);
+    assert.equal(runExport({ startDir: f.root, sessionsRoot: f.sessionsRoot, file: exp, person: 'p', now: NOW, toolVersion: '1', ratesFile }).exitCode, 0);
+    assert.equal(runCombine({ startDir: f.root, files: [exp], ratesFile }).exitCode, 0);
+    assert.equal(runArtifacts({ startDir: f.root, sessionsRoot: f.sessionsRoot }).exitCode, 0);
+    assert.equal(existsSync(marker), false);
   } finally {
     f.cleanup();
   }

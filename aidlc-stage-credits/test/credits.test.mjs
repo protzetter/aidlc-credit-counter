@@ -81,3 +81,17 @@ test('NFR1: total equals the sum of the records read, nothing lost or invented',
   assert.equal(t.total, sum);
   assert.ok(Math.abs(parts - sum) < 1e-9);
 });
+
+test('FR1.2: a stage that is started and then skipped ends at the skip, not at the end of the audit', () => {
+  const audit = [
+    '**Timestamp**: 2026-01-01T10:00:00Z\n**Event**: STAGE_STARTED\n**Stage**: deployment-pipeline\n',
+    '**Timestamp**: 2026-01-01T10:00:05Z\n**Event**: STAGE_SKIPPED\n**Stage**: deployment-pipeline\n',
+    '**Timestamp**: 2026-01-01T10:00:06Z\n**Event**: STAGE_STARTED\n**Stage**: deployment-execution\n',
+    '**Timestamp**: 2026-01-01T11:00:00Z\n**Event**: STAGE_COMPLETED\n**Stage**: deployment-execution\n',
+    '**Timestamp**: 2026-01-01T11:00:01Z\n**Event**: STAGE_SKIPPED\n**Stage**: observability-setup\n',
+  ].join('\n---\n');
+  assert.deepEqual(parseStageWindows(audit), [
+    { stage: 'deployment-pipeline', start: Date.parse('2026-01-01T10:00:00Z'), end: Date.parse('2026-01-01T10:00:05Z') },
+    { stage: 'deployment-execution', start: Date.parse('2026-01-01T10:00:06Z'), end: Date.parse('2026-01-01T11:00:00Z') },
+  ]);
+});

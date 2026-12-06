@@ -2,16 +2,16 @@
 
 ## Run Record
 
-- Date: 2026-11-22
-- Commit: 5dddda6a1c7a4454e1b0ea0ffce42ffd7cf430c5
+- Date: 2026-12-06
+- Commit: b7da7ab7b903d9ecbadf04ee00d1dd09def17d54
 
 ## Scope of Analysis
 
 ```yaml
 scope_version: 1
 kind: partial
-intent: content-adjusted-hours
-fingerprint: 9f33a5cefaebdd11f19ba8050f5c39430cb0f2fd
+intent: adjust-option
+fingerprint: c216f542990f954d66df581a606ec3353f5678fc
 analyzed:
   paths:
     - aidlc-stage-credits/
@@ -20,20 +20,13 @@ analyzed:
     - intents.mjs
     - rates.mjs
     - complexity.mjs
+    - adjust.mjs
+    - changes.mjs
     - project.mjs
     - exportfile.mjs
     - actions.mjs
     - cli.mjs
     - aidlc-stage-credits.mjs
-    - actions.test.mjs
-    - cli.test.mjs
-    - complexity.test.mjs
-    - credits.test.mjs
-    - exportfile.test.mjs
-    - figures.test.mjs
-    - hours.test.mjs
-    - intents.test.mjs
-    - project.test.mjs
 shallow:
   paths:
     - ./

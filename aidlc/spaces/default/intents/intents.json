@@ -36,7 +36,7 @@
     "slug": "complexity-estimate",
     "dirName": "261204-complexity-estimate",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "f85f52da"
   },
   {
@@ -44,7 +44,15 @@
     "slug": "content-adjusted-hours",
     "dirName": "261205-content-adjusted-hours",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "822ba1cd"
+  },
+  {
+    "uuid": "01a24ab9-9122-79c2-9e34-8a000a24ff4c",
+    "slug": "adjust-option",
+    "dirName": "261206-adjust-option",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "2e570715"
   }
 ]

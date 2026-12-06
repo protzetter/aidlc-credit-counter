@@ -139,8 +139,15 @@ export function parseRates(text, label) {
   if (!isObject(obj)) return { error: `Rates file ${label} must hold an object with one entry per scope.` };
   const rates = {};
   let limits;
+  let assistant;
   for (const scope of Object.keys(obj)) {
     const entry = obj[scope];
+    if (scope === 'assistant') {
+      const a = parseAssistant(entry, label);
+      if (a.error) return a;
+      assistant = a.assistant;
+      continue;
+    }
     if (scope === 'complexity') {
       const l = parseLimits(entry, label);
       if (l.error) return l;
@@ -170,7 +177,17 @@ export function parseRates(text, label) {
     }
     rates[scope] = clean;
   }
-  return limits ? { rates, limits } : { rates };
+  const result = limits ? { rates, limits } : { rates };
+  if (assistant !== undefined) result.assistant = assistant;
+  return result;
+}
+
+// Check the optional `assistant` entry: a non-empty text, or a non-empty list of non-empty text.
+function parseAssistant(a, label) {
+  const ok = (s) => typeof s === 'string' && s.trim() !== '';
+  if (ok(a)) return { assistant: a.trim() };
+  if (Array.isArray(a) && a.length > 0 && a.every(ok)) return { assistant: a.map((s) => s.trim()) };
+  return { error: `Rates file ${label}: assistant must be a command as text or a non-empty list of text.` };
 }
 
 function readRatesFile(path, label) {
@@ -183,16 +200,24 @@ function readRatesFile(path, label) {
   return parseRates(text, label);
 }
 
+// Carry the optional `assistant` entry of the rates file into the loaded result. A file that holds
+// only `assistant` sets the command and nothing else, so the built-in rates stay in effect (FR3.1).
+const withAssistant = (loaded, parsed) => {
+  if (parsed.assistant === undefined) return loaded;
+  const onlyAssistant = Object.keys(parsed.rates).length === 0 && parsed.limits === undefined;
+  return { ...loaded, ...(onlyAssistant ? { rates: BUILT_IN_RATES } : {}), assistant: parsed.assistant };
+};
+
 /**
  * The rates in effect: `ratesFile` (replaces everything), else the project file when it exists
- * (replaces the built-ins), else the built-ins.
- * @returns {{rates:object, source:string}|{error:string}}
+ * (replaces the built-ins), else the built-ins. `assistant` is the file's optional assistant command.
+ * @returns {{rates:object, source:string, assistant?:string|string[]}|{error:string}}
  */
 export function loadRates({ projectDir, ratesFile }) {
   if (ratesFile !== undefined) {
     const base = projectDir === undefined ? process.cwd() : projectDir;
     const r = readRatesFile(resolve(base, ratesFile), ratesFile);
-    return r.error ? r : { rates: r.rates, source: ratesFile, limits: r.limits ?? DEFAULT_LIMITS };
+    return r.error ? r : withAssistant({ rates: r.rates, source: ratesFile, limits: r.limits ?? DEFAULT_LIMITS }, r);
   }
   if (projectDir !== undefined) {
     const path = join(projectDir, PROJECT_RATES_FILE);
@@ -204,7 +229,7 @@ export function loadRates({ projectDir, ratesFile }) {
     }
     if (exists) {
       const r = readRatesFile(path, PROJECT_RATES_FILE);
-      return r.error ? r : { rates: r.rates, source: PROJECT_RATES_FILE, limits: r.limits ?? DEFAULT_LIMITS };
+      return r.error ? r : withAssistant({ rates: r.rates, source: PROJECT_RATES_FILE, limits: r.limits ?? DEFAULT_LIMITS }, r);
     }
   }
   return { rates: BUILT_IN_RATES, source: 'built-in', limits: DEFAULT_LIMITS };

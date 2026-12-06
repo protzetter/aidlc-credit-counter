@@ -1,6 +1,6 @@
 # aidlc-stage-credits
 
-Reports Kiro credits used per AI-DLC stage. Plain Node JavaScript (version 22 or newer), no dependencies. It only reads files; the one exception is the file you ask `export` to write.
+Reports Kiro credits used per AI-DLC stage. Plain Node JavaScript (version 22 or newer), no dependencies. It only reads files; the exceptions are the file you ask `export` to write and, for `adjust`, the adjustments file and the assistant program you name (see below).
 
 ## Install
 
@@ -19,6 +19,7 @@ aidlc-stage-credits [report] [--intent <name>]... [--rates-file <path>] [--adjus
 aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force] [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust]
 aidlc-stage-credits combine <file>... [--rates-file <path>] [--no-llm-adjust]
 aidlc-stage-credits artifacts [--intent <name>]...
+aidlc-stage-credits adjust [--intent <name>]... [--all] [--assistant <command>] [--timeout <seconds>] [--yes] [--rates-file <path>] [--adjust-file <path>]
 ```
 
 - `report` (the default): prints one combined table (intent, stage, credits) for all intents of the active space: each intent's name once, its stages below it, a `subtotal` line per intent, then one `outside any stage` line and the TOTAL (the subtotals plus `outside any stage` add up to the TOTAL). `--intent <name>` (or `--intent=<name>`, repeatable) narrows it to the named intent folders; an unknown name stops with the list of intents that exist. An intent with no audit file is left out with a warning on stderr. No active intent is needed. Writes nothing.
@@ -62,7 +63,29 @@ The multipliers come from `aidlc/stage-credits-adjustments.json`, or the file na
 }
 ```
 
-A multiplier must be a positive number. It is limited to 0.25 to 4.0: a limited row shows `*` after its adjusted manual hours and a footnote explains it. An invalid file stops the run with a message naming the file, intent and stage. An entry for an intent or stage that is not in the run is ignored with a warning on stderr. `--no-llm-adjust` does not read the file and uses multiplier 1 everywhere (also in `combine`). The tool itself never judges content: Kiro writes the file when the person asks (see `SKILL.md`), using `artifacts`, which lists for each stage of the active intent (or the named ones) the files in the stage's folders and the git commits made while the stage ran. `artifacts` only reads; a folder without git gives a warning, and a stage with nothing prints `no readable artifact`.
+A multiplier must be a positive number. It is limited to 0.25 to 4.0: a limited row shows `*` after its adjusted manual hours and a footnote explains it. An invalid file stops the run with a message naming the file, intent and stage. An entry for a stage that is not in the run is ignored with a warning on stderr; an entry for an intent of the space that the run leaves out (with `--intent`, or not the active intent for `export`) is ignored silently, and one for an intent that does not exist gives a warning. `--no-llm-adjust` does not read the file and uses multiplier 1 everywhere (also in `combine`). The tool itself never judges content: `adjust` (below) asks an assistant you name, or Kiro writes the file when the person asks (see `SKILL.md`), using `artifacts`.
+
+### The `adjust` command
+
+`aidlc-stage-credits adjust` works out one multiplier per stage and writes the adjustments file, so you do not have to write it by hand. It gathers the same evidence as `artifacts` (file names, counts, commit hashes, changed file names; never file contents) with each stage's rate-table hours, sends it to a command-line assistant program you name, checks the reply and writes `aidlc/stage-credits-adjustments.json` (or the file named by `--adjust-file <path>`).
+
+- Intents: the active intent by default; `--intent <name>` (repeatable) names others; `--all` covers every intent of the space. A stage with `no readable artifact` is not sent and is counted as skipped.
+- The assistant: `--assistant <command>` (split on spaces, started without a shell; no quoting), else the optional `assistant` entry of the rates file, as text or as a list for a path with spaces (`{ "assistant": ["/opt/my tools/llm", "--json"] }`). There is no default assistant: with neither set the command refuses and says how to set one. A rates file that holds only `assistant` (no scopes) sets the command and nothing else: the built-in rates stay in effect. A rates file with scopes replaces the built-in rates, as always. The program gets the prompt on standard input and must answer on standard output.
+- Consent: without `--yes` it prints what would be sent (intents, stages, number of files and commits, the command and where it came from), starts nothing, writes nothing and exits 0. With `--yes` it prints the same lines and carries on. `adjust` is the only command that starts a program or sends stage information anywhere; `report`, `export`, `combine` and `artifacts` stay offline.
+- `--timeout <seconds>` (default 300) stops an assistant that does not answer.
+- The reply is a JSON object, `{ "<intent>": { "<stage>": { "multiplier": 1.5, "basis": ["short reason"] } } }`, plain, in a fenced block or inside prose. A reply with no JSON, an intent or stage that was not asked about, or a multiplier that is missing, not a number or not above zero changes nothing: no file is written and the exit code is 1. A multiplier outside 0.25 to 4.0 is accepted, written as given, and limited and marked when the report reads it.
+- The file: entries of the stages the reply covers are replaced; every other entry and intent, including ones written by hand, is kept. It is written in one step (a temporary file, then a rename) with intents and stages in sorted order, so the same reply gives the same bytes. An existing file that is not valid stops `adjust` before the assistant starts and is left untouched.
+- Output: the file path, the number of stages adjusted, limited and skipped, and one line per stage with the old multiplier (or `none`), the new one and the first `basis` line; then a reminder that `report` shows the adjusted figures as an estimate.
+
+`artifacts` lists, for each stage of the active intent (or the named ones):
+
+- `files`: the files in the stage's folders of the intent record;
+- `changed files`: the project files Kiro wrote while the stage ran, delegated agents included, with the number of writes and the lines added and removed. They come from Kiro's session records (`fs_write`, `str_replace` and `fs_append` calls), so they are found whether the work was committed during the stage, committed later or never committed, and each stage counts only its own writes. Files under `aidlc/`, `.kiro/` and `.git/`, and files outside the project, are left out. A write whose result failed is left out; an interrupted one is kept, as it may have taken effect;
+- `commits`: git commits made while the stage ran;
+- `changes committed later`: for each changed file, the first commit after the stage start that holds it (that commit may also hold other work);
+- `not committed`: changed files no commit holds yet.
+
+`artifacts` only reads. A folder without git, or no Kiro session for the project, gives a warning; a stage with nothing prints `no readable artifact`. Changes made outside Kiro show only through their commits.
 
 ### Complexity
 
@@ -89,9 +112,9 @@ For a stage, scope and level the hours are: the level's stage value, else the le
 
 - `~/.kiro/sessions/<workspace-id>/<session-id>/session.json` (to pick sessions whose `workspacePaths` equal the project root) and `messages.jsonl` (`usage_summary` records: timestamp plus `promptTurnSummaries[].usage` where unit is `credit`).
 - `aidlc/stage-credits-rates.json` (optional) and the file named by `--rates-file`.
-- `aidlc/stage-credits-adjustments.json` (optional) and the file named by `--adjust-file`; `artifacts` also lists the files under the intent's stage folders and runs `git log` (read-only).
+- `aidlc/stage-credits-adjustments.json` (optional) and the file named by `--adjust-file`; `artifacts` also lists the files under the intent's stage folders, reads the write calls in each session's `messages.jsonl` and `sub-executions/*.jsonl`, and runs `git log` (read-only). `adjust` reads the same things as `artifacts`, then writes the adjustments file.
 - `aidlc/active-space` (default space: `default`), `aidlc/spaces/<space>/intents/intents.json` (the `dirName` of each intent; without it, the intent folders, skipping names that start with a dot) and `aidlc/spaces/<space>/intents/active-intent` (only `export` uses it).
-- The audit files of each intent under `aidlc/spaces/<space>/intents/<intent>/audit/*.md` (`STAGE_STARTED` / `STAGE_COMPLETED` rows).
+- The audit files of each intent under `aidlc/spaces/<space>/intents/<intent>/audit/*.md` (`STAGE_STARTED` / `STAGE_COMPLETED` / `STAGE_SKIPPED` rows; a skip ends the stage's window like a completion).
 
 Each credit record goes to the stage window that contains its timestamp, across all selected intents (the latest-starting window wins on overlap). Credits outside every window appear once on the "outside any stage" line. In the report, a stage still open at the end of an intent's audit ends at that audit's last time.
 

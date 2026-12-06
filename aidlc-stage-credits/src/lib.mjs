@@ -3,15 +3,16 @@
 export const OUTSIDE = 'outside a stage';
 
 /**
- * Read STAGE_STARTED / STAGE_COMPLETED blocks from AI-DLC audit markdown.
- * Each start-to-next-completion of a stage is its own window. A restart of an
- * open stage closes the earlier window at the restart time. A window still open
+ * Read STAGE_STARTED / STAGE_COMPLETED / STAGE_SKIPPED blocks from AI-DLC audit markdown.
+ * Each start-to-next-completion of a stage is its own window; a skip ends the window like a
+ * completion (a stage started and then skipped would otherwise stay open to the end of the audit).
+ * A restart of an open stage closes the earlier window at the restart time. A window still open
  * at the end runs to `now` (default: last timestamp seen).
  * @returns {{stage:string,start:number,end:number}[]} times in epoch ms
  */
 export function parseStageWindows(auditText, now) {
   const re =
-    /\*\*Timestamp\*\*:\s*(\S+)\s*\n\*\*Event\*\*:\s*(STAGE_STARTED|STAGE_COMPLETED)\s*\n\*\*Stage\*\*:\s*(\S+)/g;
+    /\*\*Timestamp\*\*:\s*(\S+)\s*\n\*\*Event\*\*:\s*(STAGE_STARTED|STAGE_COMPLETED|STAGE_SKIPPED)\s*\n\*\*Stage\*\*:\s*(\S+)/g;
   const windows = [];
   const open = new Map();
   let last = 0;

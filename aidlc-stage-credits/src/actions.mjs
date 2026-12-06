@@ -4,9 +4,17 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
-import { applyAdjustments } from './adjust.mjs';
+import {
+  PROJECT_ADJUST_FILE,
+  applyAdjustments,
+  clampMultiplier,
+  extractReply,
+  mergeAdjustments,
+  serializeAdjustments,
+} from './adjust.mjs';
+import { DEFAULT_TIMEOUT_SECONDS, buildPrompt, runAssistant, splitCommand } from './assistant.mjs';
 import { OUTSIDE, attribute, formatReport, parseStageWindows } from './lib.mjs';
-import { DEFAULT_SCOPE, loadRates, resolveHours } from './rates.mjs';
+import { DEFAULT_SCOPE, PROJECT_RATES_FILE, loadRates, resolveHours } from './rates.mjs';
 import { complexityPoints, levelFor } from './complexity.mjs';
 import { buildExport, parseExport, serializeExport } from './exportfile.mjs';
 import {
@@ -16,9 +24,9 @@ import {
   hoursHeadline,
   stageElapsedHours,
 } from './intents.mjs';
+import { changedFilesInWindows, commitsBetween, locateChanges } from './changes.mjs';
 import {
   findProjectRoot,
-  commitsInWindow,
   findSessions,
   folderExists,
   intentsDir,
@@ -28,10 +36,13 @@ import {
   readActiveSpace,
   readAudit,
   readCreditRecords,
+  readFileWrites,
+  readGitHistory,
   readIntentAudits,
   readIntentScopes,
   readRequirementIdCount,
   stageArtifactFiles,
+  writeAdjustments,
 } from './project.mjs';
 
 const fail = (message, exitCode = 1) => ({ stdout: '', stderr: message, exitCode });
@@ -41,11 +52,11 @@ const fail = (message, exitCode = 1) => ({ stdout: '', stderr: message, exitCode
  * and every multiplier is 1. A bad file is an error (FR2.5); unmatched entries are warnings (FR2.6).
  * @returns {{hours:object, warnings:string[]}|{error:string}}
  */
-function adjustHours(root, hours, { adjustFile, noAdjust }) {
+function adjustHours(root, space, hours, { adjustFile, noAdjust }) {
   if (noAdjust) return asHours(applyAdjustments(hours, null));
   const loaded = loadAdjustments({ projectDir: root, adjustFile });
   if (loaded.error) return { error: loaded.error };
-  return asHours(applyAdjustments(hours, loaded.adjustments));
+  return asHours(applyAdjustments(hours, loaded.adjustments, listIntents(root, space)));
 }
 
 const asHours = (a) => ({ hours: { rows: a.rows, total: a.total }, warnings: a.warnings });
@@ -85,7 +96,7 @@ function collectRun({ startDir, sessionsRoot, now, ratesFile, adjustFile, noAdju
     loaded.rates,
     new Map([[intent, level]]),
   );
-  const adjusted = adjustHours(root, hours, { adjustFile, noAdjust });
+  const adjusted = adjustHours(root, space, hours, { adjustFile, noAdjust });
   if (adjusted.error) return { error: adjusted.error };
   return {
     intent,
@@ -141,7 +152,7 @@ export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adj
   const totals = attributeIntents(audits, records);
   const levels = new Map(audits.map((a) => [a.intent, levelOfIntent(root, space, a.intent, a.text, loaded.limits)]));
   const computed = computeHours(audits, readIntentScopes(root, space), loaded.rates, levels);
-  const adjusted = adjustHours(root, computed, { adjustFile, noAdjust });
+  const adjusted = adjustHours(root, space, computed, { adjustFile, noAdjust });
   if (adjusted.error) return fail(adjusted.error);
   const hours = adjusted.hours;
   const warnings = [
@@ -394,31 +405,71 @@ export function runCombine({ startDir, files, ratesFile, noAdjust = false }) {
 }
 
 /**
- * Artifacts action: for each stage of the active intent (or the named ones), list the files in the
- * stage's folders and the git commits made inside the stage's time windows, so Kiro can judge the
- * stage's content (FR4.1 to FR4.4). Read-only: writes nothing (NFR5). A stage with neither prints
- * `no readable artifact`; a git problem is a warning on stderr, never a failure (FR4.3).
- * @param {{startDir:string, intents?:string[]}} opts
+ * Artifacts action: for each stage of the active intent (or the named ones), list what Kiro can read
+ * to judge the stage's content (FR4.1 to FR4.4):
+ * - `files`: the files in the stage's folders of the intent record;
+ * - `changed files`: project files Kiro wrote while the stage ran (from the session records, delegated
+ *   agents included), committed or not, with the number of writes;
+ * - `commits`: git commits made inside the stage's time windows;
+ * - `changes committed later`: for changed files committed after the stage, the first commit after the
+ *   stage start that holds each one (read with `git show <hash> -- <file>`);
+ * - `not committed`: changed files no commit holds yet (read with `git diff HEAD -- <file>` or the file).
+ * Read-only: writes nothing (NFR5). A stage with nothing prints `no readable artifact`; a git or session
+ * problem is a warning on stderr, never a failure (FR4.3).
+ * @param {{startDir:string, sessionsRoot?:string, intents?:string[]}} opts
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runArtifacts({ startDir, intents = [] }) {
+export function runArtifacts({ startDir, sessionsRoot, intents = [] }) {
   const root = findProjectRoot(startDir);
   if (root === null) return fail(`No AI-DLC project found at or above ${startDir}.`);
   const space = readActiveSpace(root);
-  let names = intents;
-  if (names.length === 0) {
+  const picked = pickIntents(root, space, intents, false);
+  if (picked.error) return fail(picked.error);
+  const evidence = collectStageEvidence({ root, space, names: picked.names, sessionsRoot });
+  return { stdout: formatEvidence(evidence), stderr: [...evidence.warnings].join('\n'), exitCode: 0 };
+}
+
+/**
+ * The intents a command works on: the named ones (each must exist), every intent with `all`, or the
+ * active one when none is named.
+ * @returns {{names:string[]}|{error:string}}
+ */
+function pickIntents(root, space, intents, all) {
+  if (all) return { names: listIntents(root, space) };
+  if (intents.length === 0) {
     const { intent, file } = readActiveIntent(root, space);
-    if (intent === '') return fail(`No active AI-DLC intent found at ${file}.`);
-    names = [intent];
-  } else {
-    const existing = listIntents(root, space);
-    const unknown = names.filter((n) => !existing.includes(n));
-    if (unknown.length > 0) {
-      return fail(`Unknown intent: ${unknown.join(', ')}. Intents that exist: ${existing.join(', ')}.`);
-    }
+    if (intent === '') return { error: `No active AI-DLC intent found at ${file}.` };
+    return { names: [intent] };
   }
-  const out = [];
+  const existing = listIntents(root, space);
+  const unknown = intents.filter((n) => !existing.includes(n));
+  if (unknown.length > 0) {
+    return { error: `Unknown intent: ${unknown.join(', ')}. Intents that exist: ${existing.join(', ')}.` };
+  }
+  return { names: intents };
+}
+
+/**
+ * The evidence of `artifacts` as data: per intent, its folder and, per stage, the files, the changed
+ * files, the commits, the changes committed later and the changes not committed yet. File names,
+ * counts and commit hashes only, never file contents. A stage with no files, commits or changed files
+ * has `noArtifact`. With `limits` the intent's complexity level is worked out as well.
+ * @returns {{intents:{intent:string,folder:string,scope:string,level:string|null,
+ *   stages:{stage:string,files:string[],changed:object[],commits:string[],later:object[],
+ *   uncommitted:string[],noArtifact:boolean}[]}[], warnings:Set<string>}}
+ */
+function collectStageEvidence({ root, space, names, sessionsRoot, limits }) {
+  const result = [];
   const warnings = new Set();
+  const scopes = readIntentScopes(root, space);
+  const git = readGitHistory(root);
+  if (git.warning) warnings.add(`Warning: ${git.warning}`);
+  let writes = [];
+  if (sessionsRoot !== undefined) {
+    const sessions = findSessions(sessionsRoot, root);
+    if (sessions.length === 0) warnings.add('Warning: no Kiro session found for this project; changed files are not listed.');
+    writes = readFileWrites(sessions);
+  }
   for (const intent of names) {
     const audit = readAudit(root, space, intent);
     if (audit.files.length === 0) {
@@ -426,7 +477,14 @@ export function runArtifacts({ startDir, intents = [] }) {
       continue;
     }
     const intentPath = join(intentsDir(root, space), intent);
-    out.push(`Intent: ${intent}`, `Folder: ${relative(root, intentPath).split(sep).join('/')}`);
+    const entry = {
+      intent,
+      folder: relative(root, intentPath).split(sep).join('/'),
+      scope: scopes.get(intent) ?? DEFAULT_SCOPE,
+      level: limits ? levelOfIntent(root, space, intent, audit.text, limits) : null,
+      stages: [],
+    };
+    result.push(entry);
     const byStage = new Map();
     for (const w of parseStageWindows(audit.text)) {
       if (!byStage.has(w.stage)) byStage.set(w.stage, []);
@@ -441,16 +499,191 @@ export function runArtifacts({ startDir, intents = [] }) {
       }
       const commits = [];
       for (const w of windows) {
-        const c = commitsInWindow(root, w.start, w.end);
-        if (c.warning) warnings.add(`Warning: ${c.warning}`);
-        for (const h of c.commits) if (!commits.includes(h)) commits.push(h);
+        for (const h of commitsBetween(git.history, w.start, w.end)) if (!commits.includes(h)) commits.push(h);
       }
-      out.push('', `Stage: ${stage}`);
-      if (files.length === 0 && commits.length === 0) out.push('  no readable artifact');
-      if (files.length > 0) out.push('  files:', ...files.map((f) => `    ${f}`));
-      if (commits.length > 0) out.push('  commits:', ...commits.map((h) => `    ${h}`));
+      const changed = changedFilesInWindows(writes, windows, root);
+      const since = Math.min(...windows.map((w) => w.start));
+      const where = git.warning
+        ? { later: [], uncommitted: [] }
+        : locateChanges(git.history, changed.map((c) => c.path), since, commits);
+      entry.stages.push({
+        stage,
+        files,
+        changed,
+        commits,
+        later: where.later,
+        uncommitted: where.uncommitted,
+        noArtifact: files.length === 0 && commits.length === 0 && changed.length === 0,
+      });
+    }
+  }
+  return { intents: result, warnings };
+}
+
+/** The text `artifacts` prints for the evidence from `collectStageEvidence`. */
+function formatEvidence(evidence) {
+  const out = [];
+  for (const entry of evidence.intents) {
+    out.push(`Intent: ${entry.intent}`, `Folder: ${entry.folder}`);
+    for (const s of entry.stages) {
+      out.push('', `Stage: ${s.stage}`);
+      if (s.noArtifact) out.push('  no readable artifact');
+      if (s.files.length > 0) out.push('  files:', ...s.files.map((f) => `    ${f}`));
+      if (s.changed.length > 0) {
+        const added = s.changed.reduce((n, c) => n + c.added, 0);
+        const removed = s.changed.reduce((n, c) => n + c.removed, 0);
+        out.push(
+          `  changed files: ${s.changed.length} (+${added} -${removed} lines)`,
+          ...s.changed.map((c) => `    ${c.path} (${c.writes} ${c.writes === 1 ? 'write' : 'writes'}, +${c.added} -${c.removed})`),
+        );
+      }
+      if (s.commits.length > 0) out.push('  commits:', ...s.commits.map((h) => `    ${h}`));
+      if (s.later.length > 0) {
+        out.push('  changes committed later:');
+        for (const l of s.later) out.push(`    ${l.hash}`, ...l.files.map((f) => `      ${f}`));
+      }
+      if (s.uncommitted.length > 0) out.push('  not committed:', ...s.uncommitted.map((f) => `    ${f}`));
     }
     out.push('');
   }
-  return { stdout: out.join('\n').trimEnd(), stderr: [...warnings].join('\n'), exitCode: 0 };
+  return out.join('\n').trimEnd();
+}
+
+/**
+ * Adjust action: work out one multiplier per stage with a command-line assistant and write the
+ * adjustments file (FR1 to FR6). The only action that starts a program or sends stage information
+ * anywhere (FR4.1). It gathers the evidence of `artifacts`, prints what would be sent and stops
+ * (exit code 0, nothing written) unless `yes` is set; with `yes` it asks the assistant, checks the
+ * reply, replaces the entries of the stages the reply covers, keeps every other entry and writes the
+ * file in one step. A bad rates file, adjustments file or reply stops it with nothing written.
+ * @param {{startDir:string, sessionsRoot?:string, intents?:string[], all?:boolean, adjustFile?:string,
+ *   ratesFile?:string, assistant?:string, timeout?:number, yes?:boolean}} opts
+ * @returns {{stdout:string, stderr:string, exitCode:number}}
+ */
+export function runAdjust({
+  startDir,
+  sessionsRoot,
+  intents = [],
+  all = false,
+  adjustFile,
+  ratesFile,
+  assistant,
+  timeout = DEFAULT_TIMEOUT_SECONDS,
+  yes = false,
+}) {
+  const root = findProjectRoot(startDir);
+  if (root === null) return fail(`No AI-DLC project found at or above ${startDir}.`);
+  const space = readActiveSpace(root);
+  const picked = pickIntents(root, space, intents, all);
+  if (picked.error) return fail(picked.error);
+  if (picked.names.length === 0) return fail(`No AI-DLC intents found in ${intentsDir(root, space)}.`);
+  const loaded = loadRates({ projectDir: root, ratesFile });
+  if (loaded.error) return fail(loaded.error);
+
+  // The assistant command: the flag first, else the rates file; there is no default (FR3.1).
+  let source;
+  let command;
+  if (assistant !== undefined) {
+    command = assistant;
+    source = '--assistant';
+  } else if (loaded.assistant !== undefined) {
+    command = loaded.assistant;
+    source = loaded.source === 'built-in' ? 'rates file' : `rates file ${loaded.source}`;
+  } else {
+    return fail(
+      'No assistant command is set. Give one with --assistant <command> (for example --assistant "claude -p"), ' +
+        `or add an "assistant" entry to the rates file (${PROJECT_RATES_FILE}).`,
+    );
+  }
+  const split = splitCommand(command);
+  if (split.error) return fail(`${split.error} Set it with --assistant <command> or the "assistant" entry of the rates file.`);
+
+  // An existing adjustments file must be valid before anything starts (FR5.3); a file named with
+  // --adjust-file that does not exist yet is simply created.
+  const target = adjustFile === undefined ? join(root, PROJECT_ADJUST_FILE) : resolve(root, adjustFile);
+  const label = adjustFile === undefined ? PROJECT_ADJUST_FILE : adjustFile;
+  let existing = null;
+  if (adjustFile === undefined || existsSync(target)) {
+    const cur = loadAdjustments({ projectDir: root, adjustFile, keepBasis: true });
+    if (cur.error) return fail(cur.error);
+    existing = cur.adjustments;
+  }
+
+  const evidence = collectStageEvidence({ root, space, names: picked.names, sessionsRoot, limits: loaded.limits });
+  const warnings = [...evidence.warnings].join('\n');
+  const sent = { intents: [] };
+  const asked = new Map();
+  let skipped = 0;
+  let fileCount = 0;
+  let changedCount = 0;
+  let commitCount = 0;
+  const lines = [];
+  for (const i of evidence.intents) {
+    const stages = [];
+    for (const s of i.stages) {
+      if (s.noArtifact) {
+        skipped++;
+        continue;
+      }
+      stages.push({ ...s, hours: resolveHours(loaded.rates, i.scope, s.stage, i.level).hours });
+      fileCount += s.files.length;
+      changedCount += s.changed.length;
+      commitCount += s.commits.length;
+    }
+    if (stages.length === 0) continue;
+    sent.intents.push({ intent: i.intent, scope: i.scope, level: i.level, stages });
+    asked.set(i.intent, stages.map((s) => s.stage));
+    lines.push(`  ${i.intent}: ${stages.map((s) => s.stage).join(', ')}`);
+  }
+  const stageCount = [...asked.values()].reduce((n, s) => n + s.length, 0);
+  if (stageCount === 0) {
+    return { stdout: '', stderr: [`No stage has a readable artifact; nothing to adjust (${skipped} skipped).`, warnings].filter(Boolean).join('\n'), exitCode: 1 };
+  }
+  const preview = [
+    `Adjust: ${stageCount} stage${stageCount === 1 ? '' : 's'} of ${asked.size} intent${asked.size === 1 ? '' : 's'} ` +
+      `(${fileCount} files, ${changedCount} changed files, ${commitCount} commits); ` +
+      `${skipped} skipped for no readable artifact.`,
+    ...lines,
+    `Assistant: ${split.argv.join(' ')} (from ${source})`,
+    'Sent to the assistant: stage names, rate-table hours, file names, counts, commit hashes; no file contents.',
+  ];
+  if (!yes) {
+    preview.push('Nothing was sent and no file was written. Run again with --yes to send this to the assistant.');
+    return { stdout: preview.join('\n'), stderr: warnings, exitCode: 0 };
+  }
+
+  const answer = runAssistant({ command: split.argv, prompt: buildPrompt(sent), timeoutMs: Math.round(timeout * 1000) });
+  if (answer.error) return { stdout: preview.join('\n'), stderr: [answer.error, warnings].filter(Boolean).join('\n'), exitCode: 1 };
+  const reply = extractReply(answer.output, asked);
+  if (reply.error) {
+    return { stdout: preview.join('\n'), stderr: [`${reply.error} No file was written.`, warnings].filter(Boolean).join('\n'), exitCode: 1 };
+  }
+  const written = writeAdjustments(target, serializeAdjustments(mergeAdjustments(existing, reply.entries)));
+  if (written.error) return { stdout: preview.join('\n'), stderr: [written.error, warnings].filter(Boolean).join('\n'), exitCode: 1 };
+
+  let adjusted = 0;
+  let limited = 0;
+  const result = [];
+  for (const [intent, stages] of [...reply.entries].sort((a, b) => byText(a[0], b[0]))) {
+    for (const [stage, e] of [...stages].sort((a, b) => byText(a[0], b[0]))) {
+      adjusted++;
+      const clamp = clampMultiplier(e.multiplier);
+      if (clamp.clamped) limited++;
+      const old = existing?.get(intent)?.get(stage)?.multiplier;
+      const shown = clamp.clamped ? `${e.multiplier} (limited to ${clamp.multiplier})` : String(e.multiplier);
+      result.push(`  ${intent} ${stage}: ${old === undefined ? 'none' : old} -> ${shown}${e.basis.length > 0 ? `  ${e.basis[0]}` : ''}`);
+    }
+  }
+  const notCovered = stageCount - adjusted;
+  const out = [
+    ...preview,
+    '',
+    `Adjustments written to ${relative(root, target).split(sep).join('/') || label}`,
+    `Stages adjusted: ${adjusted}; limited to the range: ${limited}; skipped for no readable artifact: ${skipped}` +
+      (notCovered > 0 ? `; not covered by the reply: ${notCovered}` : ''),
+    ...result,
+    '',
+    '`report` now shows the adjusted figures (adj manual h, adj saved h); they are an estimate.',
+  ];
+  return { stdout: out.join('\n'), stderr: warnings, exitCode: 0 };
 }

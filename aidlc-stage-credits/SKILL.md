@@ -21,15 +21,39 @@ Two more actions, only when the person asks for them:
 - `aidlc-stage-credits combine <file>... [--rates-file <path>]` reads export files from several people and prints a team report per intent. Exit code 2 means some files were skipped: show the warnings.
 - The report starts with a headline line: the estimated hours saved. Hours saved is the manual hours estimate of each stage (from a rates file or the built-in defaults, per intent scope) minus the actual elapsed hours of the stage; it is an estimate and may be negative. Show the headline as is. `report`, `export` and `combine` accept `--rates-file <path>`, which replaces the project's `aidlc/stage-credits-rates.json` and the built-in defaults completely. Never create or change a rates file unless the person asks.
 - The tool measures each intent's complexity itself: points = distinct stages with a window (not the bootstrap stages `workspace-scaffold`, `workspace-detection`, `state-init`) + the requirement IDs in the intent's `inception/requirements-analysis/traceability.json`; `small` up to 20 points, `medium` 21 to 45, `large` 46 or more. The report shows the level beside the intent name and uses that level's manual hours. An intent without that file (or with no IDs) shows `no complexity` and uses the unscaled medium hours; the headline says how many. Built-in `small` and `large` hours are half and double of the scope's medium hours. A rates file may add per-scope `levels` (`small`, `large`, each with `default` and `stages`) and a top-level `complexity` object (`small_max`, `medium_max`) to replace the limits. Never set a complexity by hand. Exports are format v4 and carry the level (empty for no complexity) and a multiplier per stage; `combine` uses them, and v1 and v2 exports count as `no complexity`.
-- Content-adjusted hours: beside the rate-table hours, the report, `export` and `combine` show `adj manual h` and `adj saved h`, which are the rate-table manual hours of each stage times a multiplier from the adjustments file `aidlc/stage-credits-adjustments.json` (or `--adjust-file <path>`, on `report` and `export`). A stage with no entry has multiplier 1. Multipliers are limited to 0.25 to 4.0; a limited row shows a `*`. `--no-llm-adjust` (on `report`, `export` and `combine`) ignores the file and uses 1 everywhere. Show the output as is. Never create or change the adjustments file unless the person asks.
-- `aidlc-stage-credits artifacts [--intent <name>]...` is read-only: for each stage of the active intent (or the named ones) it lists the files in the stage's folders and the git commits made while the stage was running, or `no readable artifact`.
+- Content-adjusted hours: beside the rate-table hours, the report, `export` and `combine` show `adj manual h` and `adj saved h`, which are the rate-table manual hours of each stage times a multiplier from the adjustments file `aidlc/stage-credits-adjustments.json` (or `--adjust-file <path>`, on `report` and `export`). A stage with no entry has multiplier 1. Multipliers are limited to 0.25 to 4.0; a limited row shows a `*`. `--no-llm-adjust` (on `report`, `export` and `combine`) ignores the file and uses 1 everywhere. Show the output as is. Never create or change the adjustments file unless the person asks; `aidlc-stage-credits adjust` (below) is the way to make it.
+- `aidlc-stage-credits artifacts [--intent <name>]...` is read-only: for each stage of the active intent (or the named ones) it lists, or prints `no readable artifact`:
+  - `files`: the files in the stage's folders of the intent record;
+  - `changed files`: the project files Kiro wrote while the stage ran (delegated agents included), with the number of writes and the lines added and removed. These come from Kiro's own session records, so they are there whether or not the work was ever committed, and each stage's count covers only its own writes;
+  - `commits`: git commits made while the stage ran;
+  - `changes committed later`: for changed files committed after the stage, the first later commit that holds each one;
+  - `not committed`: changed files no commit holds yet.
 
-## Writing the adjustments file (only when the person asks for it)
+## Adjusting the manual hours: use `adjust`
 
-Do this only when the person asks you to judge or adjust the manual hours from the content of the stages. Never on your own, and never at a stage gate unprompted.
+When the person asks to judge or adjust the manual hours from the content of the stages, run the tool's own command instead of writing the file yourself:
 
-1. Run `aidlc-stage-credits artifacts` (add `--intent <name>` for another intent). It lists, per stage, the files and the commits.
-2. For each stage, read each listed file (the paths are relative to the printed `Folder:`) and, for each commit, run `git show <hash>`. A stage with `no readable artifact` gets no entry.
+```
+aidlc-stage-credits adjust [--intent <name>]... [--all] [--assistant <command>] [--timeout <seconds>] [--yes] [--adjust-file <path>] [--rates-file <path>]
+```
+
+- It gathers the same evidence as `artifacts` (file names, counts, commit hashes, changed file names; no file contents) with each stage's rate-table hours, asks a command-line assistant for one multiplier per stage, checks the reply and writes `aidlc/stage-credits-adjustments.json`. Entries for the stages it covers are replaced; all other entries and intents are kept.
+- The assistant is `--assistant <command>` (split on spaces, no shell) or an `assistant` entry in the rates file (text, or a list for a path with spaces). There is no default: with none set the command refuses and says how to set one. Ask the person which assistant to use; never pick one yourself.
+- It is the only command that starts a program or sends stage information anywhere, so it asks first: without `--yes` it prints what would be sent and stops (exit 0, nothing started, nothing written). Show that output as is, and add `--yes` only when the person agrees to the send.
+- Default is the active intent; `--intent <name>` (repeatable) or `--all` choose others. `--timeout <seconds>` (default 300) stops a silent assistant. A bad reply or an invalid existing adjustments file stops it with a message and writes nothing: show the message.
+- After it succeeds, run `aidlc-stage-credits` and show the output as is.
+
+## Writing the adjustments file by hand (only when the person asks for the hand route)
+
+Use `adjust` above. Do this by hand only when the person asks you to judge the stages yourself instead of running `adjust`. Never on your own, and never at a stage gate unprompted.
+
+1. Run `aidlc-stage-credits artifacts` (add `--intent <name>` for another intent). It lists, per stage, the record files, the changed project files and where their changes are.
+2. For each stage, read what it lists:
+   - each file under `files` (the paths are relative to the printed `Folder:`);
+   - each commit under `commits`: `git show <hash>`;
+   - each file under `changes committed later`: `git show <hash> -- <file>`. That commit may also hold work of other stages or intents committed with it, so use the stage's own `+added -removed` line counts for the size, and the diff only to see what kind of change it was;
+   - each file under `not committed`: `git diff HEAD -- <file>` for a file git already tracks, else read the file.
+   A stage with `no readable artifact` gets no entry.
 3. Judge one multiplier per stage, anchored to the rate-table figure: 1.0 means the rate-table hours fit the content, above 1 means the work was larger or harder than the rate table assumes, below 1 means smaller or simpler. Stay within 0.25 to 4.0; the tool limits anything outside and marks it.
 4. Write `aidlc/stage-credits-adjustments.json`:
 

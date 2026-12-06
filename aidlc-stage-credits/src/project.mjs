@@ -1,9 +1,11 @@
 // Data access: find the AI-DLC project, its active space and intent, the audit text and the Kiro sessions.
-// Read-only. Every function takes its folders as input (no use of the real home folder here).
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+// Reads the project's files. Every function takes its folders as input (no use of the real home folder
+// here). The one writer is `writeAdjustments`, used by the `adjust` command only.
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { PROJECT_ADJUST_FILE, parseAdjustments } from './adjust.mjs';
+import { GIT_LOG_MARK, parseFileWrites, parseGitLog } from './changes.mjs';
 import { parseCreditRecords, selectSessions } from './lib.mjs';
 import { DEFAULT_SCOPE } from './rates.mjs';
 
@@ -228,7 +230,7 @@ export function readCreditRecords(sessions) {
  * when it exists, else none. An unreadable or invalid file is an error, never skipped (FR2.5).
  * @returns {{adjustments:Map<string,Map<string,{multiplier:number}>>|null}|{error:string}}
  */
-export function loadAdjustments({ projectDir, adjustFile }) {
+export function loadAdjustments({ projectDir, adjustFile, keepBasis = false }) {
   const base = projectDir === undefined ? process.cwd() : projectDir;
   const given = adjustFile !== undefined;
   const label = given ? adjustFile : PROJECT_ADJUST_FILE;
@@ -240,8 +242,31 @@ export function loadAdjustments({ projectDir, adjustFile }) {
     if (!given && err && err.code === 'ENOENT') return { adjustments: null };
     return { error: `Adjustments file ${label} cannot be read.` };
   }
-  const r = parseAdjustments(text, label);
+  const r = parseAdjustments(text, label, { keepBasis });
   return r.error ? r : { adjustments: r.adjustments };
+}
+
+/**
+ * Write the adjustments file in one step (FR5.2): the text goes to a temporary file beside it, which
+ * is then renamed over the target, so a failure leaves the old file whole. The folder is made when
+ * missing. The temporary file is removed on failure.
+ * @returns {{}|{error:string}}
+ */
+export function writeAdjustments(file, text) {
+  const tmp = `${file}.tmp-${process.pid}`;
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(tmp, text);
+    renameSync(tmp, file);
+    return {};
+  } catch (err) {
+    try {
+      rmSync(tmp, { force: true });
+    } catch {
+      // nothing more to clean up
+    }
+    return { error: `Cannot write ${file}: ${err && err.message ? err.message : err}` };
+  }
 }
 
 function listFilesUnder(dir, base, out) {
@@ -314,6 +339,54 @@ export function commitsInWindow(projectDir, start, end) {
     if (hash && Number.isFinite(t) && t >= start && t < end) commits.push(hash);
   }
   return { commits };
+}
+
+/**
+ * File writes made by Kiro in the given sessions: the session's `messages.jsonl` and every
+ * `sub-executions/*.jsonl` (the writes of delegated agents). A missing or unreadable file is skipped.
+ * @returns {{timestamp:number, path:string}[]} oldest first
+ */
+export function readFileWrites(sessions) {
+  const writes = [];
+  for (const s of sessions) {
+    const files = [join(s.dir, 'messages.jsonl')];
+    try {
+      const sub = join(s.dir, 'sub-executions');
+      for (const f of readdirSync(sub)) if (f.endsWith('.jsonl')) files.push(join(sub, f));
+    } catch {
+      // no delegated agents in this session
+    }
+    for (const f of files) {
+      try {
+        writes.push(...parseFileWrites(readFileSync(f, 'utf8')));
+      } catch {
+        // unreadable session file; skip
+      }
+    }
+  }
+  return writes.sort((a, b) => a.timestamp - b.timestamp);
+}
+
+/**
+ * The project's git history with the files each commit touched, paths relative to the project root
+ * (`--relative`). Runs `git log` with fixed arguments and no shell. When git fails or the folder is not
+ * a repository the history is empty and `warning` says why.
+ * @returns {{history:{hash:string,time:number,files:string[]}[], warning?:string}}
+ */
+export function readGitHistory(projectDir) {
+  let text;
+  try {
+    text = execFileSync('git', ['log', `--format=${GIT_LOG_MARK}%H %ct`, '--name-only', '--relative', '--no-renames'], {
+      cwd: projectDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch (err) {
+    const why = err && err.code === 'ENOENT' ? 'git is not available' : 'not a git repository or git failed';
+    return { history: [], warning: `Cannot read git history: ${why}.` };
+  }
+  return { history: parseGitLog(text) };
 }
 
 /** True when the folder exists. */
