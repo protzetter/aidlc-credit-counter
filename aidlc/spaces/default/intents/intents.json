@@ -52,7 +52,15 @@
     "slug": "adjust-option",
     "dirName": "261206-adjust-option",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "2e570715"
+  },
+  {
+    "uuid": "01a24b5c-85e4-7aa5-8985-dfd7bb05d408",
+    "slug": "cocomo-baseline",
+    "dirName": "261206-cocomo-baseline",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "46cab2e4"
   }
 ]

@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DEFAULT_LIMITS } from './complexity.mjs';
+import { DEFAULT_COCOMO, parseCocomo } from './cocomo.mjs';
 
 /** Name of the scope used for an intent without a scope, and as the last fallback. */
 export const DEFAULT_SCOPE = 'default';
@@ -140,8 +141,15 @@ export function parseRates(text, label) {
   const rates = {};
   let limits;
   let assistant;
+  let cocomo;
   for (const scope of Object.keys(obj)) {
     const entry = obj[scope];
+    if (scope === 'cocomo') {
+      const c = parseCocomo(entry, label);
+      if (c.error) return c;
+      cocomo = c.settings;
+      continue;
+    }
     if (scope === 'assistant') {
       const a = parseAssistant(entry, label);
       if (a.error) return a;
@@ -179,6 +187,7 @@ export function parseRates(text, label) {
   }
   const result = limits ? { rates, limits } : { rates };
   if (assistant !== undefined) result.assistant = assistant;
+  if (cocomo !== undefined) result.cocomo = cocomo;
   return result;
 }
 
@@ -200,12 +209,15 @@ function readRatesFile(path, label) {
   return parseRates(text, label);
 }
 
-// Carry the optional `assistant` entry of the rates file into the loaded result. A file that holds
-// only `assistant` sets the command and nothing else, so the built-in rates stay in effect (FR3.1).
+// Carry the optional `assistant` and `cocomo` entries of the rates file into the loaded result. A file
+// that holds only those sets them and nothing else, so the built-in rates stay in effect. `cocomo` is
+// always present: the file's block, else the published defaults.
 const withAssistant = (loaded, parsed) => {
-  if (parsed.assistant === undefined) return loaded;
-  const onlyAssistant = Object.keys(parsed.rates).length === 0 && parsed.limits === undefined;
-  return { ...loaded, ...(onlyAssistant ? { rates: BUILT_IN_RATES } : {}), assistant: parsed.assistant };
+  const hasOptional = parsed.assistant !== undefined || parsed.cocomo !== undefined;
+  const onlyOptional = hasOptional && Object.keys(parsed.rates).length === 0 && parsed.limits === undefined;
+  const out = { ...loaded, ...(onlyOptional ? { rates: BUILT_IN_RATES } : {}), cocomo: parsed.cocomo ?? DEFAULT_COCOMO };
+  if (parsed.assistant !== undefined) out.assistant = parsed.assistant;
+  return out;
 };
 
 /**
@@ -232,7 +244,7 @@ export function loadRates({ projectDir, ratesFile }) {
       return r.error ? r : withAssistant({ rates: r.rates, source: PROJECT_RATES_FILE, limits: r.limits ?? DEFAULT_LIMITS }, r);
     }
   }
-  return { rates: BUILT_IN_RATES, source: 'built-in', limits: DEFAULT_LIMITS };
+  return { rates: BUILT_IN_RATES, source: 'built-in', limits: DEFAULT_LIMITS, cocomo: DEFAULT_COCOMO };
 }
 
 /**

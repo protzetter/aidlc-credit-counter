@@ -89,9 +89,12 @@ export function runAssistant({ command, prompt, timeoutMs }) {
     return { error: `Cannot run the assistant "${program}": ${r.error.message}` };
   }
   if (r.status !== 0) {
-    const why = String(r.stderr ?? '').trim().split('\n')[0];
+    // Some assistants (Claude Code among them) print their error on standard output, not standard
+    // error: take the first line of standard error, else of standard output.
+    const firstLine = (s) => String(s ?? '').trim().split('\n')[0];
+    const why = firstLine(r.stderr) || firstLine(r.stdout);
     const how = r.status === null ? `was stopped by ${r.signal}` : `exited with code ${r.status}`;
-    return { error: `The assistant "${program}" ${how}${why ? `: ${why}` : '.'}` };
+    return { error: `The assistant "${program}" ${how}${why ? `: ${why}` : '. It printed no message; run the same command by hand to see why.'}` };
   }
   return { output: String(r.stdout ?? '') };
 }

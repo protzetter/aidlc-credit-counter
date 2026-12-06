@@ -2,6 +2,8 @@
 import { parseStageWindows } from './lib.mjs';
 import { DEFAULT_SCOPE, resolveHours } from './rates.mjs';
 import { applyAdjustments } from './adjust.mjs';
+import { allocateCocomo } from './cocomo.mjs';
+import { stageCodeLines } from './changes.mjs';
 
 export const OUTSIDE_ANY = 'outside any stage';
 const SUBTOTAL = 'subtotal';
@@ -55,16 +57,42 @@ export function stageElapsedHours(windows) {
 }
 
 /**
+ * Code size per intent and stage: the lines added in the files written during the stage's windows
+ * (see `stageCodeLines`). Windows come from `parseStageWindows(text)` with no `now`, as for the hours.
+ * @param {{intent:string,text:string}[]} audits
+ * @param {{timestamp:number,path:string,added?:number}[]} writes from `readFileWrites`
+ * @returns {Map<string,Map<string,number>>}
+ */
+export function stageSizes(audits, writes, projectRoot) {
+  const out = new Map();
+  for (const a of audits) {
+    const byStage = new Map();
+    for (const w of parseStageWindows(a.text)) {
+      if (!byStage.has(w.stage)) byStage.set(w.stage, []);
+      byStage.get(w.stage).push(w);
+    }
+    const sizes = new Map();
+    for (const [stage, windows] of byStage) sizes.set(stage, stageCodeLines(writes, windows, projectRoot));
+    out.set(a.intent, sizes);
+  }
+  return out;
+}
+
+/**
  * Manual, actual and saved hours per intent and stage (saved = manual - actual; may be negative).
  * Windows come from `parseStageWindows(text)` with no `now`, so an open window ends at that audit's
- * last time, as for credits. Rows come in the same order as `attributeIntents`.
+ * last time, as for credits. Rows come in the same order as `attributeIntents`. With `cocomo`
+ * (`{settings, sizes}`, sizes from `stageSizes`) every row gets `cocomo`, its share of the intent's
+ * COCOMO II figure (computed once on the intent's total lines, split by share of lines), or null when
+ * the stage has no lines; the total gets the sum of the shares (`cocomo`), the
+ * number of stages that have one (`cocomoCount`) and the number of stages (`stageCount`).
  * @param {{intent:string,text:string}[]} audits
  * @param {Map<string,string>|Record<string,string>} scopes intent name to scope (missing = default)
  * @param {object} rates from `loadRates`
- * @returns {{rows:{intent:string,scope:string,stage:string,manual:number,actual:number,saved:number,noRate:boolean}[],
+ * @returns {{rows:{intent:string,scope:string,stage:string,manual:number,actual:number,saved:number,noRate:boolean,cocomo:number|null}[],
  *            total:{manual:number,actual:number,saved:number,noRateCount:number}}}
  */
-export function computeHours(audits, scopes, rates, complexity) {
+export function computeHours(audits, scopes, rates, complexity, cocomo) {
   const rows = [];
   const noComplexity = new Set();
   for (const a of audits) {
@@ -74,15 +102,38 @@ export function computeHours(audits, scopes, rates, complexity) {
     if (!level) noComplexity.add(a.intent);
     for (const [stage, actual] of stageElapsedHours(parseStageWindows(a.text))) {
       const { hours, noRate } = resolveHours(rates, scope, stage, level);
-      rows.push({ intent: a.intent, scope, level, stage, manual: hours, actual, saved: hours - actual, noRate });
+      rows.push({ intent: a.intent, scope, level, stage, manual: hours, actual, saved: hours - actual, noRate, cocomo: null });
     }
   }
-  const total = { manual: 0, actual: 0, saved: 0, noRateCount: 0, noComplexityCount: noComplexity.size };
+  if (cocomo) {
+    // Once per intent on the total lines of its stages, split to the stages by share of lines.
+    const byIntent = new Map();
+    for (const r of rows) {
+      if (!byIntent.has(r.intent)) byIntent.set(r.intent, new Map());
+      byIntent.get(r.intent).set(r.stage, cocomo.sizes.get(r.intent)?.get(r.stage));
+    }
+    const shares = new Map([...byIntent].map(([i, sizes]) => [i, allocateCocomo(sizes, cocomo.settings).shares]));
+    for (const r of rows) r.cocomo = shares.get(r.intent)?.get(r.stage) ?? null;
+  }
+  const total = {
+    manual: 0,
+    actual: 0,
+    saved: 0,
+    noRateCount: 0,
+    noComplexityCount: noComplexity.size,
+    cocomo: 0,
+    cocomoCount: 0,
+    stageCount: rows.length,
+  };
   for (const r of rows) {
     total.manual += r.manual;
     total.actual += r.actual;
     total.saved += r.saved;
     if (r.noRate) total.noRateCount++;
+    if (r.cocomo !== null) {
+      total.cocomo += r.cocomo;
+      total.cocomoCount++;
+    }
   }
   return { rows, total };
 }
@@ -111,12 +162,14 @@ function formatWithHours(totals, rawHours) {
   const byKey = new Map(hours.rows.map((r) => [key(r.intent, r.stage), r]));
   const manualText = (r) => (r.noRate ? `${h2(r.manual)} no rate` : h2(r.manual));
   const adjText = (h) => h2(h.adjManual) + (h.clamped ? '*' : '');
+  const cocomoText = (h) => (typeof h.cocomo === 'number' ? h2(h.cocomo) : 'n/a');
   const cells = (r) => [
     r.credits.toFixed(3),
     r.h ? manualText(r.h) : '',
     r.h ? h2(r.h.actual) : '',
     r.h ? h2(r.h.saved) : '',
     r.h ? adjText(r.h) : '',
+    r.h ? cocomoText(r.h) : '',
     r.h ? h2(r.h.adjSaved) : '',
   ];
   const groups = [];
@@ -128,14 +181,22 @@ function formatWithHours(totals, rawHours) {
     else groups.push({ intent: r.intent, label: h ? `${r.intent} (${h.level ?? 'no complexity'})` : r.intent, rows: [row] });
   }
   const sum = (rows, f) => rows.reduce((s, r) => s + (r.h ? f(r.h) : 0), 0);
+  const cocomoOf = (rows) => {
+    const eligible = rows.filter((r) => r.h && typeof r.h.cocomo === 'number');
+    return { sum: eligible.reduce((s, r) => s + r.h.cocomo, 0), n: eligible.length, of: rows.filter((r) => r.h).length };
+  };
+  const cocomoCell = (c) => (c.n > 0 ? h2(c.sum) : 'n/a');
   const body = [];
-  const addGroupTotal = (label, credits, m, a, s, am, as) => ({
+  const addGroupTotal = (label, credits, m, a, s, am, c, as) => ({
     intent: '',
     stage: label,
-    cells: [credits.toFixed(3), h2(m), h2(a), h2(s), h2(am), h2(as)],
+    cells: [credits.toFixed(3), h2(m), h2(a), h2(s), h2(am), c, h2(as)],
   });
+  const countLines = [];
   for (const g of groups) {
     g.rows.forEach((r, i) => body.push({ intent: i === 0 ? g.label : '', stage: r.stage, cells: cells(r) }));
+    const gc = cocomoOf(g.rows);
+    g.cocomo = gc;
     body.push(
       addGroupTotal(
         SUBTOTAL,
@@ -144,14 +205,16 @@ function formatWithHours(totals, rawHours) {
         sum(g.rows, (x) => x.actual),
         sum(g.rows, (x) => x.saved),
         sum(g.rows, (x) => x.adjManual),
+        cocomoCell(gc),
         sum(g.rows, (x) => x.adjSaved),
       ),
     );
     body.push(null);
   }
-  body.push({ intent: '', stage: OUTSIDE_ANY, cells: [totals.outside.toFixed(3), '', '', '', '', ''] }, null);
-  body.push(addGroupTotal('TOTAL', totals.total, hours.total.manual, hours.total.actual, hours.total.saved, hours.total.adjManual, hours.total.adjSaved));
-  const head = ['credits', 'manual h', 'actual h', 'saved h', 'adj manual h', 'adj saved h'];
+  const all = cocomoOf(groups.flatMap((g) => g.rows));
+  body.push({ intent: '', stage: OUTSIDE_ANY, cells: [totals.outside.toFixed(3), '', '', '', '', '', ''] }, null);
+  body.push(addGroupTotal('TOTAL', totals.total, hours.total.manual, hours.total.actual, hours.total.saved, hours.total.adjManual, cocomoCell(all), hours.total.adjSaved));
+  const head = ['credits', 'manual h', 'actual h', 'saved h', 'adj manual h', 'cocomo h', 'adj saved h'];
   const w1 = Math.max('intent'.length, ...groups.map((g) => g.label.length));
   const w2 = Math.max('stage'.length, OUTSIDE_ANY.length, SUBTOTAL.length, 'TOTAL'.length, ...totals.rows.map((r) => r.stage.length));
   const w = head.map((t, i) => Math.max(t.length, ...body.filter(Boolean).map((r) => r.cells[i].length)));
@@ -160,7 +223,19 @@ function formatWithHours(totals, rawHours) {
   const out = [line('intent', 'stage', head), rule];
   for (const r of body) out.push(r === null ? rule : line(r.intent, r.stage, r.cells));
   if (hours.total.clampedCount > 0) out.push('* multiplier limited to the 0.25 to 4.0 range.');
+  out.push(cocomoCountLine(all.sum, all.n, all.of));
+  if (groups.length > 1) {
+    for (const g of groups) out.push(`  ${g.intent}: ${cocomoCountLine(g.cocomo.sum, g.cocomo.n, g.cocomo.of)}`);
+  }
   return out.join('\n');
+}
+
+/**
+ * The line that says for how many stages a `cocomo h` sum is made, so it is not read as an estimate
+ * of the whole intent (FR4.2). With no eligible stage the sum is `n/a`.
+ */
+export function cocomoCountLine(sum, n, of) {
+  return `cocomo h: ${n > 0 ? h2(sum) : 'n/a'} over ${n} of ${of} stages`;
 }
 
 /**

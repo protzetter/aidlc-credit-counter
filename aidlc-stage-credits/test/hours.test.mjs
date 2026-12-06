@@ -131,10 +131,11 @@ test('FR3.1/FR3.3/NFR1/NFR2: columns, subtotals, total, stable output, same cred
   const h = computeHours([A, B], new Map(), rates);
   const text = formatIntentsReport(totals, h);
   assert.equal(text, formatIntentsReport(attributeIntents([A, B], recs), computeHours([A, B], new Map(), rates)));
-  assert.match(text, /^intent +stage +credits +manual h +actual h +saved h +adj manual h +adj saved h$/m);
-  assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +1\.00$/m);
-  assert.match(text, /^ +subtotal +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +1\.00$/m);
-  assert.match(text, /^ +TOTAL +1\.500 +2\.50 +4\.00 +-1\.50 +2\.50 +-1\.50$/m);
+  assert.match(text, /^intent +stage +credits +manual h +actual h +saved h +adj manual h +cocomo h +adj saved h$/m);
+  assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +n\/a +1\.00$/m);
+  assert.match(text, /^ +subtotal +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +n\/a +1\.00$/m);
+  assert.match(text, /^ +TOTAL +1\.500 +2\.50 +4\.00 +-1\.50 +2\.50 +n\/a +-1\.50$/m);
+  assert.match(text, /^cocomo h: n\/a over 0 of 4 stages$/m);
   // credit figures are those of the old layout
   assert.match(formatIntentsReport(totals), /i-a\s+alpha\s+1\.500/);
 });
@@ -145,10 +146,10 @@ test('FR5.1/FR3.2/FR5.2/FR7.1: adjusted columns, clamped marker and footnote, he
   const adj = new Map([['i-a', new Map([['alpha', { multiplier: 1.5 }]])], ['i-b', new Map([['beta', { multiplier: 9 }]])]]);
   const h = applyAdjustments(computeHours([A, B], new Map(), rates), adj);
   const text = formatIntentsReport(totals, h);
-  assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +2\.00 +1\.00 +1\.00 +3\.00 +2\.00$/m);
-  assert.match(text, /alpha.* 3\.00 +2\.00$/m);
+  assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +2\.00 +1\.00 +1\.00 +3\.00 +n\/a +2\.00$/m);
+  assert.match(text, /alpha.* 3\.00 +n\/a +2\.00$/m);
   const betaLine = text.split('\n').find((l) => /\bbeta\b/.test(l));
-  assert.match(betaLine, /\d\.\d\d\*\s+-?\d+\.\d\d$/);
+  assert.match(betaLine, /\d\.\d\d\*\s+n\/a\s+-?\d+\.\d\d$/);
   assert.match(text, /^\* multiplier limited to the 0\.25 to 4\.0 range\.$/m);
   const head = hoursHeadline(h.total);
   assert.match(head, /^Estimated hours saved: /);
@@ -191,7 +192,7 @@ test('FR3.3/FR6.1: report prints the headline first and honours the project file
 });
 
 // ---- export v2 ----
-test('FR4.1/FR4.2/FR4.3/NFR2: v3 JSON and CSV round trip; v1 still parses; version 4 refused', () => {
+test('FR4.1/FR4.2/FR4.3/NFR2: v5 JSON and CSV round trip; v1 still parses; version 6 refused', () => {
   const exp = buildExport({
     toolVersion: '1.4.0',
     person: 'ana',
@@ -202,7 +203,7 @@ test('FR4.1/FR4.2/FR4.3/NFR2: v3 JSON and CSV round trip; v1 still parses; versi
     totals: { stages: [{ stage: 'a', credits: 1.5 }], outside: 0.25 },
     elapsed: new Map([['a', 2.5]]),
   });
-  assert.equal(exp.format_version, 4);
+  assert.equal(exp.format_version, 5);
   assert.equal(exp.scope, 'poc');
   assert.equal(exp.complexity, 'large');
   assert.equal(exp.stages[0].elapsed_hours, 2.5);
@@ -214,7 +215,7 @@ test('FR4.1/FR4.2/FR4.3/NFR2: v3 JSON and CSV round trip; v1 still parses; versi
   const v1 = { format_version: 1, tool_version: '1', person: 'a', intent: 'i', exported_at: '2026-01-01T00:00:00Z', stages: [{ stage: 'a', credits: 1 }], outside: 0 };
   const r = parseExport(JSON.stringify(v1));
   assert.equal(r.export.scope, undefined);
-  assert.match(exportProblem({ ...v1, format_version: 5 }), /newer than this tool reads \(4\)/);
+  assert.match(exportProblem({ ...v1, format_version: 6 }), /newer than this tool reads \(5\)/);
   assert.match(exportProblem({ ...v1, format_version: 2 }), /"scope" is missing/);
 });
 
@@ -248,7 +249,7 @@ test('FR5.1 to FR5.4: v2 only, v1 only and mixed; blank hours and left-out note;
     const rf = (f) => join(t.base, f);
     const v2 = runCombine({ startDir: t.base, files: ['a.json'], ratesFile: rf('r.json') });
     assert.match(v2.stdout.split('\n\n')[1], /^Estimated hours saved: 6\.00 h/);
-    assert.match(v2.stdout, /^i +ana +poc +no complexity +10\.00 +4\.00 +6\.00 +10\.00 +6\.00$/m);
+    assert.match(v2.stdout, /^i +ana +poc +no complexity +10\.00 +4\.00 +6\.00 +10\.00 +n\/a +6\.00$/m);
     assert.doesNotMatch(v2.stdout, /left out/);
     const v1 = runCombine({ startDir: t.base, files: ['b.json'], ratesFile: rf('r.json') });
     assert.match(v1.stdout, /not available/);
@@ -257,11 +258,11 @@ test('FR5.1 to FR5.4: v2 only, v1 only and mixed; blank hours and left-out note;
     assert.equal(mixed.exitCode, 0);
     assert.match(mixed.stdout, /TEAM TOTAL\s+3\.000/);
     assert.match(mixed.stdout, /^i +bob +$/m);
-    assert.match(mixed.stdout, /^ +TEAM TOTAL +10\.00 +4\.00 +6\.00 +10\.00 +6\.00$/m);
+    assert.match(mixed.stdout, /^ +TEAM TOTAL +10\.00 +4\.00 +6\.00 +10\.00 +n\/a +6\.00$/m);
     assert.match(mixed.stdout, /1 file left out/);
     const other = runCombine({ startDir: t.base, files: ['a.json', 'b.json'], ratesFile: rf('r2.json') });
     assert.match(other.stdout, /TEAM TOTAL\s+3\.000/);
-    assert.match(other.stdout, /^ +TEAM TOTAL +20\.00 +4\.00 +16\.00 +20\.00 +16\.00$/m);
+    assert.match(other.stdout, /^ +TEAM TOTAL +20\.00 +4\.00 +16\.00 +20\.00 +n\/a +16\.00$/m);
     assert.match(runCombine({ startDir: t.base, files: ['a.json'], ratesFile: 'zzz.json' }).stderr, /zzz\.json cannot be read/);
   } finally {
     t.cleanup();
@@ -398,14 +399,68 @@ test('FR5.1 to FR5.3: combine uses each v3 level; v2 and empty-level v3 are mark
     const ratesFile = join(t.base, 'r.json');
     const r = runCombine({ startDir: t.base, files: ['big.json', 'small.json', 'none.json', 'old.json'], ratesFile });
     assert.equal(r.exitCode, 0);
-    assert.match(r.stdout, /^i +ana +poc +large +20\.00 +1\.00 +19\.00 +20\.00 +19\.00$/m);
-    assert.match(r.stdout, /^i +bob +poc +small +5\.00 +1\.00 +4\.00 +5\.00 +4\.00$/m);
-    assert.match(r.stdout, /^i +cy +poc +no complexity +10\.00 +1\.00 +9\.00 +10\.00 +9\.00$/m);
-    assert.match(r.stdout, /^i +dee +poc +no complexity +10\.00 +1\.00 +9\.00 +10\.00 +9\.00$/m);
+    assert.match(r.stdout, /^i +ana +poc +large +20\.00 +1\.00 +19\.00 +20\.00 +n\/a +19\.00$/m);
+    assert.match(r.stdout, /^i +bob +poc +small +5\.00 +1\.00 +4\.00 +5\.00 +n\/a +4\.00$/m);
+    assert.match(r.stdout, /^i +cy +poc +no complexity +10\.00 +1\.00 +9\.00 +10\.00 +n\/a +9\.00$/m);
+    assert.match(r.stdout, /^i +dee +poc +no complexity +10\.00 +1\.00 +9\.00 +10\.00 +n\/a +9\.00$/m);
     assert.match(r.stdout, /2 intents had no complexity/);
     assert.match(r.stdout, /TEAM TOTAL +45\.00 +4\.00 +41\.00/);
     assert.match(r.stdout, /TEAM TOTAL\s+4\.000/);
   } finally {
     t.cleanup();
   }
+});
+
+test('FR2.3/FR2.4/FR4.2/FR5.1: cocomo is computed once per intent, split by lines, intents apart, export holds the shares', async () => {
+  const { cocomoHours, DEFAULT_COCOMO } = await import('../src/cocomo.mjs');
+  const { cocomoCountLine } = await import('../src/intents.mjs');
+  const T = (n) => `2026-01-01T0${n}:00:00Z`;
+  const aud = (intent) => ({
+    intent,
+    text: audit(
+      ev(T(1), 'STAGE_STARTED', 'alpha'),
+      ev(T(2), 'STAGE_COMPLETED', 'alpha'),
+      ev(T(3), 'STAGE_STARTED', 'beta'),
+      ev(T(4), 'STAGE_COMPLETED', 'beta'),
+      ev(T(5), 'STAGE_STARTED', 'gamma'),
+      ev(T(6), 'STAGE_COMPLETED', 'gamma'),
+    ),
+  });
+  const sizes = new Map([
+    ['i-1', new Map([['alpha', 3000], ['beta', 1000]])],
+    ['i-2', new Map([['alpha', 200]])],
+  ]);
+  const run = () => computeHours([aud('i-1'), aud('i-2')], new Map(), BUILT_IN_RATES, undefined, { settings: DEFAULT_COCOMO, sizes });
+  const { rows, total } = run();
+  const get = (i, s) => rows.find((r) => r.intent === i && r.stage === s).cocomo;
+  const fig1 = cocomoHours(4000);
+  assert.ok(Math.abs(get('i-1', 'alpha') - (fig1 * 3) / 4) < 1e-9);
+  assert.ok(Math.abs(get('i-1', 'beta') - fig1 / 4) < 1e-9);
+  assert.equal(get('i-1', 'gamma'), null);
+  assert.ok(Math.abs(get('i-2', 'alpha') - cocomoHours(200)) < 1e-9);
+  assert.equal(get('i-2', 'beta'), null);
+  assert.ok(Math.abs(total.cocomo - (fig1 + cocomoHours(200))) < 1e-9);
+  assert.equal(total.cocomoCount, 3);
+  assert.equal(total.stageCount, 6);
+  assert.ok(fig1 > cocomoHours(3000) + cocomoHours(1000));
+  // identical across two runs
+  assert.deepEqual(run(), run());
+  // the report: intent subtotal is the intent figure, count line unchanged in shape
+  const text = formatIntentsReport(
+    attributeIntents([aud('i-1')], []),
+    applyAdjustments(computeHours([aud('i-1')], new Map(), BUILT_IN_RATES, undefined, { settings: DEFAULT_COCOMO, sizes }), null),
+  );
+  assert.match(text, new RegExp(`^ +subtotal .* ${fig1.toFixed(2).replace('.', '\\.')} +[\\d.-]+$`, 'm'));
+  assert.ok(text.includes(cocomoCountLine(fig1, 2, 3)));
+  // export stores the shares
+  const exp = buildExport({
+    toolVersion: '1.7.0',
+    person: 'p',
+    intent: 'i-1',
+    exportedAt: '2026-01-01T00:00:00Z',
+    totals: { stages: [{ stage: 'alpha', credits: 1 }, { stage: 'beta', credits: 1 }], outside: 0 },
+    cocomo: new Map(rows.filter((r) => r.intent === 'i-1').map((r) => [r.stage, r.cocomo])),
+  });
+  assert.ok(Math.abs(exp.stages[0].cocomo_hours - (fig1 * 3) / 4) < 1e-9);
+  assert.ok(Math.abs(exp.stages[1].cocomo_hours - fig1 / 4) < 1e-9);
 });

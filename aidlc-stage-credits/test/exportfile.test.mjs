@@ -9,6 +9,7 @@ import {
   CSV_COLUMNS_V1,
   CSV_COLUMNS_V2,
   CSV_COLUMNS_V3,
+  CSV_COLUMNS_V4,
 } from '../src/exportfile.mjs';
 import { applyAdjustments, parseAdjustments } from '../src/adjust.mjs';
 
@@ -65,11 +66,27 @@ test('BR3.4: an export holds only the allowed fields', () => {
     'stages',
     'outside',
   ]);
-  assert.deepEqual(Object.keys(exp.stages[0]), ['stage', 'credits', 'elapsed_hours', 'multiplier']);
+  assert.deepEqual(Object.keys(exp.stages[0]), ['stage', 'credits', 'elapsed_hours', 'multiplier', 'cocomo_hours']);
   const csv = serializeExport(exp, 'csv').split('\n');
   assert.equal(csv[0], CSV_COLUMNS.join(','));
-  assert.equal(csv[1], '4,1.0.0,ana,i,default,,2026-01-01T00:00:00Z,stage,s,1,0,1');
-  assert.equal(csv[2], '4,1.0.0,ana,i,default,,2026-01-01T00:00:00Z,outside,,0,,');
+  assert.equal(csv[1], '5,1.0.0,ana,i,default,,2026-01-01T00:00:00Z,stage,s,1,0,1,');
+  assert.equal(csv[2], '5,1.0.0,ana,i,default,,2026-01-01T00:00:00Z,outside,,0,,,');
+});
+
+test('FR5.1/NFR5: an export holds the cocomo hours and no line counts, paths or file names', () => {
+  const exp = buildExport({
+    toolVersion: '1.7.0',
+    person: 'ana',
+    intent: 'i',
+    exportedAt: '2026-01-01T00:00:00Z',
+    totals: { stages: [{ stage: 's', credits: 1, lines: 437, path: '/home/x/secret.js' }], outside: 0, files: ['a.js'] },
+    cocomo: new Map([['s', 12.5]]),
+  });
+  assert.equal(exp.stages[0].cocomo_hours, 12.5);
+  for (const f of ['json', 'csv']) {
+    const text = serializeExport(exp, f);
+    assert.doesNotMatch(text, /437|secret|a\.js|lines|path/, f);
+  }
 });
 
 test('BR3.5: CSV quotes commas, quotes and line breaks', () => {
@@ -84,7 +101,7 @@ test('BR4.2: each unusable-file reason is rejected', () => {
     ['empty file', '', /empty/],
     ['bad JSON', '{"format_version":', /not valid JSON/],
     ['missing field', JSON.stringify({ ...good(), person: undefined }), /"person" is missing/],
-    ['newer format_version', bad({ format_version: 5 }), /newer than this tool reads \(4\)/],
+    ['newer format_version', bad({ format_version: 6 }), /newer than this tool reads \(5\)/],
     ['unknown complexity level', bad({ format_version: 3, scope: 'poc', complexity: 'huge' }), /complexity is not empty/],
     ['missing complexity in v3', bad({ format_version: 3, scope: 'poc' }), /"complexity" is missing/],
     ['bad exported_at', bad({ exported_at: 'yesterday' }), /exported_at/],
@@ -173,11 +190,69 @@ test('FR6.1: v4 JSON and CSV round trip with the per-stage multiplier', () => {
     elapsed: new Map([['a', 2]]),
     multipliers: new Map([['a', 1.5]]),
   });
-  assert.equal(exp.format_version, 4);
+  assert.equal(exp.format_version, 5);
   assert.deepEqual(exp.stages.map((s) => s.multiplier), [1.5, 1]);
   for (const f of ['json', 'csv']) {
     assert.deepEqual(parseExport(serializeExport(exp, f)).export, exp, f);
   }
+});
+
+test('FR5.1 to FR5.3: v5 JSON and CSV round trip with cocomo_hours (a number or null)', () => {
+  const exp = buildExport({
+    toolVersion: '1.7.0',
+    person: 'ana',
+    intent: 'i',
+    scope: 'poc',
+    complexity: 'small',
+    exportedAt: '2026-01-01T00:00:00.000Z',
+    totals: { stages: [{ stage: 'a', credits: 1.5 }, { stage: 'b', credits: 2 }], outside: 0.25 },
+    cocomo: new Map([['a', 123.456789012345]]),
+  });
+  assert.equal(exp.format_version, 5);
+  assert.deepEqual(exp.stages.map((s) => s.cocomo_hours), [123.456789012345, null]);
+  for (const f of ['json', 'csv']) assert.deepEqual(parseExport(serializeExport(exp, f)).export, exp, f);
+});
+
+test('FR5.3: v4 JSON and CSV still read, with no cocomo_hours', () => {
+  const v4 = {
+    format_version: 4,
+    tool_version: '1.6.0',
+    person: 'ana',
+    intent: 'i',
+    scope: 'poc',
+    complexity: '',
+    exported_at: '2026-01-01T00:00:00Z',
+    stages: [{ stage: 'a', credits: 1, elapsed_hours: 2, multiplier: 1.5 }],
+    outside: 0,
+  };
+  assert.deepEqual(parseExport(JSON.stringify(v4)).export, v4);
+  const csv = [
+    CSV_COLUMNS_V4.join(','),
+    '4,1.6.0,ana,i,poc,,2026-01-01T00:00:00Z,stage,a,1,2,1.5',
+    '4,1.6.0,ana,i,poc,,2026-01-01T00:00:00Z,outside,,0,,',
+  ].join('\n');
+  assert.deepEqual(parseExport(csv).export, v4);
+});
+
+test('FR5.3: a negative or text cocomo_hours, and a missing one in v5, are refused', () => {
+  const v5 = (c) => ({
+    format_version: 5,
+    tool_version: '1.7.0',
+    person: 'ana',
+    intent: 'i',
+    scope: 'poc',
+    complexity: '',
+    exported_at: '2026-01-01T00:00:00Z',
+    stages: [{ stage: 'a', credits: 1, elapsed_hours: 2, multiplier: 1, cocomo_hours: c }],
+    outside: 0,
+  });
+  assert.equal(parseExport(JSON.stringify(v5(null))).reason, undefined);
+  assert.equal(parseExport(JSON.stringify(v5(0))).reason, undefined);
+  assert.match(parseExport(JSON.stringify(v5(-1))).reason, /cocomo_hours of stage "a" is negative/);
+  assert.match(parseExport(JSON.stringify(v5('3'))).reason, /cocomo_hours of stage "a" is not a number/);
+  assert.match(parseExport(JSON.stringify(v5(undefined))).reason, /cocomo_hours/);
+  const csv = [CSV_COLUMNS.join(','), '5,1.7.0,ana,i,poc,,2026-01-01T00:00:00Z,stage,a,1,2,1,abc', '5,1.7.0,ana,i,poc,,2026-01-01T00:00:00Z,outside,,0,,,'].join('\n');
+  assert.match(parseExport(csv).reason, /cocomo_hours "abc" is not a number/);
 });
 
 test('NFR3: a v3 file reads with multiplier 1 for every stage', () => {
@@ -201,7 +276,7 @@ test('NFR3: a v3 file reads with multiplier 1 for every stage', () => {
   assert.deepEqual(parseExport(csv).export.stages, [{ stage: 'a', credits: 1, elapsed_hours: 2, multiplier: 1 }]);
 });
 
-test('FR6.4: version 5 and a multiplier outside 0.25 to 4.0 are refused', () => {
+test('FR6.4: version 6 and a multiplier outside 0.25 to 4.0 are refused', () => {
   const v4 = (patch, mult) => ({
     format_version: 4,
     tool_version: '1.5.0',
@@ -214,7 +289,7 @@ test('FR6.4: version 5 and a multiplier outside 0.25 to 4.0 are refused', () => 
     outside: 0,
     ...patch,
   });
-  assert.match(parseExport(JSON.stringify(v4({ format_version: 5 }, 1))).reason, /newer than this tool reads \(4\)/);
+  assert.match(parseExport(JSON.stringify(v4({ format_version: 6 }, 1))).reason, /newer than this tool reads \(5\)/);
   assert.match(parseExport(JSON.stringify(v4({}, 9))).reason, /multiplier of stage "a" is outside/);
   assert.match(parseExport(JSON.stringify(v4({}, 0.1))).reason, /outside/);
   assert.match(parseExport(JSON.stringify(v4({}, '2'))).reason, /not a number/);

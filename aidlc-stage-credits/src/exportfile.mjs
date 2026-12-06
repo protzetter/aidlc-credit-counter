@@ -2,7 +2,7 @@
 import { OUTSIDE } from './lib.mjs';
 
 /** The export format version this tool writes and reads. */
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 
 /** Multiplier range of a v4 export (FR3.1); the same limits the adjustments use. */
 const MULTIPLIER_RANGE = [0.25, 4];
@@ -50,14 +50,18 @@ export const CSV_COLUMNS_V3 = [
   'elapsed_hours',
 ];
 
-/** CSV header row (BR3.5, FR4.2, FR6.1): v4 adds the per-stage multiplier as the last column. */
-export const CSV_COLUMNS = [...CSV_COLUMNS_V3, 'multiplier'];
+/** CSV header row of the v4 format, still readable: adds the per-stage multiplier as the last column. */
+export const CSV_COLUMNS_V4 = [...CSV_COLUMNS_V3, 'multiplier'];
+
+/** CSV header row (FR5.2): v5 adds the per-stage COCOMO II hours (empty for a stage with none) as the last column. */
+export const CSV_COLUMNS = [...CSV_COLUMNS_V4, 'cocomo_hours'];
 
 /**
- * Build a v4 export from a run report. Only the allowed fields are kept; credits stay at full precision.
+ * Build a v5 export from a run report. Only the allowed fields are kept; credits stay at full precision.
  * `elapsed` maps stage name to actual elapsed hours (missing = 0); `multipliers` maps stage name to the
- * applied multiplier (missing = 1); `scope` defaults to "default"; `complexity` is the level name, or ''
- * for no complexity. No paths, hashes or basis text are ever added (NFR1).
+ * applied multiplier (missing = 1); `cocomo` maps stage name to its COCOMO II hours (missing or null =
+ * none); `scope` defaults to "default"; `complexity` is the level name, or '' for no complexity. No
+ * paths, hashes, basis text or sizes are ever added (NFR1, NFR5).
  * @returns {object}
  */
 export function buildExport({
@@ -70,9 +74,11 @@ export function buildExport({
   totals,
   elapsed,
   multipliers,
+  cocomo,
 }) {
   const hours = (stage) => (elapsed instanceof Map ? elapsed.get(stage) : undefined) ?? 0;
   const mult = (stage) => (multipliers instanceof Map ? multipliers.get(stage) : undefined) ?? 1;
+  const coco = (stage) => (cocomo instanceof Map ? cocomo.get(stage) : undefined) ?? null;
   return {
     format_version: FORMAT_VERSION,
     tool_version: toolVersion,
@@ -86,6 +92,7 @@ export function buildExport({
       credits: s.credits,
       elapsed_hours: hours(s.stage),
       multiplier: mult(s.stage),
+      cocomo_hours: coco(s.stage),
     })),
     outside: totals.outside,
   };
@@ -105,11 +112,13 @@ export function csvField(value) {
 /** CSV text of an export: one row per stage (kind "stage") and a last row with kind "outside". */
 export function toCsv(exp) {
   const head = [exp.format_version, exp.tool_version, exp.person, exp.intent, exp.scope, exp.complexity, exp.exported_at];
-  const row = (kind, stage, credits, hours, multiplier) =>
-    [...head, kind, stage, credits, hours, multiplier].map(csvField).join(',');
+  const row = (kind, stage, credits, hours, multiplier, cocomo) =>
+    [...head, kind, stage, credits, hours, multiplier, cocomo].map(csvField).join(',');
   const lines = [CSV_COLUMNS.join(',')];
-  for (const s of exp.stages) lines.push(row('stage', s.stage, s.credits, s.elapsed_hours, s.multiplier));
-  lines.push(row('outside', '', exp.outside, '', ''));
+  for (const s of exp.stages) {
+    lines.push(row('stage', s.stage, s.credits, s.elapsed_hours, s.multiplier, s.cocomo_hours === null || s.cocomo_hours === undefined ? '' : s.cocomo_hours));
+  }
+  lines.push(row('outside', '', exp.outside, '', '', ''));
   return lines.join('\n') + '\n';
 }
 
@@ -175,12 +184,13 @@ const NUMBER_TEXT = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 function csvToExport(rows) {
   if (rows.length === 0) return { reason: 'the file is empty' };
   const head = rows[0].join(',');
-  const v4 = head === CSV_COLUMNS.join(',');
+  const v5 = head === CSV_COLUMNS.join(',');
+  const v4 = v5 || head === CSV_COLUMNS_V4.join(',');
   const v3 = v4 || head === CSV_COLUMNS_V3.join(',');
   const v2only = head === CSV_COLUMNS_V2.join(',');
   const v2 = v3 || v2only;
   if (!v2 && head !== CSV_COLUMNS_V1.join(',')) return { reason: 'the CSV header row is not the expected one' };
-  const width = v4 ? CSV_COLUMNS.length : v3 ? CSV_COLUMNS_V3.length : v2 ? CSV_COLUMNS_V2.length : CSV_COLUMNS_V1.length;
+  const width = v5 ? CSV_COLUMNS.length : v4 ? CSV_COLUMNS_V4.length : v3 ? CSV_COLUMNS_V3.length : v2 ? CSV_COLUMNS_V2.length : CSV_COLUMNS_V1.length;
   const body = rows.slice(1).filter((r) => !(r.length === 1 && r[0] === ''));
   if (body.length === 0) return { reason: 'there is no stage row' };
   let meta = null;
@@ -188,8 +198,8 @@ function csvToExport(rows) {
   let outside;
   for (const r of body) {
     if (r.length !== width) return { reason: `a CSV row does not have ${width} columns` };
-    let fv, tv, person, intent, scope, complexity, at, kind, stage, credits, hours, multiplier;
-    if (v3) [fv, tv, person, intent, scope, complexity, at, kind, stage, credits, hours, multiplier] = r;
+    let fv, tv, person, intent, scope, complexity, at, kind, stage, credits, hours, multiplier, cocomo;
+    if (v3) [fv, tv, person, intent, scope, complexity, at, kind, stage, credits, hours, multiplier, cocomo] = r;
     else if (v2) [fv, tv, person, intent, scope, at, kind, stage, credits, hours] = r;
     else [fv, tv, person, intent, at, kind, stage, credits] = r;
     const m = [fv, tv, person, intent, scope, complexity, at].join('\u0000');
@@ -206,6 +216,11 @@ function csvToExport(rows) {
       if (v4) {
         if (!NUMBER_TEXT.test(multiplier.trim())) return { reason: `multiplier "${multiplier}" is not a number` };
         s.multiplier = Number(multiplier);
+      }
+      if (v5) {
+        if (cocomo.trim() === '') s.cocomo_hours = null;
+        else if (!NUMBER_TEXT.test(cocomo.trim())) return { reason: `cocomo_hours "${cocomo}" is not a number` };
+        else s.cocomo_hours = Number(cocomo);
       }
       stages.push(s);
     } else if (kind === 'outside') {
@@ -282,6 +297,10 @@ export function exportProblem(e) {
         return `multiplier of stage "${s.stage}" is outside ${MULTIPLIER_RANGE[0]} to ${MULTIPLIER_RANGE[1]}`;
       }
     }
+    if (e.format_version >= 5 && s.cocomo_hours !== null) {
+      if (!isNumber(s.cocomo_hours)) return `cocomo_hours of stage "${s.stage}" is not a number or null`;
+      if (s.cocomo_hours < 0) return `cocomo_hours of stage "${s.stage}" is negative`;
+    }
   }
   if (!isNumber(e.outside)) return 'outside credits is not a number';
   if (e.outside < 0) return 'outside credits is negative';
@@ -322,9 +341,11 @@ export function parseExport(text) {
     // Multiplier 1 for an export older than v4 (NFR3).
     stages: obj.stages.map((s) => {
       const m = obj.format_version >= 4 ? s.multiplier : 1;
-      return v2
+      const base = v2
         ? { stage: s.stage, credits: s.credits, elapsed_hours: s.elapsed_hours, multiplier: m }
         : { stage: s.stage, credits: s.credits, multiplier: m };
+      // cocomo_hours only for a v5 export; an older file has none (FR6.2).
+      return obj.format_version >= 5 ? { ...base, cocomo_hours: s.cocomo_hours } : base;
     }),
     outside: obj.outside,
   };

@@ -72,6 +72,11 @@ test('FR3.2: a missing program, a failing exit and a time-out each give a messag
   assert.match(runAssistant({ command: ['no-such-program-xyz'], prompt: 'p', timeoutMs: 5000 }).error, /"no-such-program-xyz" was not found/);
   const failed = runAssistant({ command: [process.execPath, FAKE, 'fail'], prompt: 'p', timeoutMs: 20000 });
   assert.match(failed.error, /exited with code 3: boom from the fake assistant/);
+  // The error may arrive on standard output (Claude Code does this), or not at all.
+  const onStdout = runAssistant({ command: [process.execPath, FAKE, 'failout'], prompt: 'p', timeoutMs: 20000 });
+  assert.match(onStdout.error, /exited with code 1: Failed to authenticate: session expired/);
+  const silent = runAssistant({ command: [process.execPath, FAKE, 'failsilent'], prompt: 'p', timeoutMs: 20000 });
+  assert.match(silent.error, /exited with code 2\. It printed no message; run the same command by hand/);
   const slow = runAssistant({ command: [process.execPath, FAKE, 'sleep'], prompt: 'p', timeoutMs: 500 });
   assert.match(slow.error, /did not answer within \d+ seconds? and was stopped/);
 });

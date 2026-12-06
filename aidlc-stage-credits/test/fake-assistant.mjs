@@ -8,6 +8,8 @@
 //   empty        no output
 //   text         plain text without JSON
 //   fail         a message on standard error and exit code 3
+//   failout      a message on standard output (as Claude Code does) and exit code 1
+//   failsilent   no message at all and exit code 2
 //   sleep        wait 30 seconds
 //   args         print the arguments after the mode, as JSON
 import { writeFileSync } from 'node:fs';
@@ -41,5 +43,9 @@ else if (name === 'text') process.stdout.write('I cannot judge this.');
 else if (name === 'fail') {
   process.stderr.write('boom from the fake assistant\n');
   process.exit(3);
-} else if (name === 'sleep') await new Promise((r) => setTimeout(r, 30000));
+} else if (name === 'failout') {
+  process.stdout.write('Failed to authenticate: session expired\n');
+  process.exit(1);
+} else if (name === 'failsilent') process.exit(2);
+else if (name === 'sleep') await new Promise((r) => setTimeout(r, 30000));
 else if (name === 'args') process.stdout.write(JSON.stringify(rest));

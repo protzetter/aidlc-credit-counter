@@ -95,6 +95,15 @@ export function changedFilesInWindows(writes, windows, projectRoot) {
   return [...byPath.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
+/**
+ * Lines added in the project files written during the windows of one stage (the size COCOMO uses).
+ * Files under the skipped top folders are not counted; tests and documentation are.
+ * @returns {number}
+ */
+export function stageCodeLines(writes, windows, projectRoot) {
+  return changedFilesInWindows(writes, windows, projectRoot).reduce((n, c) => n + c.added, 0);
+}
+
 /** Marker that starts each commit in the `git log` text this module reads. */
 export const GIT_LOG_MARK = '@@commit ';
 

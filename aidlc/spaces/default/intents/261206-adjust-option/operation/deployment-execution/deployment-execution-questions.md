@@ -16,7 +16,7 @@ C. Commit locally, no tag
 D. Commit nothing; I'll do it myself
 X. Other (please specify)
 
-[Answer]:
+[Answer]: A
 
 ## Q2. Where it goes
 
@@ -27,4 +27,4 @@ B. Push to a new branch and open a pull request; tag after it is merged
 C. Do not push; keep everything local
 X. Other (please specify)
 
-[Answer]:
+[Answer]: A
