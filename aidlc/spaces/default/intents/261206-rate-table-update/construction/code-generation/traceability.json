@@ -1,0 +1,79 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR2.1",
+    "FR2.2",
+    "FR3.1",
+    "FR3.2",
+    "FR3.3",
+    "NFR1",
+    "NFR2",
+    "NFR3",
+    "NFR4"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "aidlc-stage-credits/src/rates.mjs"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "aidlc-stage-credits/src/rates.mjs"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "aidlc-stage-credits/src/rates.mjs"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/hours.test.mjs"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/hours.test.mjs"
+    },
+    {
+      "id": "FR3.1",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/hours.test.mjs"
+    },
+    {
+      "id": "FR3.2",
+      "status": "OK",
+      "target": "aidlc-stage-credits/README.md"
+    },
+    {
+      "id": "FR3.3",
+      "status": "OK",
+      "target": "aidlc-stage-credits/package.json"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/hours.test.mjs"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/hours.test.mjs"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/hours.test.mjs"
+    },
+    {
+      "id": "NFR4",
+      "status": "OK",
+      "target": "aidlc-stage-credits/package.json"
+    }
+  ]
+}

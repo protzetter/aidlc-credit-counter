@@ -189,7 +189,7 @@ test('FR1.4: adjust reads every option in both forms and refuses a bad one with 
 test('FR1.2: the tool version comes from package.json', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(toolVersion(), pkg.version);
-  assert.equal(pkg.version, '1.7.0');
+  assert.equal(pkg.version, '1.7.1');
   assert.equal(pkg.engines.node, '>=22');
   assert.equal(pkg.bin['aidlc-stage-credits'], 'bin/aidlc-stage-credits.mjs');
   assert.ok(pkg.files.includes('SKILL.md') && pkg.files.includes('README.md'));

@@ -30,7 +30,7 @@ The first line of `report` and `export` is the headline: estimated hours saved. 
 
 Manual hours come from the intent's scope (the `scope` field in `intents.json`; missing means `default`):
 
-- Built-in defaults for the scopes `poc`, `refactor`, `express` and `default`, with an hours value for each of the 33 stages (the three bootstrap stages are 0).
+- Built-in defaults for the scopes `poc`, `refactor`, `express` and `default`, with an hours value for each of the 33 stages (the three bootstrap stages are 0). Since 1.7.1 the built-in hours of `code-generation` and `deployment-execution` are higher; `combine` recomputes manual hours from the rates in effect, so combining gives the new hours for every export, including exports made with an earlier version.
 - `aidlc/stage-credits-rates.json` in the project, when it exists, replaces the built-ins. `--rates-file <path>` replaces the project file and the built-ins completely. Layout (hours only, numbers of zero or more):
 
 ```

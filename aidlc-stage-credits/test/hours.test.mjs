@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BUILT_IN_RATES, STAGES, loadRates, parseRates, resolveHours } from '../src/rates.mjs';
+import { levelFor } from '../src/complexity.mjs';
 import { applyAdjustments } from '../src/adjust.mjs';
 import { readIntentScopes } from '../src/project.mjs';
 import { attributeIntents, computeHours, formatIntentsReport, hoursHeadline } from '../src/intents.mjs';
@@ -31,8 +32,48 @@ test('FR1.3/FR1.4/A4: every built-in scope has all 33 stages; bootstrap stages a
       assert.equal(BUILT_IN_RATES[scope].stages[b], 0);
     }
   }
-  assert.equal(BUILT_IN_RATES.express.stages['code-generation'], 16);
+  assert.equal(BUILT_IN_RATES.express.stages['code-generation'], 89.6);
   assert.equal(BUILT_IN_RATES.poc.default, 1.5);
+});
+
+// The other 31 stages: express, poc, refactor, default hours as before the rate-table update.
+const UNCHANGED = {
+  'workspace-scaffold': [0, 0, 0, 0], 'workspace-detection': [0, 0, 0, 0], 'state-init': [0, 0, 0, 0],
+  'intent-capture': [1, 1, 1, 2], 'market-research': [2, 1, 2, 4], feasibility: [2, 1, 2, 4],
+  'scope-definition': [1, 1, 2, 3], 'team-formation': [0.5, 0.5, 1, 1], 'rough-mockups': [2, 1, 2, 4],
+  'approval-handoff': [0.5, 0.5, 0.5, 1], 'reverse-engineering': [4, 2, 6, 6], 'practices-discovery': [2, 1, 2, 3],
+  'requirements-analysis': [4, 2, 4, 8], 'user-stories': [3, 1.5, 3, 6], 'refined-mockups': [4, 2, 4, 8],
+  'domain-design': [4, 2, 4, 8], 'units-generation': [2, 1, 2, 4], 'contract-design': [3, 1.5, 3, 6],
+  'delivery-planning': [2, 1, 2, 4], 'functional-design': [4, 2, 4, 8], 'nfr-requirements': [2, 1, 2, 4],
+  'nfr-design': [2, 1, 2, 4], 'infrastructure-design': [3, 1.5, 3, 6], 'build-and-test': [6, 3, 6, 10],
+  'ci-pipeline': [4, 2, 4, 6], 'deployment-pipeline': [4, 2, 4, 6], 'environment-provisioning': [4, 2, 4, 8],
+  'observability-setup': [4, 2, 4, 8], 'incident-response': [3, 1.5, 3, 6], 'performance-validation': [4, 2, 4, 8],
+  'feedback-optimization': [2, 1, 2, 4],
+};
+
+test('FR1.1-FR1.3/FR2.1/FR2.2/FR3.1/NFR1: new code-generation and deployment-execution hours; nothing else changed', () => {
+  const scopes = ['express', 'poc', 'refactor', 'default'];
+  const NEW = { 'code-generation': [89.6, 44.8, 89.6, 134.4], 'deployment-execution': [11.2, 5.6, 11.2, 22.4] };
+  scopes.forEach((scope, i) => {
+    for (const [stage, vals] of Object.entries(NEW)) {
+      assert.equal(BUILT_IN_RATES[scope].stages[stage], vals[i], `${scope}/${stage}`);
+    }
+    assert.equal(Object.keys(UNCHANGED).length, 31);
+    for (const [stage, vals] of Object.entries(UNCHANGED)) {
+      assert.equal(BUILT_IN_RATES[scope].stages[stage], vals[i], `${scope}/${stage} unchanged`);
+    }
+    assert.equal(Object.keys(BUILT_IN_RATES[scope].stages).length, 33);
+  });
+  assert.deepEqual(scopes.map((s) => BUILT_IN_RATES[s].default), [3, 1.5, 3, 6]);
+  assert.deepEqual(resolveHours(BUILT_IN_RATES, 'express', 'code-generation', 'small'), { hours: 44.8, noRate: false });
+  assert.deepEqual(resolveHours(BUILT_IN_RATES, 'express', 'code-generation', 'large'), { hours: 179.2, noRate: false });
+});
+
+test('FR3.1: a complexity level follows point counts, not hours', () => {
+  assert.equal(levelFor(20), 'small');
+  assert.equal(levelFor(21), 'medium');
+  assert.equal(levelFor(45), 'medium');
+  assert.equal(levelFor(46), 'large');
 });
 
 test('FR1.1/FR1.2/FR2.2: project file replaces built-ins; --rates-file replaces both', () => {
@@ -303,7 +344,7 @@ test('FR2.2: built-in small and large cover every stage and are half and double 
     assert.equal(e.levels.small.default, e.default / 2);
     assert.equal(e.levels.large.default, e.default * 2);
   }
-  assert.equal(BUILT_IN_RATES.express.levels.large.stages['code-generation'], 32);
+  assert.equal(BUILT_IN_RATES.express.levels.large.stages['code-generation'], 179.2);
 });
 
 test('FR2.3/FR2.5: level value, then level default, then the medium chain; no level is medium', () => {

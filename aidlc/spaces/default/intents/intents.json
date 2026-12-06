@@ -60,7 +60,15 @@
     "slug": "cocomo-baseline",
     "dirName": "261206-cocomo-baseline",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "46cab2e4"
+  },
+  {
+    "uuid": "01a24bb4-1c7b-7ab3-b44b-b9f0250d0058",
+    "slug": "rate-table-update",
+    "dirName": "261206-rate-table-update",
+    "scope": "bugfix",
+    "status": "in-flight",
+    "request": "06f1abc8"
   }
 ]
