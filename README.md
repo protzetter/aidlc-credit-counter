@@ -109,6 +109,69 @@ aidlc-stage-credits adjust --assistant 'kiro-cli chat --no-interactive' --yes
 
 The assistant must read a prompt on standard input and answer once on standard output, so use its non-interactive flag. Options, reply format and exit codes are in the [package README](aidlc-stage-credits/README.md#the-adjust-command).
 
+## Rate table (calibrate it to your own team)
+
+`manual h` is the hours a person would need to do a stage by hand. It comes from a rate table of hours per stage and scope. The built-in numbers are a starting point, not a measurement. Replace them with your own calibration.
+
+Built-in hours at `medium` complexity (the three bootstrap stages are 0 everywhere):
+
+| Stage | express | poc | refactor | default |
+|---|---|---|---|---|
+| intent-capture | 1 | 1 | 1 | 2 |
+| market-research | 2 | 1 | 2 | 4 |
+| feasibility | 2 | 1 | 2 | 4 |
+| scope-definition | 1 | 1 | 2 | 3 |
+| team-formation | 0.5 | 0.5 | 1 | 1 |
+| rough-mockups | 2 | 1 | 2 | 4 |
+| approval-handoff | 0.5 | 0.5 | 0.5 | 1 |
+| reverse-engineering | 4 | 2 | 6 | 6 |
+| practices-discovery | 2 | 1 | 2 | 3 |
+| requirements-analysis | 4 | 2 | 4 | 8 |
+| user-stories | 3 | 1.5 | 3 | 6 |
+| refined-mockups | 4 | 2 | 4 | 8 |
+| domain-design | 4 | 2 | 4 | 8 |
+| units-generation | 2 | 1 | 2 | 4 |
+| contract-design | 3 | 1.5 | 3 | 6 |
+| delivery-planning | 2 | 1 | 2 | 4 |
+| functional-design | 4 | 2 | 4 | 8 |
+| nfr-requirements | 2 | 1 | 2 | 4 |
+| nfr-design | 2 | 1 | 2 | 4 |
+| infrastructure-design | 3 | 1.5 | 3 | 6 |
+| code-generation | 89.6 | 44.8 | 89.6 | 134.4 |
+| build-and-test | 6 | 3 | 6 | 10 |
+| ci-pipeline | 4 | 2 | 4 | 6 |
+| deployment-pipeline | 4 | 2 | 4 | 6 |
+| environment-provisioning | 4 | 2 | 4 | 8 |
+| deployment-execution | 11.2 | 5.6 | 11.2 | 22.4 |
+| observability-setup | 4 | 2 | 4 | 8 |
+| incident-response | 3 | 1.5 | 3 | 6 |
+| performance-validation | 4 | 2 | 4 | 8 |
+| feedback-optimization | 2 | 1 | 2 | 4 |
+
+A stage that a scope does not list falls back to that scope's `default` (express 3, poc 1.5, refactor 3, default 6). An intent's scope comes from `intents.json`. Its complexity (small, medium or large) is measured from its own record: the stages it ran plus its requirement IDs, with at most 20 points for small and 45 for medium. Built-in small is half and large is double the medium hours.
+
+### Change the numbers
+
+Create `aidlc/stage-credits-rates.json` in your project. It replaces the built-in table completely for the project (nothing is merged), so list every scope and stage you want a rate for. Anything you leave out falls back to the scope's `default`, then to the `default` scope, then to 0 marked `no rate`. Use `--rates-file <path>` to use another file instead. The example shows the layout; copy the table above as your starting point:
+
+```
+{
+  "default": {
+    "default": 6,
+    "stages": { "code-generation": 80, "requirements-analysis": 5 },
+    "levels": { "large": { "stages": { "code-generation": 200 } } }
+  },
+  "complexity": { "small_max": 15, "medium_max": 40 }
+}
+```
+
+- `stages` sets hours per stage for that scope at medium complexity. `default` is the value for stages you do not list.
+- `levels` (`small` or `large`) overrides the hours for that complexity level. `medium` is the scope's own `stages`.
+- `complexity` changes the point limits between small, medium and large.
+- Numbers must be zero or more. A file that is missing, not valid JSON or misshapen is refused with a message naming the file, scope and stage.
+
+The package README has the full format, the fallback order and the optional `cocomo` and `assistant` entries: [rates file layout](aidlc-stage-credits/README.md).
+
 ## COCOMO II baseline (`cocomo h`)
 
 `report` also shows `cocomo h`, an independent COCOMO II.2000 estimate computed from the lines Kiro wrote. It is for comparison only and does not change the headline or the saved-hours figures. The figure is on the subtotal and TOTAL rows and covers the stages that wrote lines (the others show `n/a`). Formula, defaults, overrides and limits are in the [package README](aidlc-stage-credits/README.md#cocomo-ii-baseline-cocomo-h).
