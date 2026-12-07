@@ -6,9 +6,9 @@ import { runAdjust, runArtifacts, runCombine, runExport, runReport } from './act
 /** Usage text shown for an unknown action or a bad option. */
 export const USAGE = [
   'Usage:',
-  '  aidlc-stage-credits [report] [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust]',
+  '  aidlc-stage-credits [report] [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust] [--html <file>] [--force]',
   '  aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force] [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust]',
-  '  aidlc-stage-credits combine <file>... [--rates-file <path>] [--no-llm-adjust]',
+  '  aidlc-stage-credits combine <file>... [--rates-file <path>] [--no-llm-adjust] [--html <file>] [--force]',
   '  aidlc-stage-credits artifacts [--intent <name>]...',
   '  aidlc-stage-credits adjust [--intent <name>]... [--all] [--assistant <command>] [--timeout <seconds>] [--yes] [--rates-file <path>] [--adjust-file <path>]',
   '    adjust asks a command-line assistant for one multiplier per stage and writes the adjustments file;',
@@ -85,6 +85,8 @@ export function main(argv, env) {
     action.startsWith('--rates-file=') ||
     action === '--adjust-file' ||
     action.startsWith('--adjust-file=') ||
+    action === '--html' ||
+    action.startsWith('--html=') ||
     action === NO_ADJUST
   ) {
     // No action word before --intent means report, as with no arguments at all.
@@ -92,11 +94,14 @@ export function main(argv, env) {
     const intents = [];
     let ratesFile;
     let adjustFile;
+    let html;
+    let force = false;
     let noAdjust = false;
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       const rf = ratesOption(args, i);
       const af = adjustOption(args, i);
+      const ho = valueOption('--html', 'a file name', args, i);
       if (rf) {
         if (rf.error) return usageError(rf.error);
         ratesFile = rf.value;
@@ -105,7 +110,12 @@ export function main(argv, env) {
         if (af.error) return usageError(af.error);
         adjustFile = af.value;
         i = af.next;
-      } else if (a === NO_ADJUST) noAdjust = true;
+      } else if (ho) {
+        if (ho.error) return usageError(ho.error);
+        html = ho.value;
+        i = ho.next;
+      } else if (a === '--force') force = true;
+      else if (a === NO_ADJUST) noAdjust = true;
       else if (a === '--intent') {
         if (i + 1 >= args.length) return usageError('--intent needs a name.');
         intents.push(args[++i]);
@@ -115,7 +125,7 @@ export function main(argv, env) {
         intents.push(v);
       } else return usageError(`Unexpected argument: ${a}`);
     }
-    return runReport({ ...common, intents, ratesFile, adjustFile, noAdjust });
+    return runReport({ ...common, intents, ratesFile, adjustFile, noAdjust, html, force });
   }
 
   if (action === 'export') {
@@ -163,18 +173,26 @@ export function main(argv, env) {
   if (action === 'combine') {
     let ratesFile;
     let noAdjust = false;
+    let html;
+    let force = false;
     const files = [];
     for (let i = 0; i < rest.length; i++) {
       const rf = ratesOption(rest, i);
+      const ho = valueOption('--html', 'a file name', rest, i);
       if (rf) {
         if (rf.error) return usageError(rf.error);
         ratesFile = rf.value;
         i = rf.next;
-      } else if (rest[i] === NO_ADJUST) noAdjust = true;
+      } else if (ho) {
+        if (ho.error) return usageError(ho.error);
+        html = ho.value;
+        i = ho.next;
+      } else if (rest[i] === '--force') force = true;
+      else if (rest[i] === NO_ADJUST) noAdjust = true;
       else if (rest[i].startsWith('--')) return usageError(`Unknown option: ${rest[i]}`);
       else files.push(rest[i]);
     }
-    return runCombine({ startDir: env.cwd, files, ratesFile, noAdjust });
+    return runCombine({ startDir: env.cwd, files, ratesFile, noAdjust, html, force });
   }
 
   if (action === 'artifacts') {

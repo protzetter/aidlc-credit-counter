@@ -1,0 +1,151 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "FR2.1",
+    "FR2.2",
+    "FR2.3",
+    "FR3.1",
+    "FR3.2",
+    "FR4.1",
+    "FR4.2",
+    "FR4.3",
+    "FR4.4",
+    "FR5.1",
+    "FR5.2",
+    "FR5.3",
+    "FR6.1",
+    "FR6.2",
+    "NFR1",
+    "NFR2",
+    "NFR3",
+    "NFR4",
+    "NFR5",
+    "NFR6"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/cli.test.mjs"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/cli.test.mjs"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/cli.test.mjs"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/cli.test.mjs"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "FR2.3",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "FR3.1",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "FR3.2",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "FR4.1",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "FR4.2",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "FR4.3",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "FR4.4",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "FR5.1",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/actions.test.mjs"
+    },
+    {
+      "id": "FR5.2",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/actions.test.mjs"
+    },
+    {
+      "id": "FR5.3",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/actions.test.mjs"
+    },
+    {
+      "id": "FR6.1",
+      "status": "OK",
+      "target": "aidlc-stage-credits/README.md"
+    },
+    {
+      "id": "FR6.2",
+      "status": "OK",
+      "target": "aidlc-stage-credits/package.json"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "NFR4",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    },
+    {
+      "id": "NFR5",
+      "status": "OK",
+      "target": "aidlc-stage-credits/package.json"
+    },
+    {
+      "id": "NFR6",
+      "status": "OK",
+      "target": "aidlc-stage-credits/test/html.test.mjs"
+    }
+  ]
+}

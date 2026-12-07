@@ -1,9 +1,9 @@
 // The three actions: report, export and combine. Each takes its folders and options and returns
 // `{ stdout, stderr, exitCode }`; none prints or ends the process (BR6.3). Only `runExport` writes a
 // file, the one the person names (BR3.1, BR8.1).
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import {
   PROJECT_ADJUST_FILE,
   applyAdjustments,
@@ -17,11 +17,14 @@ import { OUTSIDE, attribute, formatReport, parseStageWindows } from './lib.mjs';
 import { DEFAULT_SCOPE, PROJECT_RATES_FILE, loadRates, resolveHours } from './rates.mjs';
 import { complexityPoints, levelFor } from './complexity.mjs';
 import { buildExport, parseExport, serializeExport } from './exportfile.mjs';
+import { escapeHtml, renderPage, renderTable } from './html.mjs';
 import {
   attributeIntents,
   computeHours,
   formatIntentsReport,
   hoursHeadline,
+  reportHtml,
+  reportModel,
   stageElapsedHours,
   stageSizes,
 } from './intents.mjs';
@@ -131,7 +134,7 @@ function reportText(run) {
  * @param {{startDir:string, sessionsRoot:string, intents?:string[], now?:number}} opts
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adjustFile, noAdjust = false }) {
+export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adjustFile, noAdjust = false, html, force: htmlForce = false }) {
   const root = findProjectRoot(startDir);
   if (root === null) return fail(`No AI-DLC project found at or above ${startDir}.`);
   if (!folderExists(sessionsRoot)) return fail(`No Kiro data found: ${sessionsRoot} does not exist.`);
@@ -166,14 +169,50 @@ export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adj
     ...missing.map((n) => `Warning: intent ${n} has no audit file and is left out.`),
     ...adjusted.warnings,
   ].join('\n');
-  return {
-    stdout:
-      `${hoursHeadline(hours.total)}\n` +
-      `Intents: ${audits.length}   Sessions: ${sessions.length}   Credit records: ${records.length}\n` +
-      formatIntentsReport(totals, hours),
-    stderr: warnings,
-    exitCode: 0,
-  };
+  const headline = hoursHeadline(hours.total);
+  const summary = `Intents: ${audits.length}   Sessions: ${sessions.length}   Credit records: ${records.length}`;
+  const stdout = `${headline}\n${summary}\n${formatIntentsReport(totals, hours)}`;
+  if (html === undefined) return { stdout, stderr: warnings, exitCode: 0 };
+  const written = writeHtmlFile(resolve(startDir, html), html, htmlForce, () =>
+    reportHtml(reportModel(totals, hours), { headline, summary }),
+  );
+  if (written.error) return { stdout, stderr: [warnings, written.error].filter(Boolean).join('\n'), exitCode: 1 };
+  return { stdout, stderr: warnings, exitCode: 0 };
+}
+
+/**
+ * Write the HTML page (FR5): refuse an existing file without `force`, write a temporary file beside
+ * the target, then put it in place with one step (a rename; without `force` a hard link, which never
+ * replaces a file that appeared meanwhile). A failure leaves an existing file whole and no temporary file.
+ * @param {string} target absolute path
+ * @param {string} label the name as the person typed it, for messages
+ * @param {boolean} force
+ * @param {() => string} build makes the page text (called after the existence check)
+ * @returns {{error:string}|{}}
+ */
+function writeHtmlFile(target, label, force, build) {
+  const exists = `${label} exists; use --force to replace it.`;
+  if (existsSync(target) && !force) return { error: exists };
+  const temp = join(dirname(target), `.${basename(target)}.${process.pid}.tmp`);
+  try {
+    writeFileSync(temp, build(), { flag: 'w' });
+    if (force) renameSync(temp, target);
+    else {
+      try {
+        linkSync(temp, target);
+      } catch (err) {
+        if (err && err.code === 'EEXIST') return { error: exists };
+        // A file system without hard links: check again and rename.
+        if (existsSync(target)) return { error: exists };
+        renameSync(temp, target);
+      }
+    }
+  } catch (err) {
+    return { error: `Cannot write ${label}: ${err && err.message ? err.message : err}` };
+  } finally {
+    rmSync(temp, { force: true });
+  }
+  return {};
 }
 
 
@@ -294,11 +333,7 @@ function combineHours(byIntent, rates, noAdjust = false) {
   }
   const head = ['intent', 'person', 'scope', 'complexity', 'manual h', 'actual h', 'saved h', 'adj manual h', 'cocomo h', 'adj saved h'];
   const total = ['', 'TEAM TOTAL', '', '', h2(manual), h2(actual), h2(manual - actual), h2(adjManual), cocomoN > 0 ? h2(cocomoSum) : 'n/a', h2(adjManual - actual)];
-  const all = [head, ...rows, total];
-  const w = head.map((_, i) => Math.max(...all.map((r) => r[i].length)));
-  const line = (r) => r.map((c, i) => (i < 4 ? c.padEnd(w[i]) : c.padStart(w[i]))).join('  ');
-  const rule = line(w.map((n) => '-'.repeat(n)));
-  const out = [
+  const headline =
     leftOut === rows.length
       ? 'Estimated hours saved: not available (no export has hours).'
       : hoursHeadline({
@@ -309,17 +344,70 @@ function combineHours(byIntent, rates, noAdjust = false) {
           noComplexityCount,
           adjManual,
           adjSaved: adjManual - actual,
-        }),
-    line(head),
-    rule,
-    ...rows.map(line),
-    rule,
-    line(total),
-  ];
-  if (leftOut > 0) {
-    out.push(`${leftOut} file${leftOut === 1 ? '' : 's'} left out of the hours figures (v1 exports have no scope or hours).`);
-  }
+        });
+  const note = leftOut > 0 ? `${leftOut} file${leftOut === 1 ? '' : 's'} left out of the hours figures (v1 exports have no scope or hours).` : null;
+  return { headline, head, rows, total, note };
+}
+
+/** The text of the hours block of the combined report, from `combineHours`. */
+function combineHoursText({ headline, head, rows, total, note }) {
+  const all = [head, ...rows, total];
+  const w = head.map((_, i) => Math.max(...all.map((r) => r[i].length)));
+  const line = (r) => r.map((c, i) => (i < 4 ? c.padEnd(w[i]) : c.padStart(w[i]))).join('  ');
+  const rule = line(w.map((n) => '-'.repeat(n)));
+  const out = [headline, line(head), rule, ...rows.map(line), rule, line(total)];
+  if (note) out.push(note);
   return out.join('\n');
+}
+
+/** The text of one intent's credits section of the combined report. */
+function combineSectionText(s) {
+  const w1 = Math.max('stage'.length, ...s.rows.map((r) => r[0].length));
+  const w2 = Math.max('person'.length, ...s.people.map((p) => p.length));
+  const line = (a, b, c) => `${a.padEnd(w1)}  ${b.padEnd(w2)}  ${c.padStart(10)}`;
+  return [
+    `Intent: ${s.intent}`,
+    line('stage', 'person', 'credits'),
+    line('-'.repeat(w1), '-'.repeat(w2), '-'.repeat(10)),
+    ...s.rows.map((r) => line(r[0], r[1], r[2])),
+    line('-'.repeat(w1), '-'.repeat(w2), '-'.repeat(10)),
+    line('TEAM TOTAL', '', s.teamTotal),
+  ].join('\n');
+}
+
+/**
+ * The HTML page of the combined report: one credits table per intent, the hours table with its
+ * headline and notes. Same cells as the text; `model` is `{sections, hours, ignored}`.
+ */
+function combineHtml({ sections, hours, ignored }) {
+  const parts = [];
+  for (const s of sections) {
+    parts.push(
+      `<h2>${escapeHtml(`Intent: ${s.intent}`)}</h2>\n` +
+        renderTable({
+          caption: `Credits per stage and person for intent ${s.intent}`,
+          head: ['stage', 'person', 'credits'],
+          rows: [...s.rows.map((r) => ({ cells: r })), { cells: ['TEAM TOTAL', '', s.teamTotal], kind: 'total' }],
+          numeric: [false, false, true],
+          rowHeaders: 2,
+        }),
+    );
+  }
+  parts.push(
+    renderTable({
+      caption: 'Estimated hours per intent and person',
+      head: hours.head,
+      rows: [...hours.rows.map((r) => ({ cells: r })), { cells: hours.total, kind: 'total' }],
+      numeric: hours.head.map((_, i) => i >= 4),
+      rowHeaders: 2,
+    }),
+  );
+  const notes = [];
+  if (hours.note) notes.push(hours.note);
+  if (ignored.length > 0) {
+    notes.push('Ignored (a newer export exists for the same person and intent):', ...ignored.map((i) => `${i.file} (newer: ${i.newer})`));
+  }
+  return renderPage({ title: 'Stage credits combined report', headline: [hours.headline], sections: parts, notes });
 }
 
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -330,7 +418,7 @@ const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
  * @param {{startDir:string, files:string[]}} opts
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runCombine({ startDir, files, ratesFile, noAdjust = false }) {
+export function runCombine({ startDir, files, ratesFile, noAdjust = false, html, force: htmlForce = false }) {
   if (!files || files.length === 0) return fail('No export files given.');
   const projectRoot = findProjectRoot(startDir);
   const loaded = loadRates({ projectDir: projectRoot === null ? undefined : projectRoot, ratesFile });
@@ -396,31 +484,28 @@ export function runCombine({ startDir, files, ratesFile, noAdjust = false }) {
     const credits = (e, stage) =>
       stage === OUTSIDE ? e.outside : (e.stages.find((s) => s.stage === stage)?.credits ?? 0);
     const rows = [];
-    for (const stage of order) for (const e of exps) rows.push([stage, e.person, credits(e, stage)]);
+    for (const stage of order) for (const e of exps) rows.push([stage, e.person, credits(e, stage).toFixed(3)]);
     let teamTotal = 0;
     for (const e of exps) teamTotal += e.stages.reduce((a, s) => a + s.credits, 0) + e.outside;
-    const w1 = Math.max('stage'.length, ...rows.map((r) => r[0].length));
-    const w2 = Math.max('person'.length, ...people.map((p) => p.length));
-    const line = (a, b, c) => `${a.padEnd(w1)}  ${b.padEnd(w2)}  ${c.padStart(10)}`;
-    const out = [
-      `Intent: ${intent}`,
-      line('stage', 'person', 'credits'),
-      line('-'.repeat(w1), '-'.repeat(w2), '-'.repeat(10)),
-      ...rows.map((r) => line(r[0], r[1], r[2].toFixed(3))),
-      line('-'.repeat(w1), '-'.repeat(w2), '-'.repeat(10)),
-      line('TEAM TOTAL', '', teamTotal.toFixed(3)),
-    ];
-    sections.push(out.join('\n'));
+    sections.push({ intent, people, rows, teamTotal: teamTotal.toFixed(3) });
   }
-  const parts = [sections.join('\n\n'), combineHours(byIntent, loaded.rates, noAdjust)];
+  const hours = combineHours(byIntent, loaded.rates, noAdjust);
+  const parts = [sections.map(combineSectionText).join('\n\n'), combineHoursText(hours)];
+  const ignoredLines = ignored.map((i) => ({ file: i.file, newer: finalFile(i.lostTo) }));
   if (ignored.length > 0) {
     parts.push(
       ['Ignored (a newer export exists for the same person and intent):']
-        .concat(ignored.map((i) => `  ${i.file} (newer: ${finalFile(i.lostTo)})`))
+        .concat(ignoredLines.map((i) => `  ${i.file} (newer: ${i.newer})`))
         .join('\n'),
     );
   }
-  return { stdout: parts.join('\n\n'), stderr: warnings, exitCode };
+  const stdout = parts.join('\n\n');
+  if (html === undefined) return { stdout, stderr: warnings, exitCode };
+  const written = writeHtmlFile(resolve(startDir, html), html, htmlForce, () =>
+    combineHtml({ sections, hours, ignored: ignoredLines }),
+  );
+  if (written.error) return { stdout, stderr: [warnings, written.error].filter(Boolean).join('\n'), exitCode: 1 };
+  return { stdout, stderr: warnings, exitCode };
 }
 
 /**

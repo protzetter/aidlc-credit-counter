@@ -9,9 +9,9 @@ See the [repository README](../README.md#install) for install, update and the Ki
 ## Commands
 
 ```
-aidlc-stage-credits [report] [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust]
+aidlc-stage-credits [report] [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust] [--html <file>] [--force]
 aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force] [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust]
-aidlc-stage-credits combine <file>... [--rates-file <path>] [--no-llm-adjust]
+aidlc-stage-credits combine <file>... [--rates-file <path>] [--no-llm-adjust] [--html <file>] [--force]
 aidlc-stage-credits artifacts [--intent <name>]...
 aidlc-stage-credits adjust [--intent <name>]... [--all] [--assistant <command>] [--timeout <seconds>] [--yes] [--rates-file <path>] [--adjust-file <path>]
 ```
@@ -19,6 +19,15 @@ aidlc-stage-credits adjust [--intent <name>]... [--all] [--assistant <command>] 
 - `report` (the default): prints one combined table (intent, stage, credits) for all intents of the active space: each intent's name once, its stages below it, a `subtotal` line per intent, then one `outside any stage` line and the TOTAL (the subtotals plus `outside any stage` add up to the TOTAL). `--intent <name>` (or `--intent=<name>`, repeatable) narrows it to the named intent folders; an unknown name stops with the list of intents that exist. An intent with no audit file is left out with a warning on stderr. No active intent is needed. Writes nothing.
 - `export <file>`: prints the same table and writes one file with your figures. The format follows the file ending (`.json` or `.csv`). `--person` is the name shown in a team report (default: your computer's user name). An existing file is not replaced unless you give `--force`. Credits are written at full precision.
 - `combine <file>...`: reads export files from several people and prints one section per intent with credits per stage per person and a team total. For each person and intent only the newest export counts; older ones are listed as ignored. A file that cannot be used is skipped with a warning. Writes nothing.
+
+### HTML page (`--html`, `--force`) (since 1.8.0)
+
+`report` and `combine` accept `--html <file>` (or `--html=<file>`). The command prints its text exactly as before and also writes one HTML page with the same content: for `report` the headline, the intents, sessions and credit records line, the table with every column and the footnote; for `combine` one credits table per intent with the team total, the hours table with its headline and `TEAM TOTAL` row, and the notes about files left out or ignored. Warnings stay on standard error and are not in the page.
+
+- The page is a plain, self-contained file: its CSS is inside it, and it has no script, link, image or other outside resource, so it opens offline in any browser. Names are escaped, tables have captions and header cells with `scope`, numbers are right-aligned. It holds no date or time, so the same input gives the same file.
+- An existing file is not replaced unless you give `--force`. Without it the command prints its figures, puts a message naming the file on standard error and exits with code 1. The file is written through a temporary file beside it and a rename, so a failure leaves an existing file whole. A folder that does not exist or a path that cannot be written gives a message and exit code 1. A command that stops with an error, or a `combine` with no usable file, writes no page.
+- `--html` without a file name is a usage error.
+- The tool only writes the file; it uploads nothing. To publish it, do that yourself, for example attach the file to a release or put it on a web page.
 
 Run it from any folder inside the project: the project root is the nearest folder, going up, that holds an `aidlc` folder.
 

@@ -1022,3 +1022,59 @@ test('FR6.2: the newest export per person and intent still wins for cocomo h', (
     f.cleanup();
   }
 });
+
+test('NFR1: without --html the report and the combine text are byte-identical to the 1.7.2 output', () => {
+  const f = fixture();
+  try {
+    const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, intents: ['i-1'] });
+    assert.equal(
+      r.stdout,
+      [
+        'Estimated hours saved: 11.83 h (manual 12.00 h minus actual 0.17 h; an estimate). 1 intent had no complexity; its manual hours are the unscaled medium figures. Adjusted: 11.83 h saved (manual 12.00 h).',
+        'Intents: 1   Sessions: 1   Credit records: 3',
+        'intent               stage              credits  manual h  actual h  saved h  adj manual h  cocomo h  adj saved h',
+        '-------------------  -----------------  -------  --------  --------  -------  ------------  --------  -----------',
+        'i-1 (no complexity)  alpha                1.500      6.00      0.17     5.83          6.00       n/a         5.83',
+        '                     beta                 0.000      6.00      0.00     6.00          6.00       n/a         6.00',
+        '                     subtotal             1.500     12.00      0.17    11.83         12.00       n/a        11.83',
+        '-------------------  -----------------  -------  --------  --------  -------  ------------  --------  -----------',
+        '                     outside any stage    2.250',
+        '-------------------  -----------------  -------  --------  --------  -------  ------------  --------  -----------',
+        '                     TOTAL                3.750     12.00      0.17    11.83         12.00       n/a        11.83',
+      ].join('\n'),
+    );
+    const exp = JSON.stringify({
+      format_version: 5, tool_version: '1', person: 'ana', intent: 'i', scope: 'poc', complexity: '',
+      exported_at: '2026-01-01T00:00:00Z',
+      stages: [
+        { stage: 'alpha', credits: 1, elapsed_hours: 1, multiplier: 1, cocomo_hours: 12.5 },
+        { stage: 'beta', credits: 1, elapsed_hours: 1, multiplier: 0.5, cocomo_hours: null },
+      ],
+      outside: 0.5,
+    });
+    put(join(f.base, 'v5.json'), exp);
+    const c = runCombine({ startDir: f.base, files: ['v5.json'] });
+    assert.equal(
+      c.stdout,
+      [
+        'Intent: i',
+        'stage            person     credits',
+        '---------------  ------  ----------',
+        'alpha            ana          1.000',
+        'beta             ana          1.000',
+        'outside a stage  ana          0.500',
+        '---------------  ------  ----------',
+        'TEAM TOTAL                    2.500',
+        '',
+        'Estimated hours saved: 1.00 h (manual 3.00 h minus actual 2.00 h; an estimate). 1 intent had no complexity; its manual hours are the unscaled medium figures. Adjusted: 0.25 h saved (manual 2.25 h).',
+        'intent  person      scope  complexity     manual h  actual h  saved h  adj manual h  cocomo h  adj saved h',
+        '------  ----------  -----  -------------  --------  --------  -------  ------------  --------  -----------',
+        'i       ana         poc    no complexity      3.00      2.00     1.00          2.25     12.50         0.25',
+        '------  ----------  -----  -------------  --------  --------  -------  ------------  --------  -----------',
+        '        TEAM TOTAL                            3.00      2.00     1.00          2.25     12.50         0.25',
+      ].join('\n'),
+    );
+  } finally {
+    f.cleanup();
+  }
+});

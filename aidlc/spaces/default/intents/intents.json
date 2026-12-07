@@ -76,7 +76,15 @@
     "slug": "remove-cocomo-lines",
     "dirName": "261206-remove-cocomo-lines",
     "scope": "bugfix",
-    "status": "in-flight",
+    "status": "complete",
     "request": "83c7d737"
+  },
+  {
+    "uuid": "01a24c52-929e-7d41-8e7f-69d03a380125",
+    "slug": "html-report",
+    "dirName": "261206-html-report",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "f0baa3a2"
   }
 ]

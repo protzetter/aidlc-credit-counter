@@ -4,6 +4,7 @@ import { DEFAULT_SCOPE, resolveHours } from './rates.mjs';
 import { applyAdjustments } from './adjust.mjs';
 import { allocateCocomo } from './cocomo.mjs';
 import { stageCodeLines } from './changes.mjs';
+import { renderPage, renderTable } from './html.mjs';
 
 export const OUTSIDE_ANY = 'outside any stage';
 const SUBTOTAL = 'subtotal';
@@ -152,7 +153,12 @@ export function hoursHeadline(total) {
   return s;
 }
 
-function formatWithHours(totals, rawHours) {
+/**
+ * The report with hours as data, read by the text and the HTML renderers: `head` (the seven figure
+ * columns), `body` (rows `{intent, stage, cells, kind?}`; `null` is a rule line in the text; `kind` is
+ * `subtotal` or `total`) and `footnote` (the limited-multiplier note, or null).
+ */
+export function reportModel(totals, rawHours) {
   const hours = typeof rawHours.total.adjManual === 'number' ? rawHours : applyAdjustments(rawHours, null);
   const key = (i, s) => JSON.stringify([i, s]);
   const byKey = new Map(hours.rows.map((r) => [key(r.intent, r.stage), r]));
@@ -186,6 +192,7 @@ function formatWithHours(totals, rawHours) {
   const addGroupTotal = (label, credits, m, a, s, am, c, as) => ({
     intent: '',
     stage: label,
+    kind: label === SUBTOTAL ? 'subtotal' : 'total',
     cells: [credits.toFixed(3), h2(m), h2(a), h2(s), h2(am), c, h2(as)],
   });
   for (const g of groups) {
@@ -209,15 +216,44 @@ function formatWithHours(totals, rawHours) {
   body.push({ intent: '', stage: OUTSIDE_ANY, cells: [totals.outside.toFixed(3), '', '', '', '', '', ''] }, null);
   body.push(addGroupTotal('TOTAL', totals.total, hours.total.manual, hours.total.actual, hours.total.saved, hours.total.adjManual, cocomoCell(all), hours.total.adjSaved));
   const head = ['credits', 'manual h', 'actual h', 'saved h', 'adj manual h', 'cocomo h', 'adj saved h'];
-  const w1 = Math.max('intent'.length, ...groups.map((g) => g.label.length));
+  const footnote = hours.total.clampedCount > 0 ? '* multiplier limited to the 0.25 to 4.0 range.' : null;
+  return { head, body, footnote };
+}
+
+function formatWithHours(totals, rawHours) {
+  const { head, body, footnote } = reportModel(totals, rawHours);
+  const rows = body.filter(Boolean);
+  const w1 = Math.max('intent'.length, ...rows.map((r) => r.intent.length));
   const w2 = Math.max('stage'.length, OUTSIDE_ANY.length, SUBTOTAL.length, 'TOTAL'.length, ...totals.rows.map((r) => r.stage.length));
-  const w = head.map((t, i) => Math.max(t.length, ...body.filter(Boolean).map((r) => r.cells[i].length)));
+  const w = head.map((t, i) => Math.max(t.length, ...rows.map((r) => r.cells[i].length)));
   const line = (a, b, c) => `${a.padEnd(w1)}  ${b.padEnd(w2)}  ${c.map((x, i) => x.padStart(w[i])).join('  ')}`.trimEnd();
   const rule = line('-'.repeat(w1), '-'.repeat(w2), w.map((n) => '-'.repeat(n)));
   const out = [line('intent', 'stage', head), rule];
   for (const r of body) out.push(r === null ? rule : line(r.intent, r.stage, r.cells));
-  if (hours.total.clampedCount > 0) out.push('* multiplier limited to the 0.25 to 4.0 range.');
+  if (footnote) out.push(footnote);
   return out.join('\n');
+}
+
+/**
+ * The HTML page for the report with hours: the headline and the summary line, one table with the same
+ * cells as the text, and the footnote. `model` comes from `reportModel`.
+ * @param {{head:string[], body:(object|null)[], footnote:string|null}} model
+ * @param {{headline:string, summary:string}} lines the first two lines of the text report
+ */
+export function reportHtml(model, { headline, summary }) {
+  const table = renderTable({
+    caption: 'Credits and estimated hours per intent and stage',
+    head: ['intent', 'stage', ...model.head],
+    rows: model.body.filter(Boolean).map((r) => ({ cells: [r.intent, r.stage, ...r.cells], ...(r.kind ? { kind: r.kind } : {}) })),
+    numeric: [false, false, ...model.head.map(() => true)],
+    rowHeaders: 2,
+  });
+  return renderPage({
+    title: 'Stage credits report',
+    headline: [headline, summary],
+    sections: [table],
+    notes: model.footnote ? [model.footnote] : [],
+  });
 }
 
 /**

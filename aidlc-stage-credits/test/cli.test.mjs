@@ -186,10 +186,49 @@ test('FR1.4: adjust reads every option in both forms and refuses a bad one with 
   }
 });
 
+test('FR1.3/FR1.4: --html reads both forms, a missing value is a usage error, USAGE lists --html and --force', () => {
+  const p = project();
+  try {
+    const env = { cwd: p.root, sessionsRoot: p.sessionsRoot, now: NOW };
+    for (const argv of [['--html', 'a.html'], ['report', '--html', 'b.html'], ['report', '--html=c.html']]) {
+      const r = main(argv, env);
+      assert.equal(r.exitCode, 0, argv.join(' '));
+      assert.match(r.stdout, /\nIntents: 1 /);
+    }
+    for (const f of ['a.html', 'b.html', 'c.html']) assert.match(readFileSync(join(p.root, f), 'utf8'), /^<!DOCTYPE html>/);
+    // an existing file is refused without --force and replaced with it
+    const refused = main(['report', '--html', 'a.html'], env);
+    assert.equal(refused.exitCode, 1);
+    assert.match(refused.stderr, /a\.html exists; use --force to replace it\./);
+    assert.match(refused.stdout, /\nIntents: 1 /);
+    assert.equal(main(['report', '--html=a.html', '--force'], env).exitCode, 0);
+
+    put(join(p.root, 'x.json'), '{"format_version":1,"tool_version":"1","person":"ana","intent":"i-1","exported_at":"2026-01-01T09:00:00Z","stages":[{"stage":"alpha","credits":1}],"outside":0}');
+    assert.equal(main(['combine', 'x.json', '--html', 'combined.html'], env).exitCode, 0);
+    assert.match(readFileSync(join(p.root, 'combined.html'), 'utf8'), /TEAM TOTAL/);
+    assert.equal(main(['combine', 'x.json', '--html=combined.html'], env).exitCode, 1);
+    assert.equal(main(['combine', 'x.json', '--html=combined.html', '--force'], env).exitCode, 0);
+
+    for (const argv of [['report', '--html'], ['report', '--html='], ['--html'], ['combine', 'x.json', '--html'], ['combine', 'x.json', '--html=']]) {
+      const r = main(argv, env);
+      assert.equal(r.exitCode, 1, argv.join(' '));
+      assert.match(r.stderr, /--html needs a file name\./);
+      assert.ok(r.stderr.endsWith(USAGE), argv.join(' '));
+    }
+    const lines = USAGE.split('\n');
+    for (const start of ['  aidlc-stage-credits [report]', '  aidlc-stage-credits combine']) {
+      const line = lines.find((l) => l.startsWith(start));
+      assert.ok(line.includes('--html <file>') && line.includes('--force'), start);
+    }
+  } finally {
+    p.cleanup();
+  }
+});
+
 test('FR1.2: the tool version comes from package.json', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(toolVersion(), pkg.version);
-  assert.equal(pkg.version, '1.7.2');
+  assert.equal(pkg.version, '1.8.0');
   assert.equal(pkg.engines.node, '>=22');
   assert.equal(pkg.bin['aidlc-stage-credits'], 'bin/aidlc-stage-credits.mjs');
   assert.ok(pkg.files.includes('SKILL.md') && pkg.files.includes('README.md'));

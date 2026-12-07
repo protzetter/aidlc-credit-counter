@@ -83,13 +83,22 @@ node aidlc-stage-credits/bin/aidlc-stage-credits.mjs
 
 | Command | What it does |
 |---------|--------------|
-| `aidlc-stage-credits [report]` | Prints credits per stage for the active intent. Writes nothing. |
+| `aidlc-stage-credits [report]` | Prints credits per stage for the active intent. Writes nothing, unless you add `--html <file>`. |
 | `aidlc-stage-credits export <file.json\|file.csv>` | Prints the table and writes your figures to a file. |
-| `aidlc-stage-credits combine <file>...` | Merges exports from several people into a team report. |
+| `aidlc-stage-credits combine <file>...` | Merges exports from several people into a team report. Takes `--html <file>` too. |
 | `aidlc-stage-credits artifacts` | Lists, per stage, the files, changed files and commits an assistant can judge. Read-only. |
 | `aidlc-stage-credits adjust` | Works out a multiplier per stage with an assistant program and writes the adjustments file. Only with `--yes`. |
 
 See the [package README](aidlc-stage-credits/README.md) for options, export format, exit codes and known limits.
+
+## HTML page (`--html`)
+
+`report` and `combine` take `--html <file>`: the command prints its text as usual and also writes one self-contained HTML page with the same content (inline CSS, no script, no outside resource, no date). An existing file is replaced only with `--force`. The page is a plain file you open or share yourself; the tool uploads nothing. To publish it, attach it to a release or put it on a web page.
+
+```
+aidlc-stage-credits --html report.html
+aidlc-stage-credits combine ana.json bo.json --html team.html --force
+```
 
 ## Adjust the hours estimate (`adjust`)
 
