@@ -730,3 +730,290 @@
 **Context**: operation > deployment-execution > deployment-execution-questions.md
 
 ---
+
+## Question Answered
+**Timestamp**: 2026-12-13T10:15:53Z
+**Event**: QUESTION_ANSWERED
+**Stage**: deployment-execution
+**Details**: Q1: A; Q2: A
+**Person Reply**: q1:1,q2:1
+**Message Id**: aa03eaaa
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-13T10:18:25Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261212-html-graphs/operation/deployment-execution/deployment-log.md
+**Context**: operation > deployment-execution > deployment-log.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-13T10:18:29Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261212-html-graphs/operation/deployment-execution/smoke-test-results.md
+**Context**: operation > deployment-execution > smoke-test-results.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-13T10:18:31Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261212-html-graphs/operation/deployment-execution/health-check-report.md
+**Context**: operation > deployment-execution > health-check-report.md
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-13T10:18:32Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: deployment-execution
+**Next Stage**: observability-setup
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261212-html-graphs/operation/deployment-execution/deployment-log.md=not-run; required-sections@aidlc/spaces/default/intents/261212-html-graphs/operation/deployment-execution/smoke-test-results.md=not-run; required-sections@aidlc/spaces/default/intents/261212-html-graphs/operation/deployment-execution/health-check-report.md=not-run; required-sections@aidlc/spaces/default/intents/261212-html-graphs/operation/deployment-execution/deployment-execution-questions.md=not-run; upstream-coverage@aidlc/spaces/default/intents/261212-html-graphs/operation/deployment-execution/deployment-log.md=not-run
+**Open Decisions**: 0
+**Question Id**: fde37b15
+**Question Type**: gate
+**Question Chat**: sess_165b0a91-c520-48ee-aff3-0f8f959bd1f5
+**Question Shows**: sha256:b72b51be0ebe0a5841e57c55c49d09efc7de2764ee8786192d495a6f469b2cee
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-13T10:19:11Z
+**Event**: HUMAN_TURN
+**Session**: sess_165b0a91-c520-48ee-aff3-0f8f959bd1f5
+**Origin**: person
+**Source**: typed
+**Message Id**: d6bac438
+**Open Questions**: 4af7ede5, 1fa4783c, fde37b15
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261212-html-graphs/operation/deployment-execution/deployment-execution-questions.md","entries":{"Q1":"5224d056bbb827b2","Q2":"eb9bb16e0ddb1869"}}
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-13T10:19:14Z
+**Event**: GATE_APPROVED
+**Stage**: deployment-execution
+**User Input**: Approve
+**Person Reply**: 1
+**Message Id**: d6bac438
+**Brief Digest**: none
+**Git Name**: Patrick Rotzetter
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-13T10:19:14Z
+**Event**: STAGE_COMPLETED
+**Stage**: deployment-execution
+**Validation Basis**: {"graphContract":"sha256:9324fac9ed5362e892b6f0c448c7cd3701eec134e2e24178d842efc36efe955a","inputs":[{"artifact":"build-test-results","contentHash":"sha256:27126d128ee5223ce5e0f89af5f192d0cf294136ad15309378ada06f8c501fca","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:05d1aa480440e0cf82c954978e0fe06477c24caaef08867e6bafe855c4927933"},{"artifact":"cd-config","contentHash":"sha256:d621ecc29375a6b933923a7a57f922558aa8b6f414d7b4b50fedadee002e4f15","instanceCount":1,"presentCount":0,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:45f77236e8df8573ca3f510f54062617d39e02dc13c44dab79516915c8b64a0e"},{"artifact":"deployment-strategy","contentHash":"sha256:fa476db76565cf2e416af4209e3a182d21143ead5a132ffe7e95f799be742631","instanceCount":1,"presentCount":0,"producer":"deployment-pipeline","required":true,"structureHash":"sha256:16dc15af03bd262a41a11e9aac0175d3674478e4986f050f3671a42e602037b9"},{"artifact":"environment-inventory","contentHash":"sha256:eb7a9505a0751edf87bad20994de8ac90937789a9aac8c7a89693d5fa2a3dc1e","instanceCount":1,"presentCount":0,"producer":"environment-provisioning","required":true,"structureHash":"sha256:d1b1176971809a783316448fae47b80dfe8c8b4c10970af1233a54d78713e16a"}],"outputs":[{"artifact":"deployment-execution-questions","contentHash":"sha256:ea3871d872347d18117fae58f882c3cbb788a80922364466cbd8cc768658282c","instanceCount":1,"presentCount":1,"producer":"deployment-execution","required":true,"structureHash":"sha256:a7361438a8fa999a2ba906a10487f0e2b36341f7f38d3a94f89eb6420dfa71a2"},{"artifact":"deployment-log","contentHash":"sha256:93c35e19037f7217d1b3d0e3b10aa39eba672f8a3bda45a91b6351f8821ccd4f","instanceCount":1,"presentCount":1,"producer":"deployment-execution","required":true,"structureHash":"sha256:6535b2246d7bd2890d24c062dc1f80958b5473f1eda7e1f9c5ce990d60df7059"},{"artifact":"health-check-report","contentHash":"sha256:76888613f9cac7a79a6f63cc22d598c36f66df52aa04692f70566834bd52ddcc","instanceCount":1,"presentCount":1,"producer":"deployment-execution","required":true,"structureHash":"sha256:5e3293b613c3b543c8e27b8734a7211d1efa5982d339f4afe7942587eb569a71"},{"artifact":"smoke-test-results","contentHash":"sha256:5feee0fbd01627724075892dd88db696a2ef6f5b5f22e73379ab15a81287a6d0","instanceCount":1,"presentCount":1,"producer":"deployment-execution","required":true,"structureHash":"sha256:7dc4cf155f0375dab73daf71405a46b2e41dd350c0ed028f46d0b46c6a91f60f"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Deployment Execution approved by gate
+
+---
+
+## Stage Start
+**Timestamp**: 2026-12-13T10:19:14Z
+**Event**: STAGE_STARTED
+**Stage**: observability-setup
+**Agent**: aidlc-operations-agent
+**Answer Mode**: guide (reused from requirements-analysis)
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-13T10:19:27Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/observability-setup-questions.md
+**Context**: operation > observability-setup > observability-setup-questions.md
+
+---
+
+## Decision Recorded
+**Timestamp**: 2026-12-13T10:19:28Z
+**Event**: DECISION_RECORDED
+**Stage**: observability-setup
+**Decision**: What Observability Setup does for 1.9.0
+**Options**: A light release-pipeline setup plus a browser check for the graphs, B skip the stage, Other
+**Question Id**: 9cf66841
+**Question Type**: stage-question
+**Question Chat**: sess_165b0a91-c520-48ee-aff3-0f8f959bd1f5
+**Question Shows**: sha256:90fb03310f7532ea4dd036ccd631df80dea0f85a02231637193ac9b925fef2d0
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-13T10:35:05Z
+**Event**: HUMAN_TURN
+**Session**: sess_165b0a91-c520-48ee-aff3-0f8f959bd1f5
+**Origin**: person
+**Source**: typed
+**Message Id**: d0c2f764
+**Open Questions**: 4af7ede5, 9cf66841
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/observability-setup-questions.md","entries":{"Q1":"860f78af5d3c4d99"}}
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-13T10:35:15Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/observability-setup-questions.md
+**Context**: operation > observability-setup > observability-setup-questions.md
+
+---
+
+## Question Answered
+**Timestamp**: 2026-12-13T10:35:15Z
+**Event**: QUESTION_ANSWERED
+**Stage**: observability-setup
+**Details**: Q1: A
+**Person Reply**: q1:1
+**Message Id**: d0c2f764
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-13T10:35:35Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/dashboards.md
+**Context**: operation > observability-setup > dashboards.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-13T10:35:39Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/alarms.md
+**Context**: operation > observability-setup > alarms.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-13T10:35:43Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/slo-config.md
+**Context**: operation > observability-setup > slo-config.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-13T10:35:45Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/log-queries.md
+**Context**: operation > observability-setup > log-queries.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-13T10:35:49Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/tracing-config.md
+**Context**: operation > observability-setup > tracing-config.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-13T10:35:52Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/anomaly-config.md
+**Context**: operation > observability-setup > anomaly-config.md
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-13T10:35:52Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: observability-setup
+**Next Stage**: none
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/dashboards.md=not-run; required-sections@aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/alarms.md=not-run; required-sections@aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/slo-config.md=not-run; required-sections@aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/log-queries.md=not-run; required-sections@aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/tracing-config.md=not-run; required-sections@aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/anomaly-config.md=not-run; required-sections@aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/observability-setup-questions.md=not-run; upstream-coverage@aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/dashboards.md=not-run
+**Open Decisions**: 0
+**Question Id**: 10aebbda
+**Question Type**: gate
+**Question Chat**: sess_165b0a91-c520-48ee-aff3-0f8f959bd1f5
+**Question Shows**: sha256:12601cb03db04203d3618cc563d885be8b4f0729915f1fef47ac65416f46730f
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-13T10:36:01Z
+**Event**: HUMAN_TURN
+**Session**: sess_165b0a91-c520-48ee-aff3-0f8f959bd1f5
+**Origin**: person
+**Source**: typed
+**Message Id**: b89455ad
+**Open Questions**: 4af7ede5, 9cf66841, 10aebbda
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261212-html-graphs/operation/observability-setup/observability-setup-questions.md","entries":{"Q1":"860f78af5d3c4d99"}}
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-13T10:36:04Z
+**Event**: GATE_APPROVED
+**Stage**: observability-setup
+**User Input**: Approve
+**Person Reply**: 1
+**Message Id**: b89455ad
+**Brief Digest**: none
+**Git Name**: Patrick Rotzetter
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-13T10:36:04Z
+**Event**: STAGE_COMPLETED
+**Stage**: observability-setup
+**Validation Basis**: {"graphContract":"sha256:5439ba71ee89e8bb05c69469d09f20904292c89988f3f19da2740a7389b1381e","inputs":[{"artifact":"infrastructure-specification","contentHash":"sha256:491c60c7a4273419a2355d42fff9a4369fb7fce5bad0995cfb97dfaa7fafa8cd","instanceCount":1,"presentCount":0,"producer":"infrastructure-design","required":true,"structureHash":"sha256:2304aa35c89106ea030b7699e53b4e38e350ae60ba70a6ac877792cac001257e"},{"artifact":"monitoring-design","contentHash":"sha256:9ceed7e2c12ed9d7f721c954cda0e71614a608a132b68eb2956003db5e8d7c5f","instanceCount":1,"presentCount":0,"producer":"infrastructure-design","required":true,"structureHash":"sha256:effaee3d7542c91d8d48d1b51ea304a6ff3990aee2a8b563d20bfc32341e372e"},{"artifact":"performance-design","contentHash":"sha256:91c5d14008a3b895aad797356e50c088009c1a9102745647fc659c43ea11306f","instanceCount":1,"presentCount":0,"producer":"nfr-design","required":true,"structureHash":"sha256:9259a19779b28da2e07d33869d8fd6daeae5f4e3d78b85adf4e925547f617c26"},{"artifact":"reliability-design","contentHash":"sha256:b77723177191fb5d37f3863d098abafe17dbe2f2e7124d7b30393852f90fb943","instanceCount":1,"presentCount":0,"producer":"nfr-design","required":true,"structureHash":"sha256:bf1cf99c853362a927a458b45803d2240e69828d57b6883125bc2feff7cd3d49"},{"artifact":"security-design","contentHash":"sha256:7913f318ed1b548b1a05378a9713d87184bfe456dc0f9af3beb49b89da4cb418","instanceCount":1,"presentCount":0,"producer":"nfr-design","required":true,"structureHash":"sha256:c95d6d6ba6fa1d0b024ddbc926a4fe54f2f3fa287c1e1f017df5f67351bfdb0b"}],"outputs":[{"artifact":"alarms","contentHash":"sha256:b629b67495fbad89991d3fd633bef32a619fcf919378c0ed2197d7f2d49f7014","instanceCount":1,"presentCount":1,"producer":"observability-setup","required":true,"structureHash":"sha256:0f77b247257284417a469bc076e519785aa3274845ba18deaad03f60f5acda1a"},{"artifact":"anomaly-config","contentHash":"sha256:8dc40d0d90026c9ab483252040a592e12ed4d6ba59e26102d40606d9eb333cc6","instanceCount":1,"presentCount":1,"producer":"observability-setup","required":true,"structureHash":"sha256:5a5357b86929158ea819a48dc4189790d64a740f3effb80dedd5ee462bf7e93a"},{"artifact":"dashboards","contentHash":"sha256:85d24e13eb7eab0261b4703108ad00e2fd26bab923e9f204ffee29a42a9a7177","instanceCount":1,"presentCount":1,"producer":"observability-setup","required":true,"structureHash":"sha256:0096d083892fe9b7c566324eea7b45683b23272268e6cd28594c6fa0db2a472d"},{"artifact":"log-queries","contentHash":"sha256:f5e688591bafaea5d5ffbd0bd71799a3a14e2b96957aab28b4649b61dcdf74a3","instanceCount":1,"presentCount":1,"producer":"observability-setup","required":true,"structureHash":"sha256:f71c7c8e97179810d2e4d85c49b22cf4fc7f234b4fdf8eb839046b8647e170e6"},{"artifact":"observability-setup-questions","contentHash":"sha256:e053c20088940c5cab2efff33b7c9850baa57cec4f1ce4a39fcd4640ee6dc735","instanceCount":1,"presentCount":1,"producer":"observability-setup","required":true,"structureHash":"sha256:8515e102bb987fd4550ae7b21e7ebb7032530c9f2777fdefe36c770474e3c387"},{"artifact":"slo-config","contentHash":"sha256:f65cf6fad658fad196fabb9b2761ad000a3d802776e52849ef386b9c2bd4b77f","instanceCount":1,"presentCount":1,"producer":"observability-setup","required":true,"structureHash":"sha256:07f4523a8b0b287f8329b8388121ab4664ed295d062f7fbf533715ad47b56f90"},{"artifact":"tracing-config","contentHash":"sha256:644c96b9cd018f5aa6191703a81a816a4afc8132315dd1f3184bcc0927725243","instanceCount":1,"presentCount":1,"producer":"observability-setup","required":true,"structureHash":"sha256:10d4c86b3d98cc3104d9afe42a5eb919a4bf8463eca218c3231d50bd1d17e491"}],"projectType":"brownfield","schema":3}
+**Details**: Stage Observability Setup approved by gate
+
+---
+
+## Phase Completion
+**Timestamp**: 2026-12-13T10:36:04Z
+**Event**: PHASE_COMPLETED
+**From phase**: operation
+**To phase**: (end)
+**Stages completed**: 8
+
+---
+
+## Phase Verification
+**Timestamp**: 2026-12-13T10:36:04Z
+**Event**: PHASE_VERIFIED
+**Phase boundary**: operation → end
+
+---
+
+## Workflow Completion
+**Timestamp**: 2026-12-13T10:36:04Z
+**Event**: WORKFLOW_COMPLETED
+**Scope**: express
+**Details**: Scope: express, 8 stages completed
+
+---
+
+## Question Asked
+**Timestamp**: 2026-12-13T10:40:34Z
+**Event**: QUESTION_ASKED
+**Question Id**: aff8370c
+**Question Type**: scope-confirm
+**Question Chat**: sess_165b0a91-c520-48ee-aff3-0f8f959bd1f5
+**Question Shows**: sha256:29395af0990ef6c71011dd70887016ac3ebe568a6d1d31c5a9b6427988bbf636
+**Stage**: observability-setup
+**Options**: ["Go ahead with the \"express\" plan","Use a different plan","Tailor a plan to this task"]
+**State Digest**: 2f6f66ee19328b7566e09ea575c8ee30409fd8b0f38e431df7aa074d506f7456
+**Question Text SHA-256**: f9ea944ff5659601ab036eae6cb17645b73fb5179fc4fcdf942229dfbbaa4f38
+
+---

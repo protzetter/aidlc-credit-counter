@@ -228,7 +228,7 @@ test('FR1.3/FR1.4: --html reads both forms, a missing value is a usage error, US
 test('FR1.2: the tool version comes from package.json', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(toolVersion(), pkg.version);
-  assert.equal(pkg.version, '1.9.0');
+  assert.equal(pkg.version, '1.10.0');
   assert.equal(pkg.engines.node, '>=22');
   assert.equal(pkg.bin['aidlc-stage-credits'], 'bin/aidlc-stage-credits.mjs');
   assert.ok(pkg.files.includes('SKILL.md') && pkg.files.includes('README.md'));

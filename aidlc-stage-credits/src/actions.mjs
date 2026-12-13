@@ -18,6 +18,7 @@ import { DEFAULT_SCOPE, PROJECT_RATES_FILE, loadRates, resolveHours } from './ra
 import { complexityPoints, levelFor } from './complexity.mjs';
 import { buildExport, parseExport, serializeExport } from './exportfile.mjs';
 import { escapeHtml, renderPage, renderTable } from './html.mjs';
+import { explainHtml, explainModel, explainText } from './explain.mjs';
 import { CHART_CSS, CHART_SCRIPT, PALETTE, SERIES_COLOURS, barChart } from './charts.mjs';
 import {
   attributeIntents,
@@ -58,10 +59,10 @@ const fail = (message, exitCode = 1) => ({ stdout: '', stderr: message, exitCode
  * @returns {{hours:object, warnings:string[]}|{error:string}}
  */
 function adjustHours(root, space, hours, { adjustFile, noAdjust }) {
-  if (noAdjust) return asHours(applyAdjustments(hours, null));
+  if (noAdjust) return { ...asHours(applyAdjustments(hours, null)), state: 'off' };
   const loaded = loadAdjustments({ projectDir: root, adjustFile });
   if (loaded.error) return { error: loaded.error };
-  return asHours(applyAdjustments(hours, loaded.adjustments, listIntents(root, space)));
+  return { ...asHours(applyAdjustments(hours, loaded.adjustments, listIntents(root, space))), state: loaded.adjustments ? 'file' : 'none' };
 }
 
 const asHours = (a) => ({ hours: { rows: a.rows, total: a.total }, warnings: a.warnings });
@@ -71,6 +72,26 @@ function levelOfIntent(root, space, intent, auditText, limits) {
   const ids = readRequirementIdCount(root, space, intent);
   if (ids === null) return null;
   return levelFor(complexityPoints(parseStageWindows(auditText), ids), limits);
+}
+
+/**
+ * The inputs of one intent for the explanation block (FR4.1): its points split into stages and
+ * requirement IDs, its level, the lines counted for COCOMO, its COCOMO figure (the sum of its stage
+ * shares, which is the subtotal value) and the number of stages without a rate.
+ */
+function reportExplainRow(root, space, audit, level, sizes, rows) {
+  const mine = rows.filter((r) => r.intent === audit.intent);
+  const lined = [...(sizes ?? new Map()).values()].filter((n) => typeof n === 'number' && n > 0);
+  const shares = mine.filter((r) => typeof r.cocomo === 'number');
+  return {
+    intent: audit.intent,
+    level: level ?? null,
+    stagePoints: complexityPoints(parseStageWindows(audit.text), 0),
+    idPoints: readRequirementIdCount(root, space, audit.intent),
+    lines: lined.length > 0 ? lined.reduce((s, n) => s + n, 0) : null,
+    cocomo: shares.length > 0 ? shares.reduce((s, r) => s + r.cocomo, 0) : null,
+    noRate: mine.filter((r) => r.noRate).length,
+  };
 }
 
 /**
@@ -172,13 +193,22 @@ export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adj
   ].join('\n');
   const headline = hoursHeadline(hours.total);
   const summary = `Intents: ${audits.length}   Sessions: ${sessions.length}   Credit records: ${records.length}`;
-  const stdout = `${headline}\n${summary}\n${formatIntentsReport(totals, hours)}`;
+  const explanation = explainModel({
+    kind: 'report',
+    hoursSource: { kind: loaded.kind, builtInHours: loaded.builtInHours },
+    limits: loaded.limits,
+    cocomo: loaded.cocomo,
+    adjustments: adjusted.state,
+    rows: audits.map((a) => reportExplainRow(root, space, a, levels.get(a.intent), sizes.get(a.intent), hours.rows)),
+  });
+  const stdout = `${headline}\n${summary}\n${formatIntentsReport(totals, hours)}\n${explainText(explanation)}`;
   if (html === undefined) return { stdout, stderr: warnings, exitCode: 0 };
   const written = writeHtmlFile(resolve(startDir, html), html, htmlForce, () =>
     reportHtml(reportModel(totals, hours), {
       headline,
       summary,
       windows: new Map(audits.map((a) => [a.intent, parseStageWindows(a.text)])),
+      explanation: explainHtml(explanation),
     }),
   );
   if (written.error) return { stdout, stderr: [warnings, written.error].filter(Boolean).join('\n'), exitCode: 1 };
@@ -335,7 +365,7 @@ function combineHours(byIntent, rates, noAdjust = false) {
       cocomoSum += c;
       cocomoN += cn;
       rows.push([intent, e.person, e.scope, level ?? 'no complexity', h2(m) + flag, h2(a), h2(m - a), h2(am), cn > 0 ? h2(c) : 'n/a', h2(am - a)]);
-      data.push({ intent, person: e.person, manual: m, actual: a, saved: m - a, adjManual: am, cocomo: cn > 0 ? c : null, adjSaved: am - a });
+      data.push({ intent, person: e.person, scope: e.scope, level, manual: m, actual: a, saved: m - a, adjManual: am, cocomo: cn > 0 ? c : null, adjSaved: am - a });
     }
   }
   const head = ['intent', 'person', 'scope', 'complexity', 'manual h', 'actual h', 'saved h', 'adj manual h', 'cocomo h', 'adj saved h'];
@@ -389,7 +419,7 @@ function combineSectionText(s) {
  * then the notes. No timeline: an export holds no stage times. The per-stage credits tables of the text
  * are not on the page. `model` is `{sections, hours, ignored, credits, elapsed}`.
  */
-function combineHtml({ sections, hours, ignored, credits, elapsed }) {
+function combineHtml({ sections, hours, ignored, credits, elapsed, explanation = '' }) {
   let n = 0;
   const id = () => `chart-${++n}`;
   const C = SERIES_COLOURS;
@@ -471,6 +501,7 @@ function combineHtml({ sections, hours, ignored, credits, elapsed }) {
       );
     }
   }
+  if (explanation) parts.push(explanation);
   const notes = [];
   if (hours.note) notes.push(hours.note);
   if (ignored.length > 0) {
@@ -566,6 +597,16 @@ export function runCombine({ startDir, files, ratesFile, noAdjust = false, html,
     sections.push({ intent, people, rows, teamTotal: teamTotal.toFixed(3) });
   }
   const hours = combineHours(byIntent, loaded.rates, noAdjust);
+  // The explanation goes with the hours table, so a run with "not available" has none (FR1.2).
+  const explanation =
+    hours.data.length === 0
+      ? null
+      : explainModel({
+          kind: 'combine',
+          hoursSource: { kind: loaded.kind, builtInHours: loaded.builtInHours },
+          adjustments: noAdjust ? 'off' : 'file',
+          rows: hours.data.map((r) => ({ intent: r.intent, person: r.person, scope: r.scope, level: r.level, cocomo: r.cocomo })),
+        });
   const parts = [sections.map(combineSectionText).join('\n\n'), combineHoursText(hours)];
   const ignoredLines = ignored.map((i) => ({ file: i.file, newer: finalFile(i.lostTo) }));
   if (ignored.length > 0) {
@@ -575,7 +616,7 @@ export function runCombine({ startDir, files, ratesFile, noAdjust = false, html,
         .join('\n'),
     );
   }
-  const stdout = parts.join('\n\n');
+  const stdout = parts.join('\n\n') + (explanation ? `\n${explainText(explanation)}` : '');
   if (html === undefined) return { stdout, stderr: warnings, exitCode };
   const written = writeHtmlFile(resolve(startDir, html), html, htmlForce, () => {
     // Plain numbers for the charts: credits per intent and person, elapsed hours per stage (summed
@@ -592,7 +633,7 @@ export function runCombine({ startDir, files, ratesFile, noAdjust = false, html,
       credits.set(intent, per);
       elapsed.set(intent, st);
     }
-    return combineHtml({ sections, hours, ignored: ignoredLines, credits, elapsed });
+    return combineHtml({ sections, hours, ignored: ignoredLines, credits, elapsed, explanation: explanation ? explainHtml(explanation) : '' });
   });
   if (written.error) return { stdout, stderr: [warnings, written.error].filter(Boolean).join('\n'), exitCode: 1 };
   return { stdout, stderr: warnings, exitCode };

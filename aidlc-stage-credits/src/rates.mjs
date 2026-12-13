@@ -212,10 +212,16 @@ function readRatesFile(path, label) {
 // Carry the optional `assistant` and `cocomo` entries of the rates file into the loaded result. A file
 // that holds only those sets them and nothing else, so the built-in rates stay in effect. `cocomo` is
 // always present: the file's block, else the published defaults.
-const withAssistant = (loaded, parsed) => {
+const withAssistant = (loaded, parsed, kind) => {
   const hasOptional = parsed.assistant !== undefined || parsed.cocomo !== undefined;
   const onlyOptional = hasOptional && Object.keys(parsed.rates).length === 0 && parsed.limits === undefined;
-  const out = { ...loaded, ...(onlyOptional ? { rates: BUILT_IN_RATES } : {}), cocomo: parsed.cocomo ?? DEFAULT_COCOMO };
+  const out = {
+    ...loaded,
+    ...(onlyOptional ? { rates: BUILT_IN_RATES } : {}),
+    cocomo: parsed.cocomo ?? DEFAULT_COCOMO,
+    kind,
+    builtInHours: onlyOptional,
+  };
   if (parsed.assistant !== undefined) out.assistant = parsed.assistant;
   return out;
 };
@@ -229,7 +235,7 @@ export function loadRates({ projectDir, ratesFile }) {
   if (ratesFile !== undefined) {
     const base = projectDir === undefined ? process.cwd() : projectDir;
     const r = readRatesFile(resolve(base, ratesFile), ratesFile);
-    return r.error ? r : withAssistant({ rates: r.rates, source: ratesFile, limits: r.limits ?? DEFAULT_LIMITS }, r);
+    return r.error ? r : withAssistant({ rates: r.rates, source: ratesFile, limits: r.limits ?? DEFAULT_LIMITS }, r, 'flag');
   }
   if (projectDir !== undefined) {
     const path = join(projectDir, PROJECT_RATES_FILE);
@@ -241,10 +247,10 @@ export function loadRates({ projectDir, ratesFile }) {
     }
     if (exists) {
       const r = readRatesFile(path, PROJECT_RATES_FILE);
-      return r.error ? r : withAssistant({ rates: r.rates, source: PROJECT_RATES_FILE, limits: r.limits ?? DEFAULT_LIMITS }, r);
+      return r.error ? r : withAssistant({ rates: r.rates, source: PROJECT_RATES_FILE, limits: r.limits ?? DEFAULT_LIMITS }, r, 'project');
     }
   }
-  return { rates: BUILT_IN_RATES, source: 'built-in', limits: DEFAULT_LIMITS, cocomo: DEFAULT_COCOMO };
+  return { rates: BUILT_IN_RATES, source: 'built-in', limits: DEFAULT_LIMITS, cocomo: DEFAULT_COCOMO, kind: 'built-in', builtInHours: true };
 }
 
 /**

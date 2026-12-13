@@ -262,7 +262,7 @@ function formatWithHours(totals, rawHours) {
  * @param {{head:string[], body:(object|null)[], footnote:string|null, data:object}} model
  * @param {{headline:string, summary:string, windows?:Map<string,{stage:string,start:number,end:number}[]>}} lines
  */
-export function reportHtml(model, { headline, summary, windows = new Map() }) {
+export function reportHtml(model, { headline, summary, windows = new Map(), explanation = '' }) {
   const d = model.data;
   let n = 0;
   const id = () => `chart-${++n}`;
@@ -346,6 +346,7 @@ export function reportHtml(model, { headline, summary, windows = new Map() }) {
     parts.push('</details>');
     sections.push(parts.join('\n'));
   }
+  if (explanation) sections.push(explanation);
   return renderPage({
     title: 'Stage credits report',
     headline: [headline, summary],

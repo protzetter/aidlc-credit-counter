@@ -2,34 +2,38 @@
 ## Layout
 ```
 aidlc-stage-credits/
-  package.json              Configuration (ESM, bin entry, engines node>=22, test script, version 1.6.0)
+  package.json              Configuration (ESM, bin entry, engines node>=22, test script, version 1.9.0)
   SKILL.md                  Skill definition: run steps, options, `adjust`, hand route for the adjustments file
-  README.md                 Documentation (usage, rates, complexity, content-adjusted hours, adjust)
+  README.md                 Documentation (usage, --html, hours saved, COCOMO II baseline, adjusted hours, adjust, complexity, export v5)
   bin/aidlc-stage-credits.mjs   Entry: the only file that prints and sets the exit code
   src/cli.mjs               Controller: argument parsing, usage text, tool version
-  src/actions.mjs           Service: runReport, runExport, runCombine, runArtifacts, runAdjust, adjustHours, collectRun, collectStageEvidence, combineHours, levelOfIntent
+  src/actions.mjs           Service: runReport, runExport, runCombine, runArtifacts, runAdjust, adjustHours, collectRun, collectStageEvidence, combineHours, combineHoursText, combineHtml, writeHtmlFile, levelOfIntent
   src/project.mjs           Data access: project root, space, intents, scopes, audit text, requirement-ID count, sessions, credit records, adjustments file (read and write), artifact files, git history, file writes
   src/lib.mjs               Utility: pure parsing (windows incl. STAGE_SKIPPED), one-intent attribution and table
-  src/intents.mjs           Utility: pure all-intents attribution, hours computation, headline and table
-  src/rates.mjs             Config: built-in manual-hours table (small/large levels), rates file load and validation
+  src/intents.mjs           Utility: pure all-intents attribution, stage sizes, hours computation (with COCOMO shares), headline, reportModel, text table, reportHtml
+  src/rates.mjs             Config: built-in manual-hours table (small/large levels), rates file load and validation (reserved keys complexity, assistant, cocomo)
+  src/cocomo.mjs            Utility: COCOMO II.2000 tables, parseCocomo, cocomoHours, allocateCocomo (pure)
   src/complexity.mjs        Utility: complexity points and level (pure)
   src/adjust.mjs            Utility: adjustments-file parse, clamp, apply, assistant reply extract, merge, serialize (pure)
   src/assistant.mjs         Adapter: split the assistant command, build the prompt, run the program (spawnSync, no shell)
-  src/changes.mjs           Utility: file writes (with lines added and removed) from session text, git log parse, changed files per window, change location (pure)
-  src/exportfile.mjs        Utility: export object (v4), JSON/CSV write and read, validation (pure)
-  test/*.test.mjs           Tests: 12 files, 138 cases; test/fake-assistant.mjs stands in for an assistant
+  src/changes.mjs           Utility: file writes (with lines added and removed) from session text, stageCodeLines, git log parse, changed files per window, change location (pure)
+  src/exportfile.mjs        Utility: export object (v5), JSON/CSV write and read, validation (pure)
+  src/html.mjs              Utility: escapeHtml, renderTable, renderPage (self-contained HTML5 shell; pure)
+  src/charts.mjs            Utility: palette and series colours, niceTicks, barChart and timelineChart SVG, CHART_CSS, CHART_SCRIPT (pure)
+  test/*.test.mjs           Tests: 16 test files plus test/fake-assistant.mjs (stand-in assistant); new since the earlier scan: cocomo, html, charts
   test/fixtures/real-sample/  Anonymized records, windows and expected figures (JSON)
 .github/workflows/          test.yml (npm test in aidlc-stage-credits, Node 22), release.yml (tag v*, version check, npm pack)
 OUTCOMES.md                 Record of the first version
 ```
-Everything else at the root belongs to AI-DLC and is out of scope. The optional rates and adjustments files live outside the package at `aidlc/stage-credits-rates.json` and `aidlc/stage-credits-adjustments.json` in the user's project. Uncommitted at scan time: `src/assistant.mjs`, `test/assistant.test.mjs`, `test/fake-assistant.mjs`.
+Everything else at the root belongs to AI-DLC and is out of scope. The optional rates and adjustments files live outside the package at `aidlc/stage-credits-rates.json` and `aidlc/stage-credits-adjustments.json` in the user's project.
 ## Patterns
 - Functional core, thin I/O layer; named exports only; JSDoc on most exports; business-rule tags (BR, FR, NFR) in comments and test names.
-- New pure module style (`rates.mjs`, `complexity.mjs`): header comment, exported constants, `isHours`/`isObject` helpers, errors returned as `{error: "<what> <label>: <field> ..."}` and never thrown.
-- Times are epoch milliseconds; windows are `{stage,start,end}`, records `{timestamp,credits}`, writes `{timestamp,path,added,removed}`, changed files `{path,writes,added,removed}`; one-intent totals `{stages:[{stage,credits}], outside, total}`; all-intents totals `{rows:[{intent,stage,credits}], outside, total}`; hours rows `{intent,scope,level,stage,manual,actual,saved,noRate}` and, after `applyAdjustments`, also `{multiplier,clamped,adjManual,adjSaved}`; hours totals add `adjManual, adjSaved, clampedCount`.
-- Adjustments are `Map<intent, Map<stage, {multiplier, basis?}>>`; rates `{scope:{default?, stages?, levels?}}` with `limits` and optional `assistant` from `loadRates`; a level is `'small' | 'medium' | 'large' | null`.
-- Errors: actions return `{stdout:'', stderr, exitCode}` (`fail()` in actions.mjs); unreadable files and bad lines are skipped by empty `catch`; rates and adjustments file problems return `{error}` naming file, scope or intent and field; unmatched adjustment entries are `Warning:` lines on stderr.
+- Pure module style (`rates.mjs`, `complexity.mjs`, `cocomo.mjs`): header comment, exported constants, `isHours`/`isObject`/`isPositive` helpers, errors returned as `{error: "Rates file <label>: <field> ..."}` and never thrown.
+- Times are epoch milliseconds; windows are `{stage,start,end}`, records `{timestamp,credits}`, writes `{timestamp,path,added,removed}`, changed files `{path,writes,added,removed}`; sizes `Map<intent, Map<stage, lines>>`; one-intent totals `{stages:[{stage,credits}], outside, total}`; all-intents totals `{rows:[{intent,stage,credits}], outside, total}`; hours rows `{intent,scope,level,stage,manual,actual,saved,noRate,cocomo}` and, after `applyAdjustments`, also `{multiplier,clamped,adjManual,adjSaved}`; hours totals add `noComplexityCount, cocomo, adjManual, adjSaved, clampedCount`.
+- `reportModel` returns `{head, body, footnote, data}`: `head` is the 7 figure columns, `body` rows `{intent, stage, cells, kind?}` (null = rule line), `footnote` one string or null, `data` plain numbers for the page.
+- Adjustments are `Map<intent, Map<stage, {multiplier, basis?}>>`; rates `{scope:{default?, stages?, levels?}}` with `limits`, `cocomo` (settings, always present) and optional `assistant` from `loadRates`; a level is `'small' | 'medium' | 'large' | null`.
+- Errors: actions return `{stdout:'', stderr, exitCode}` (`fail()` in actions.mjs); unreadable files and bad lines are skipped by empty `catch`; rates and adjustments file problems return `{error}`; unmatched adjustment entries are `Warning:` lines on stderr.
 - Every function takes folders as arguments (`startDir`, `sessionsRoot`), so tests use temp folders; the bin script supplies `process.cwd()` and `~/.kiro/sessions`. Table layout uses per-formatter `line()` helpers with padEnd/padStart widths computed from the cell texts.
-- Options: `cli.main` has one loop per action; `pathOption` (for `--rates-file`, `--adjust-file`) and `valueOption` (`--assistant`, `--timeout`, `--intent` in `adjust`) are the shared readers; the flag `--no-llm-adjust` is the constant `NO_ADJUST`; options are passed down as `{ratesFile, adjustFile, noAdjust}`.
-- Imports flow one way: bin -> cli -> actions -> project/exportfile/intents/rates/complexity/adjust/assistant/changes -> lib; `rates -> complexity`, `intents -> lib, rates, adjust`, `assistant -> adjust`, `project -> lib, rates, adjust, changes`. No cycles.
+- Options: `cli.main` has one loop per action; `pathOption` (`--rates-file`, `--adjust-file`) and `valueOption` are the shared readers; the flag `--no-llm-adjust` is the constant `NO_ADJUST`.
+- Imports flow one way: bin -> cli -> actions -> project/exportfile/intents/rates/complexity/adjust/assistant/changes/html/charts -> lib; `rates -> complexity, cocomo`, `intents -> lib, rates, adjust, cocomo, changes, html, charts`, `assistant -> adjust`, `project -> lib, rates, adjust, changes`. No cycles noticed.
 Exports and signatures: see api-documentation.md.

@@ -858,6 +858,7 @@ test('NFR1/FR4.3: the existing figures and the headline are the same with and wi
     // Drop the cocomo column and the count lines, collapse the padding: what is left is the old report.
     const old = (s) =>
       s
+        .split('\n\nHow the hours are worked out:')[0]
         .split('\n')
         .filter((l) => !/^\s*(\S+: )?cocomo h:/.test(l))
         .map((l) => l.replace(/ +(n\/a|\d+\.\d\d)( +-?\d+\.\d\d)$/, '$2').replace(/ +/g, ' ').replace(/-{2,}/g, '-'))
@@ -1023,12 +1024,14 @@ test('FR6.2: the newest export per person and intent still wins for cocomo h', (
   }
 });
 
-test('NFR1: without --html the report and the combine text are byte-identical to the 1.7.2 output', () => {
+test('NFR1/FR1.5: report and combine text are the 1.7.2 output followed by the explanation block', () => {
   const f = fixture();
   try {
     const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, intents: ['i-1'] });
+    const BLOCK = '\n\nHow the hours are worked out:\n';
+    assert.ok(r.stdout.includes(BLOCK));
     assert.equal(
-      r.stdout,
+      r.stdout.split(BLOCK)[0],
       [
         'Estimated hours saved: 11.83 h (manual 12.00 h minus actual 0.17 h; an estimate). 1 intent had no complexity; its manual hours are the unscaled medium figures. Adjusted: 11.83 h saved (manual 12.00 h).',
         'Intents: 1   Sessions: 1   Credit records: 3',
@@ -1055,7 +1058,7 @@ test('NFR1: without --html the report and the combine text are byte-identical to
     put(join(f.base, 'v5.json'), exp);
     const c = runCombine({ startDir: f.base, files: ['v5.json'] });
     assert.equal(
-      c.stdout,
+      c.stdout.split(BLOCK)[0],
       [
         'Intent: i',
         'stage            person     credits',
@@ -1074,6 +1077,7 @@ test('NFR1: without --html the report and the combine text are byte-identical to
         '        TEAM TOTAL                            3.00      2.00     1.00          2.25     12.50         0.25',
       ].join('\n'),
     );
+    assert.ok(c.stdout.includes(BLOCK));
   } finally {
     f.cleanup();
   }

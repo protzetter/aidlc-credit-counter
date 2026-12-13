@@ -401,7 +401,8 @@ test('FR3.1 to FR3.3: report shows the level, uses its hours and counts intents 
     );
     const big = run();
     assert.match(big.stdout.split('\n')[0], /manual 8\.00 h/);
-    assert.doesNotMatch(big.stdout, /no complexity/);
+    const tableText = (s) => s.split('\n\nHow the hours are worked out:')[0];
+    assert.doesNotMatch(tableText(big.stdout), /no complexity/);
     assert.match(big.stdout, /i-1 \(large\) +alpha +2\.000 +8\.00/);
     assert.equal(big.stdout, run().stdout);
   } finally {

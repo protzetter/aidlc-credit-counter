@@ -92,7 +92,15 @@
     "slug": "html-graphs",
     "dirName": "261212-html-graphs",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "9b31ac49"
+  },
+  {
+    "uuid": "01a26efd-abad-7221-adf6-28f7fc4bdaf6",
+    "slug": "hours-explanations",
+    "dirName": "261213-hours-explanations",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "aff8370c"
   }
 ]

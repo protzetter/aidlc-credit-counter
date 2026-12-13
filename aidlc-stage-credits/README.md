@@ -54,6 +54,16 @@ Manual hours come from the intent's scope (the `scope` field in `intents.json`; 
 - For a stage the hours are: the scope's stage value, else the scope's `default`, else the `default` scope's stage value, else its `default`, else 0 marked `no rate`. A file that is missing, not valid JSON or misshapen is refused with a message naming the file, scope and stage.
 - `combine` works out manual hours itself from the rates in effect and the scope and complexity level stored in each v3 or v4 export, and adds an hours block (headline, then scope, complexity, manual, actual, saved, adj manual and adj saved per person and intent). A v2 export, or a v3 one with an empty level, has no complexity: it uses the medium figures and shows `no complexity`; the headline counts them. A v1 export has no scope or hours: its hours are blank, it is left out of the hours figures, and the report says how many files were left out.
 
+### How the hours are worked out (explanation block) (since 1.10.0)
+
+`report` and `combine` end their text output, and `report --html` and `combine --html` end their page, with a block "How the hours are worked out". It is added after everything that was printed before, so every earlier line stays as it was. It holds:
+
+- the definitions of `manual h`, the complexity level (and `no complexity`), `actual h`, `saved h`, `adj manual h` and `adj saved h` (with the 0.25 to 4.0 limit), and `cocomo h` (the formula, that it is worked out once per intent and shared over the stages, that it is a reference only and what `n/a` means);
+- the settings in effect for the run: where the hours table comes from (the built-in table, the project's rates file, or the file given with `--rates-file`; no path is printed), the complexity limits, the COCOMO settings with every rating that is not nominal, and whether adjustments were used. For `combine` it says instead that `cocomo h` and the multipliers come from the exports as their authors computed them, and that manual hours are recomputed from the hours table in effect;
+- the inputs per intent (`report`: points as stages plus requirement IDs, level, lines counted for COCOMO, the COCOMO figure and the stages without a rate) or per intent and person (`combine`: scope, level and `cocomo h`).
+
+On the page it is a section with a heading, lists and a table, after the charts and before the notes. `export` is unchanged. `combine` prints no block when it prints `Estimated hours saved: not available (no export has hours).`.
+
 ### COCOMO II baseline (`cocomo h`)
 
 Beside `manual h` and `adj manual h`, `report` shows a third, independently computed estimate, `cocomo h`: the COCOMO II.2000 Post-Architecture effort in hours for the code written, computed once per intent and split to its stages by share of lines. It is shown for comparison only: it is not used for `saved h`, `adj saved h` or the headline, and nothing combines the three figures.
