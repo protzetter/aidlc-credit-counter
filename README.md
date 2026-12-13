@@ -91,9 +91,9 @@ node aidlc-stage-credits/bin/aidlc-stage-credits.mjs
 
 See the [package README](aidlc-stage-credits/README.md) for options, export format, exit codes and known limits.
 
-## HTML page (`--html`)
+## HTML page with graphs (`--html`)
 
-`report` and `combine` take `--html <file>`: the command prints its text as usual and also writes one self-contained HTML page with the same content (inline CSS, no script, no outside resource, no date). An existing file is replaced only with `--force`. The page is a plain file you open or share yourself; the tool uploads nothing. To publish it, attach it to a release or put it on a web page.
+`report` and `combine` take `--html <file>`: the command prints its text as usual and also writes one self-contained HTML page with graphs: bar charts of credits, hours (actual and the three manual estimates) and hours saved per intent, credits per stage, and for `report` a timeline of the stage windows in UTC. A small summary table replaces the full stage table, and each bar's value is in its label and hover text; the text report keeps the full table. Legend buttons hide or show a series and rescale the axis. Everything is inline (CSS, SVG and one small script), with no outside resource and no date of its own. An existing file is replaced only with `--force`. The page is a plain file you open or share yourself; the tool uploads nothing. To publish it, attach it to a release or put it on a web page.
 
 ```
 aidlc-stage-credits --html report.html

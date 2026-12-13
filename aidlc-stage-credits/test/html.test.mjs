@@ -8,6 +8,7 @@ import { attributeIntents, computeHours, formatIntentsReport, hoursHeadline, rep
 import { applyAdjustments } from '../src/adjust.mjs';
 import { runCombine, runReport } from '../src/actions.mjs';
 import { BUILT_IN_RATES } from '../src/rates.mjs';
+import { parseStageWindows } from '../src/lib.mjs';
 
 const ev = (ts, event, stage) => `**Timestamp**: 2026-01-01T${ts}Z\n**Event**: ${event}\n**Stage**: ${stage}\n`;
 const audit = (...p) => p.join('\n---\n');
@@ -43,7 +44,7 @@ test('FR4.2/FR4.3: escapeHtml and a page shell: lang, viewport, title, caption, 
   assert.equal(renderPage({ title: 'T', sections: [table] }), renderPage({ title: 'T', sections: [table] }));
 });
 
-test('FR2.1/FR2.2/FR4.3: the report model keeps the text byte-identical and the page holds every cell, n/a, level, footnote and headline', () => {
+test('FR1.1/FR1.3/FR2/FR4.5/FR5.3: the report page holds the summary table, the charts with their values, no stage table, n/a not drawn as zero, the footnote and the headline', () => {
   const rates = BUILT_IN_RATES;
   const recs = [rec('10:05:00', 1.5), rec('10:25:00', 0.25), rec('12:00:00', 0.5)];
   const totals = attributeIntents([A], recs);
@@ -51,23 +52,37 @@ test('FR2.1/FR2.2/FR4.3: the report model keeps the text byte-identical and the 
   const hours = applyAdjustments(computeHours([A], new Map(), rates, new Map([['i-a', 'complex']])), adj);
   const text = formatIntentsReport(totals, hours);
   const model = reportModel(totals, hours);
-  // the text is the model laid out: every cell of the model is in the text, in order
   const lines = text.split('\n');
   assert.equal(lines[lines.length - 1], model.footnote);
   assert.equal(model.footnote, '* multiplier limited to the 0.25 to 4.0 range.');
-  const page = reportHtml(model, { headline: hoursHeadline(hours.total), summary: 'Intents: 1   Sessions: 1   Credit records: 3' });
-  for (const r of model.body.filter(Boolean)) {
-    for (const c of r.cells) assert.ok(page.includes(`>${escapeHtml(c)}</t`), `cell ${c}`);
-    if (r.stage) assert.ok(page.includes(`>${escapeHtml(r.stage)}</th>`), r.stage);
+  const windows = new Map([['i-a', parseStageWindows(A.text)]]);
+  const page = reportHtml(model, { headline: hoursHeadline(hours.total), summary: 'Intents: 1   Sessions: 1   Credit records: 3', windows });
+  // summary table: the intent's subtotal cells, the outside row and the TOTAL, nothing per stage
+  const sub = model.body.find((r) => r && r.kind === 'subtotal');
+  const tot = model.body.find((r) => r && r.kind === 'total');
+  for (const c of [...sub.cells, ...tot.cells]) assert.ok(page.includes(`>${escapeHtml(c)}</td>`), `cell ${c}`);
+  assert.match(page, /<th scope="row">i-a \(complex\)<\/th>/);
+  assert.match(page, /<th scope="row">outside any stage<\/th>/);
+  assert.match(page, /<tr class="total">\n<th scope="row">TOTAL<\/th>/);
+  assert.doesNotMatch(page, /<th scope="row">alpha<\/th>|<th scope="row">beta<\/th>/);
+  // the charts: credits per intent (with outside any stage), hours, saved, per-stage credits, timeline
+  for (const t of ['Credits per intent', 'Hours per intent: actual and the three manual estimates', 'Estimated hours saved per intent', 'Credits per stage: i-a', 'Timeline: i-a']) {
+    assert.ok(page.includes(`<figcaption>${t}</figcaption>`), t);
   }
-  assert.match(page, />i-a \(complex\)<\/th>/);
-  assert.match(page, />n\/a<\/td>/);
-  assert.match(page, /<tr class="subtotal">/);
-  assert.match(page, /<tr class="total">/);
+  assert.match(page, /<title>i-a \(complex\): 1\.750 credits<\/title>/);
+  assert.match(page, /<title>outside any stage: 0\.500 credits<\/title>/);
+  assert.match(page, /<title>alpha: 1\.500 credits<\/title>/);
+  assert.match(page, /<title>alpha: 2026-01-01 10:00 to 2026-01-01 10:10 UTC, 0\.17 h<\/title>/);
+  // no cocomo figure: no bar, not a zero bar, and the note says so
+  assert.doesNotMatch(page, /data-s="cocomo" data-v=/);
+  assert.ok(page.includes('No bar means no figure.'));
   assert.ok(page.includes(escapeHtml(hoursHeadline(hours.total))));
   assert.ok(page.includes('Intents: 1   Sessions: 1   Credit records: 3'));
   assert.ok(page.includes(escapeHtml(model.footnote)));
-  assert.match(page, /<th scope="col" class="num">adj saved h<\/th>/);
+  assert.match(page, /<details open>\n<summary>i-a \(complex\)<\/summary>/);
+  // one inline script, no outside resource, no inline handlers
+  assert.equal(page.split('<script>').length - 1, 1);
+  assert.doesNotMatch(page, /<link|<img|https?:|\ssrc=|url\(|@import|\son[a-z]+=/i);
 });
 
 // ---- writing the file ----
@@ -114,7 +129,11 @@ test('FR1.1/FR5.1/FR5.2/FR5.3/NFR2: report --html prints the same text, writes t
     const page = readFileSync(join(f.root, 'out.html'), 'utf8');
     assert.match(page, /<title>Stage credits report<\/title>/);
     assert.ok(page.includes('i-a (no complexity)'));
-    assert.doesNotMatch(page, /<script|<link|<img|https?:|\d{4}-\d{2}-\d{2}/i);
+    // one inline script for the legend buttons, no outside resource, no inline handlers (FR4.1, FR4.3)
+    assert.equal(page.split('<script>').length - 1, 1);
+    assert.doesNotMatch(page, /<link|<img|https?:|\ssrc=|url\(|@import|\son[a-z]+=/i);
+    assert.match(page, /<svg id="chart-1" class="bars"/);
+    assert.match(page, /<svg id="chart-\d+" class="timeline"/);
     for (const line of plain.stdout.split('\n').slice(0, 2)) assert.ok(page.includes(escapeHtml(line)), line);
 
     // refused without --force: figures still printed, message on stderr, exit 1, file untouched
@@ -177,8 +196,20 @@ test('FR3.1/FR3.2/FR4.2/FR5: combine --html writes the page for v5, v4 and v1 in
     assert.ok(page.includes('1 file left out of the hours figures'));
     assert.match(page, /old\.json \(newer: v5\.json\)/);
     assert.doesNotMatch(page, /bad\.json/);
-    // credits table: stage, person, credits
-    assert.match(page, />alpha<\/th>\n<th scope="row">dee<\/th>\n<td class="num">1\.000<\/td>/);
+    // charts instead of the per-stage credits tables (FR1.3, FR3): credits per intent and person,
+    // hours and saved hours per intent and person, elapsed hours per stage, no timeline
+    assert.doesNotMatch(page, /Credits per stage and person/);
+    for (const t of ['Credits per intent and person', 'Hours per intent and person: actual and the three manual estimates', 'Estimated hours saved per intent and person', 'Elapsed hours per stage: i&lt;1&gt;']) {
+      assert.ok(page.includes(`<figcaption>${t}</figcaption>`), t);
+    }
+    assert.doesNotMatch(page, /class="timeline"/);
+    assert.ok(page.includes('<title>i&lt;1&gt;, dee: 3.500 credits</title>'));
+    assert.ok(page.includes('<title>i&lt;1&gt; / ana &lt;b&gt;&amp;&quot;x&quot;, cocomo h: 12.50 h</title>'));
+    assert.doesNotMatch(page, /<title>i&lt;1&gt; \/ bob, cocomo h/);
+    // elapsed hours per stage: summed over ana and bob (v1 dee has none)
+    assert.ok(page.includes('<title>alpha: 2.00 h</title>') && page.includes('<title>beta: 2.00 h</title>'));
+    assert.equal(page.split('<script>').length - 1, 1);
+    assert.doesNotMatch(page, /<link|<img|https?:|\ssrc=|\son[a-z]+=/i);
 
     // nothing usable: no page, no file
     const none = runCombine({ startDir: f.root, files: ['bad.json'], html: 'none.html' });
@@ -199,5 +230,19 @@ test('FR3.1/FR3.2/FR4.2/FR5: combine --html writes the page for v5, v4 and v1 in
     assert.deepEqual(noTemp(f.root), []);
   } finally {
     f.cleanup();
+  }
+});
+
+test('FR7.1: both READMEs and SKILL.md describe the graphs, the summary table, the legend buttons, the timeline and that no network is needed', () => {
+  const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+  const docs = { pkgReadme: read('../README.md'), skill: read('../SKILL.md'), rootReadme: read('../../README.md') };
+  for (const [name, text] of Object.entries(docs)) {
+    assert.match(text, /graphs/i, `${name}: graphs`);
+    assert.match(text, /summary table/i, `${name}: summary table`);
+    assert.match(text, /legend buttons/i, `${name}: legend buttons`);
+    assert.match(text, /timeline/i, `${name}: timeline`);
+    assert.match(text, /UTC/, `${name}: timeline in UTC`);
+    assert.match(text, /outside resource/i, `${name}: no outside resource`);
+    assert.doesNotMatch(text, /same content \(inline CSS, no script|no script, no outside resource/, `${name}: 1.8.0 wording gone`);
   }
 });

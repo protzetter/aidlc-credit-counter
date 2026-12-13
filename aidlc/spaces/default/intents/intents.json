@@ -84,7 +84,15 @@
     "slug": "html-report",
     "dirName": "261206-html-report",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "f0baa3a2"
+  },
+  {
+    "uuid": "01a26a0c-cfb5-7ddf-9ddf-23bad2036b37",
+    "slug": "html-graphs",
+    "dirName": "261212-html-graphs",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "9b31ac49"
   }
 ]

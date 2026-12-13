@@ -4,7 +4,8 @@ import { DEFAULT_SCOPE, resolveHours } from './rates.mjs';
 import { applyAdjustments } from './adjust.mjs';
 import { allocateCocomo } from './cocomo.mjs';
 import { stageCodeLines } from './changes.mjs';
-import { renderPage, renderTable } from './html.mjs';
+import { escapeHtml, renderPage, renderTable } from './html.mjs';
+import { CHART_CSS, CHART_SCRIPT, SERIES_COLOURS, barChart, timelineChart } from './charts.mjs';
 
 export const OUTSIDE_ANY = 'outside any stage';
 const SUBTOTAL = 'subtotal';
@@ -195,29 +196,46 @@ export function reportModel(totals, rawHours) {
     kind: label === SUBTOTAL ? 'subtotal' : 'total',
     cells: [credits.toFixed(3), h2(m), h2(a), h2(s), h2(am), c, h2(as)],
   });
+  const summary = [];
   for (const g of groups) {
     g.rows.forEach((r, i) => body.push({ intent: i === 0 ? g.label : '', stage: r.stage, cells: cells(r) }));
     const gc = cocomoOf(g.rows);
-    body.push(
-      addGroupTotal(
-        SUBTOTAL,
-        g.rows.reduce((s, r) => s + r.credits, 0),
-        sum(g.rows, (x) => x.manual),
-        sum(g.rows, (x) => x.actual),
-        sum(g.rows, (x) => x.saved),
-        sum(g.rows, (x) => x.adjManual),
-        cocomoCell(gc),
-        sum(g.rows, (x) => x.adjSaved),
-      ),
+    const subtotal = addGroupTotal(
+      SUBTOTAL,
+      g.rows.reduce((s, r) => s + r.credits, 0),
+      sum(g.rows, (x) => x.manual),
+      sum(g.rows, (x) => x.actual),
+      sum(g.rows, (x) => x.saved),
+      sum(g.rows, (x) => x.adjManual),
+      cocomoCell(gc),
+      sum(g.rows, (x) => x.adjSaved),
     );
+    body.push(subtotal);
     body.push(null);
+    summary.push({
+      intent: g.intent,
+      label: g.label,
+      cells: subtotal.cells,
+      credits: g.rows.reduce((s, r) => s + r.credits, 0),
+      manual: sum(g.rows, (x) => x.manual),
+      actual: sum(g.rows, (x) => x.actual),
+      saved: sum(g.rows, (x) => x.saved),
+      adjManual: sum(g.rows, (x) => x.adjManual),
+      cocomo: gc.n > 0 ? gc.sum : null,
+      adjSaved: sum(g.rows, (x) => x.adjSaved),
+      stages: g.rows.map((r) => ({ stage: r.stage, credits: r.credits })),
+    });
   }
   const all = cocomoOf(groups.flatMap((g) => g.rows));
-  body.push({ intent: '', stage: OUTSIDE_ANY, cells: [totals.outside.toFixed(3), '', '', '', '', '', ''] }, null);
-  body.push(addGroupTotal('TOTAL', totals.total, hours.total.manual, hours.total.actual, hours.total.saved, hours.total.adjManual, cocomoCell(all), hours.total.adjSaved));
+  const outsideRow = { intent: '', stage: OUTSIDE_ANY, cells: [totals.outside.toFixed(3), '', '', '', '', '', ''] };
+  const totalRow = addGroupTotal('TOTAL', totals.total, hours.total.manual, hours.total.actual, hours.total.saved, hours.total.adjManual, cocomoCell(all), hours.total.adjSaved);
+  body.push(outsideRow, null);
+  body.push(totalRow);
   const head = ['credits', 'manual h', 'actual h', 'saved h', 'adj manual h', 'cocomo h', 'adj saved h'];
   const footnote = hours.total.clampedCount > 0 ? '* multiplier limited to the 0.25 to 4.0 range.' : null;
-  return { head, body, footnote };
+  // `data` holds the plain numbers the page's charts and summary table are drawn from (FR1.1, FR2).
+  const data = { intents: summary, outside: totals.outside, outsideRow, totalRow };
+  return { head, body, footnote, data };
 }
 
 function formatWithHours(totals, rawHours) {
@@ -235,24 +253,106 @@ function formatWithHours(totals, rawHours) {
 }
 
 /**
- * The HTML page for the report with hours: the headline and the summary line, one table with the same
- * cells as the text, and the footnote. `model` comes from `reportModel`.
- * @param {{head:string[], body:(object|null)[], footnote:string|null}} model
- * @param {{headline:string, summary:string}} lines the first two lines of the text report
+ * The HTML page for the report with hours (FR1.1, FR2): the headline and the counts line, a small
+ * summary table (one row per intent, the outside-any-stage credits and the TOTAL), then the graphs:
+ * credits per intent, hours per intent, saved hours per intent, and for each intent (in an open
+ * `details`) its credits per stage and its timeline; then the footnote. The stage-by-stage table of
+ * the text is not on the page (FR1.3). `model` comes from `reportModel`; `windows` maps an intent to its
+ * audit windows (`parseStageWindows` with no `now`, as for the hours).
+ * @param {{head:string[], body:(object|null)[], footnote:string|null, data:object}} model
+ * @param {{headline:string, summary:string, windows?:Map<string,{stage:string,start:number,end:number}[]>}} lines
  */
-export function reportHtml(model, { headline, summary }) {
+export function reportHtml(model, { headline, summary, windows = new Map() }) {
+  const d = model.data;
+  let n = 0;
+  const id = () => `chart-${++n}`;
   const table = renderTable({
-    caption: 'Credits and estimated hours per intent and stage',
-    head: ['intent', 'stage', ...model.head],
-    rows: model.body.filter(Boolean).map((r) => ({ cells: [r.intent, r.stage, ...r.cells], ...(r.kind ? { kind: r.kind } : {}) })),
-    numeric: [false, false, ...model.head.map(() => true)],
-    rowHeaders: 2,
+    caption: 'Credits and estimated hours per intent',
+    head: ['intent', ...model.head],
+    rows: [
+      ...d.intents.map((g) => ({ cells: [g.label, ...g.cells] })),
+      { cells: [OUTSIDE_ANY, ...d.outsideRow.cells] },
+      { cells: ['TOTAL', ...d.totalRow.cells], kind: 'total' },
+    ],
+    numeric: [false, ...model.head.map(() => true)],
+    rowHeaders: 1,
   });
+  const labels = d.intents.map((g) => g.label);
+  const C = SERIES_COLOURS;
+  const sections = [
+    table,
+    '<h2>Credits</h2>',
+    barChart({
+      id: id(),
+      title: 'Credits per intent',
+      categories: [...labels, OUTSIDE_ANY],
+      series: [{ key: 'credits', label: 'credits', colour: C.credits, values: [...d.intents.map((g) => g.credits), d.outside] }],
+      unit: 'credits',
+      decimals: 3,
+    }),
+    '<h2>Estimated hours</h2>',
+    barChart({
+      id: id(),
+      title: 'Hours per intent: actual and the three manual estimates',
+      categories: labels,
+      series: [
+        { key: 'actual', label: 'actual h', colour: C.actual, values: d.intents.map((g) => g.actual) },
+        { key: 'manual', label: 'manual h', colour: C.manual, values: d.intents.map((g) => g.manual) },
+        { key: 'adjManual', label: 'adj manual h', colour: C.adjManual, values: d.intents.map((g) => g.adjManual) },
+        { key: 'cocomo', label: 'cocomo h', colour: C.cocomo, values: d.intents.map((g) => g.cocomo) },
+      ],
+      unit: 'h',
+      missingNote: true,
+    }),
+    barChart({
+      id: id(),
+      title: 'Estimated hours saved per intent',
+      categories: labels,
+      series: [
+        { key: 'saved', label: 'saved h', colour: C.saved, values: d.intents.map((g) => g.saved) },
+        { key: 'adjSaved', label: 'adj saved h', colour: C.adjSaved, values: d.intents.map((g) => g.adjSaved) },
+      ],
+      unit: 'h',
+    }),
+    '<h2>Per intent</h2>',
+  ];
+  for (const g of d.intents) {
+    const staged = g.stages.filter((s) => s.credits > 0);
+    const parts = [`<details open>`, `<summary>${escapeHtml(g.label)}</summary>`];
+    if (staged.length > 0) {
+      parts.push(
+        barChart({
+          id: id(),
+          title: `Credits per stage: ${g.intent}`,
+          categories: staged.map((s) => s.stage),
+          series: [{ key: 'credits', label: 'credits', colour: C.credits, values: staged.map((s) => s.credits) }],
+          unit: 'credits',
+          decimals: 3,
+        }),
+      );
+    } else parts.push('<p class="note">No stage of this intent has credits.</p>');
+    const ws = windows.get(g.intent) ?? [];
+    const order = [];
+    for (const w of ws) if (!order.includes(w.stage)) order.push(w.stage);
+    if (order.length > 0) {
+      parts.push(
+        timelineChart({
+          id: id(),
+          title: `Timeline: ${g.intent}`,
+          rows: order.map((stage) => ({ label: stage, segments: ws.filter((w) => w.stage === stage).map((w) => ({ start: w.start, end: w.end })) })),
+        }),
+      );
+    }
+    parts.push('</details>');
+    sections.push(parts.join('\n'));
+  }
   return renderPage({
     title: 'Stage credits report',
     headline: [headline, summary],
-    sections: [table],
+    sections,
     notes: model.footnote ? [model.footnote] : [],
+    css: CHART_CSS,
+    script: CHART_SCRIPT,
   });
 }
 

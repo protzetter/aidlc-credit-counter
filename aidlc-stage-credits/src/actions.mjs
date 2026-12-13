@@ -18,6 +18,7 @@ import { DEFAULT_SCOPE, PROJECT_RATES_FILE, loadRates, resolveHours } from './ra
 import { complexityPoints, levelFor } from './complexity.mjs';
 import { buildExport, parseExport, serializeExport } from './exportfile.mjs';
 import { escapeHtml, renderPage, renderTable } from './html.mjs';
+import { CHART_CSS, CHART_SCRIPT, PALETTE, SERIES_COLOURS, barChart } from './charts.mjs';
 import {
   attributeIntents,
   computeHours,
@@ -174,7 +175,11 @@ export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adj
   const stdout = `${headline}\n${summary}\n${formatIntentsReport(totals, hours)}`;
   if (html === undefined) return { stdout, stderr: warnings, exitCode: 0 };
   const written = writeHtmlFile(resolve(startDir, html), html, htmlForce, () =>
-    reportHtml(reportModel(totals, hours), { headline, summary }),
+    reportHtml(reportModel(totals, hours), {
+      headline,
+      summary,
+      windows: new Map(audits.map((a) => [a.intent, parseStageWindows(a.text)])),
+    }),
   );
   if (written.error) return { stdout, stderr: [warnings, written.error].filter(Boolean).join('\n'), exitCode: 1 };
   return { stdout, stderr: warnings, exitCode: 0 };
@@ -292,6 +297,7 @@ function combineHours(byIntent, rates, noAdjust = false) {
   let leftOut = 0;
   let cocomoSum = 0;
   let cocomoN = 0;
+  const data = [];
   for (const intent of [...byIntent.keys()].sort(byText)) {
     for (const e of byIntent.get(intent).sort((x, y) => byText(x.person, y.person))) {
       if (e.format_version < 2) {
@@ -329,6 +335,7 @@ function combineHours(byIntent, rates, noAdjust = false) {
       cocomoSum += c;
       cocomoN += cn;
       rows.push([intent, e.person, e.scope, level ?? 'no complexity', h2(m) + flag, h2(a), h2(m - a), h2(am), cn > 0 ? h2(c) : 'n/a', h2(am - a)]);
+      data.push({ intent, person: e.person, manual: m, actual: a, saved: m - a, adjManual: am, cocomo: cn > 0 ? c : null, adjSaved: am - a });
     }
   }
   const head = ['intent', 'person', 'scope', 'complexity', 'manual h', 'actual h', 'saved h', 'adj manual h', 'cocomo h', 'adj saved h'];
@@ -346,7 +353,7 @@ function combineHours(byIntent, rates, noAdjust = false) {
           adjSaved: adjManual - actual,
         });
   const note = leftOut > 0 ? `${leftOut} file${leftOut === 1 ? '' : 's'} left out of the hours figures (v1 exports have no scope or hours).` : null;
-  return { headline, head, rows, total, note };
+  return { headline, head, rows, total, note, data };
 }
 
 /** The text of the hours block of the combined report, from `combineHours`. */
@@ -376,24 +383,17 @@ function combineSectionText(s) {
 }
 
 /**
- * The HTML page of the combined report: one credits table per intent, the hours table with its
- * headline and notes. Same cells as the text; `model` is `{sections, hours, ignored}`.
+ * The HTML page of the combined report (FR1.2, FR3): the headline, a small summary table (the hours
+ * per intent and person with the TEAM TOTAL), the graphs (credits per intent and person, hours and saved
+ * hours per intent and person, and for each intent its elapsed hours per stage in an open `details`),
+ * then the notes. No timeline: an export holds no stage times. The per-stage credits tables of the text
+ * are not on the page. `model` is `{sections, hours, ignored, credits, elapsed}`.
  */
-function combineHtml({ sections, hours, ignored }) {
-  const parts = [];
-  for (const s of sections) {
-    parts.push(
-      `<h2>${escapeHtml(`Intent: ${s.intent}`)}</h2>\n` +
-        renderTable({
-          caption: `Credits per stage and person for intent ${s.intent}`,
-          head: ['stage', 'person', 'credits'],
-          rows: [...s.rows.map((r) => ({ cells: r })), { cells: ['TEAM TOTAL', '', s.teamTotal], kind: 'total' }],
-          numeric: [false, false, true],
-          rowHeaders: 2,
-        }),
-    );
-  }
-  parts.push(
+function combineHtml({ sections, hours, ignored, credits, elapsed }) {
+  let n = 0;
+  const id = () => `chart-${++n}`;
+  const C = SERIES_COLOURS;
+  const parts = [
     renderTable({
       caption: 'Estimated hours per intent and person',
       head: hours.head,
@@ -401,13 +401,89 @@ function combineHtml({ sections, hours, ignored }) {
       numeric: hours.head.map((_, i) => i >= 4),
       rowHeaders: 2,
     }),
+    '<h2>Credits</h2>',
+  ];
+  const intents = sections.map((s) => s.intent);
+  const people = [...new Set(sections.flatMap((s) => s.people))].sort(byText);
+  parts.push(
+    barChart({
+      id: id(),
+      title: 'Credits per intent and person',
+      categories: intents,
+      series: people.map((p, i) => ({
+        key: `p${i}`,
+        label: p,
+        colour: PALETTE[i % PALETTE.length],
+        values: intents.map((it) => credits.get(it)?.get(p) ?? null),
+      })),
+      unit: 'credits',
+      decimals: 3,
+      missingNote: people.length > 1,
+    }),
   );
+  if (hours.data.length > 0) {
+    const cats = hours.data.map((r) => `${r.intent} / ${r.person}`);
+    parts.push(
+      '<h2>Estimated hours</h2>',
+      barChart({
+        id: id(),
+        title: 'Hours per intent and person: actual and the three manual estimates',
+        categories: cats,
+        series: [
+          { key: 'actual', label: 'actual h', colour: C.actual, values: hours.data.map((r) => r.actual) },
+          { key: 'manual', label: 'manual h', colour: C.manual, values: hours.data.map((r) => r.manual) },
+          { key: 'adjManual', label: 'adj manual h', colour: C.adjManual, values: hours.data.map((r) => r.adjManual) },
+          { key: 'cocomo', label: 'cocomo h', colour: C.cocomo, values: hours.data.map((r) => r.cocomo) },
+        ],
+        unit: 'h',
+        missingNote: true,
+      }),
+      barChart({
+        id: id(),
+        title: 'Estimated hours saved per intent and person',
+        categories: cats,
+        series: [
+          { key: 'saved', label: 'saved h', colour: C.saved, values: hours.data.map((r) => r.saved) },
+          { key: 'adjSaved', label: 'adj saved h', colour: C.adjSaved, values: hours.data.map((r) => r.adjSaved) },
+        ],
+        unit: 'h',
+      }),
+    );
+  }
+  const withElapsed = intents.filter((it) => (elapsed.get(it)?.size ?? 0) > 0);
+  if (withElapsed.length > 0) {
+    parts.push('<h2>Elapsed hours per stage</h2>');
+    for (const it of withElapsed) {
+      const stages = [...elapsed.get(it).entries()];
+      parts.push(
+        [
+          '<details open>',
+          `<summary>${escapeHtml(it)}</summary>`,
+          barChart({
+            id: id(),
+            title: `Elapsed hours per stage: ${it}`,
+            categories: stages.map(([s]) => s),
+            series: [{ key: 'elapsed', label: 'elapsed h', colour: C.elapsed, values: stages.map(([, h]) => h) }],
+            unit: 'h',
+          }),
+          '</details>',
+        ].join('\n'),
+      );
+    }
+  }
   const notes = [];
   if (hours.note) notes.push(hours.note);
   if (ignored.length > 0) {
     notes.push('Ignored (a newer export exists for the same person and intent):', ...ignored.map((i) => `${i.file} (newer: ${i.newer})`));
   }
-  return renderPage({ title: 'Stage credits combined report', headline: [hours.headline], sections: parts, notes });
+  return renderPage({
+    title: 'Stage credits combined report',
+    headline: [hours.headline],
+    sections: parts,
+    notes,
+    css: CHART_CSS,
+    script: CHART_SCRIPT,
+  });
 }
 
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -501,9 +577,23 @@ export function runCombine({ startDir, files, ratesFile, noAdjust = false, html,
   }
   const stdout = parts.join('\n\n');
   if (html === undefined) return { stdout, stderr: warnings, exitCode };
-  const written = writeHtmlFile(resolve(startDir, html), html, htmlForce, () =>
-    combineHtml({ sections, hours, ignored: ignoredLines }),
-  );
+  const written = writeHtmlFile(resolve(startDir, html), html, htmlForce, () => {
+    // Plain numbers for the charts: credits per intent and person, elapsed hours per stage (summed
+    // over the people of an intent; v1 exports have no elapsed hours).
+    const credits = new Map();
+    const elapsed = new Map();
+    for (const [intent, exps] of byIntent) {
+      const per = new Map();
+      const st = new Map();
+      for (const e of exps) {
+        per.set(e.person, e.stages.reduce((a, s) => a + s.credits, 0) + e.outside);
+        if (e.format_version >= 2) for (const s of e.stages) st.set(s.stage, (st.get(s.stage) ?? 0) + s.elapsed_hours);
+      }
+      credits.set(intent, per);
+      elapsed.set(intent, st);
+    }
+    return combineHtml({ sections, hours, ignored: ignoredLines, credits, elapsed });
+  });
   if (written.error) return { stdout, stderr: [warnings, written.error].filter(Boolean).join('\n'), exitCode: 1 };
   return { stdout, stderr: warnings, exitCode };
 }
