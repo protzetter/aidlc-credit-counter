@@ -14,6 +14,7 @@ aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force] [--r
 aidlc-stage-credits combine <file>... [--rates-file <path>] [--no-llm-adjust] [--html <file>] [--force]
 aidlc-stage-credits artifacts [--intent <name>]...
 aidlc-stage-credits adjust [--intent <name>]... [--all] [--assistant <command>] [--timeout <seconds>] [--yes] [--rates-file <path>] [--adjust-file <path>]
+aidlc-stage-credits calibrate [--rates-file <path>] [--yes]
 ```
 
 - `report` (the default): prints one combined table (intent, stage, credits) for all intents of the active space: each intent's name once, its stages below it, a `subtotal` line per intent, then one `outside any stage` line and the TOTAL (the subtotals plus `outside any stage` add up to the TOTAL). `--intent <name>` (or `--intent=<name>`, repeatable) narrows it to the named intent folders; an unknown name stops with the list of intents that exist. An intent with no audit file is left out with a warning on stderr. No active intent is needed. Writes nothing.
@@ -71,7 +72,7 @@ Beside `manual h` and `adj manual h`, `report` shows a third, independently comp
 - Size: the lines added in the project files Kiro wrote during the stage's audit windows (the same count as `changed files` in `artifacts`; `aidlc/`, `.kiro/` and `.git/` are left out, tests and documentation count). The tool does not run git for it. A stage with no counted lines has no figure and shows `n/a`, never 0. With no recorded file writes, every stage shows `n/a`.
 - Formula: `PM = A x KLOC^B x (product of the 17 effort multipliers)`, `KLOC = lines / 1000`, `B = 0.91 + 0.01 x (sum of the 5 scale factors)`, hours = `PM x hours per person-month`. Defaults: `A` 2.94, every scale factor and multiplier nominal (the scale factors sum to 18.97, so `B` = 1.0997; every multiplier is 1.00), 152 hours per person-month. Example: 10 KLOC, all nominal, is about 36.99 person-months, about 5,622 hours.
 - The figure is computed once per intent, on the total lines of the stages that have lines, and split to the stages by their share of those lines, so the shares add up to the intent figure. The intent subtotal shows the intent figure and TOTAL the sum of the intent figures. A running intent's shares move as it gains lines. Because `B` is above 1, the intent figure is larger than the sum of separate per-stage runs (3,000 and 1,000 lines give the figure for 4,000 lines, split 3 to 1). The `cocomo h` figure sits on the subtotal and TOTAL rows and covers the stages that wrote lines; the other stages show `n/a`. (Before 1.7.2 a `cocomo h: ... over n of m stages` line was printed under the table; it is gone.)
-- COCOMO II was calibrated on projects of about 2 KLOC and up; for the few hundred lines of a typical stage the figure is a rough reference, not a precise one. No calibration against this team's hours has been done.
+- COCOMO II was calibrated on projects of about 2 KLOC and up; for the few hundred lines of a typical stage the figure is a rough reference, not a precise one. Since 1.11.0 you can calibrate it to this team's `manual h` with `calibrate` (below).
 
 The optional `cocomo` block of the rates file (a reserved key, not a scope) overrides the defaults. Every field is optional:
 
@@ -87,6 +88,34 @@ The optional `cocomo` block of the rates file (a reserved key, not a scope) over
 ```
 
 `scale` takes any of `PREC`, `FLEX`, `RESL`, `TEAM`, `PMAT`; `multipliers` takes any of `RELY`, `DATA`, `CPLX`, `RUSE`, `DOCU`, `TIME`, `STOR`, `PVOL`, `ACAP`, `PCAP`, `PCON`, `APEX`, `PLEX`, `LTEX`, `TOOL`, `SITE`, `SCED`. Each is a rating name: `very_low`, `low`, `nominal`, `high`, `very_high` or `extra_high`. A rating the model gives no value for (a `-` in the tables below) is refused, as is an unknown key, name or rating, a `scale` or `multipliers` that is not an object, or an `a` or `hours_per_person_month` that is not a number above zero; the message names the file and the field (for example `Rates file r.json: cocomo.multipliers.RELY has no value for rating "extra_high".`), the command exits 1 and no figures are printed. Layering is the same as for the rates: the project file replaces the defaults, `--rates-file` replaces the project file and the defaults, and blocks are never merged. A file that holds only `cocomo` (and `assistant` or `complexity`), with no scopes, sets the COCOMO settings and keeps the built-in hours rates.
+
+#### Calibrating `cocomo h` (since 1.11.0)
+
+The published COCOMO II model does not know this team, so its hours can be far from the rates table. Three optional fields of the `cocomo` block fix that:
+
+```
+{
+  "cocomo": {
+    "factor": 0.5,
+    "factors": { "express": 0.32, "bugfix": 1.2 },
+    "lines": "net"
+  }
+}
+```
+
+- `factor` and `factors` are correction factors, numbers above zero, that multiply the COCOMO figure of an intent. `factors` is per scope (the intent's scope); a scope not named there uses `factor`, and without `factor` it uses 1. The intent figure and every stage share are multiplied, so the subtotal, TOTAL and the exported `cocomo_hours` are the calibrated figures. `saved h`, `adj saved h` and the headline do not change.
+- `lines` is `"gross"` (the default, the count described above: every line added by every write) or `"net"`. With `net` each file counts once per intent: a file whole-written more than once counts only its last whole write plus the lines added after it; an edit counts its added lines minus its removed lines (a file never counts below 0); appends count their lines; a file's lines belong to the stage of its last write. The excluded folders are the same for both.
+- A value that is not valid (a factor not above zero, `lines` other than `gross` or `net`) is refused like the other `cocomo` fields, with the file and field named.
+
+`aidlc-stage-credits calibrate [--rates-file <path>] [--yes]` works out the factors for you:
+
+- It reads what `report` reads and works from the uncalibrated figures (factor 1), so a rerun gives the same factors and nothing compounds. It uses `manual h` as the report shows it (scope and complexity level, no adjustments) and the line setting in effect.
+- One factor per scope = the sum of `manual h` divided by the sum of uncalibrated `cocomo h`, over the intents of that scope that have lines and a `manual h` above zero.
+- It prints a table with one row per scope: the scope, the intents used, their lines, `manual h`, uncalibrated `cocomo h`, the factor (three decimals) and the resulting lines per hour; then the intents used. A scope resting on one or two intents is marked: its factor is unreliable.
+- Without `--yes` it writes nothing and ends with the file it would write. With `--yes` it sets `cocomo.factors` in the rates file in effect (`--rates-file`, else `aidlc/stage-credits-rates.json`, created when absent, holding only `cocomo` so the built-in hours stay), keeps every other key and any hand-set factor of a scope it did not compute, writes through a temporary file and a rename, and prints the path written.
+- With no intent that has lines and `manual h` above zero it says so and exits 1. Errors for a bad rates file, no project, no Kiro data or no intents are the same as for `report`. It starts no program.
+
+Calibrating to `manual h` makes `cocomo h` agree with the rates table on average per scope; it does not make the COCOMO figure independent of it any more. The explanation block shows the line setting, the factors in effect and, per intent, the factor and the lines per hour (for example `cocomo: 101.02 h (factor 0.320, 7.2 lines/h)`). It shows them only when the rates file holds `factor`, `factors` or `lines`, so a file without them prints exactly what 1.10.0 did. `combine` then adds a note that the exported figures may be calibrated differently per person.
 
 Published COCOMO II.2000 values built into the tool (check them against the model manual):
 

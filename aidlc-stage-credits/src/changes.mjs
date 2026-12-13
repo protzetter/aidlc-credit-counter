@@ -48,7 +48,7 @@ export function parseFileWrites(jsonlText) {
       const path = p.args && typeof p.args.path === 'string' ? p.args.path.trim() : '';
       const t = Date.parse(obj.timestamp);
       if (path !== '' && !Number.isNaN(t) && !calls.has(p.toolCallId)) {
-        calls.set(p.toolCallId, { timestamp: t, path, ...writeSize(p.toolName, p.args) });
+        calls.set(p.toolCallId, { timestamp: t, path, tool: p.toolName, ...writeSize(p.toolName, p.args) });
       }
     } else if (p.type === 'tool_result' && p.success === false) {
       const text = typeof p.content === 'string' ? p.content : JSON.stringify(p.content ?? '');
@@ -102,6 +102,42 @@ export function changedFilesInWindows(writes, windows, projectRoot) {
  */
 export function stageCodeLines(writes, windows, projectRoot) {
   return changedFilesInWindows(writes, windows, projectRoot).reduce((n, c) => n + c.added, 0);
+}
+
+/**
+ * Net lines per stage for one intent (the `net` line setting, FR2.3). Each project file counts once:
+ * a whole write (`fs_write`) replaces what the file counted before, an append adds its lines, an edit
+ * adds its added lines minus its removed lines, and a file never counts below 0. A file's lines belong
+ * to the stage of its last write. Only writes inside a stage window count; the excluded folders and the
+ * project boundary are the same as for `stageCodeLines`.
+ * @param {{timestamp:number,path:string,tool?:string,added?:number,removed?:number}[]} writes
+ * @param {Map<string,{start:number,end:number}[]>} windowsByStage
+ * @returns {Map<string,number>} every stage of `windowsByStage`, 0 when it has no lines
+ */
+export function stageCodeLinesNet(writes, windowsByStage, projectRoot) {
+  const out = new Map([...windowsByStage.keys()].map((s) => [s, 0]));
+  const files = new Map();
+  const sorted = [...writes].sort((a, b) => a.timestamp - b.timestamp);
+  for (const w of sorted) {
+    let hit = null;
+    for (const [stage, windows] of windowsByStage) {
+      for (const win of windows) {
+        if (w.timestamp >= win.start && w.timestamp < win.end && (!hit || win.start >= hit.start)) hit = { stage, start: win.start };
+      }
+    }
+    if (hit === null) continue;
+    const rel = projectRelative(projectRoot, w.path);
+    if (rel === null) continue;
+    const f = files.get(rel) ?? { lines: 0, stage: hit.stage };
+    const added = w.added ?? 0;
+    const removed = w.removed ?? 0;
+    if (w.tool === 'fs_write') f.lines = added;
+    else f.lines = Math.max(0, f.lines + added - removed);
+    f.stage = hit.stage;
+    files.set(rel, f);
+  }
+  for (const f of files.values()) out.set(f.stage, out.get(f.stage) + f.lines);
+  return out;
 }
 
 /** Marker that starts each commit in the `git log` text this module reads. */

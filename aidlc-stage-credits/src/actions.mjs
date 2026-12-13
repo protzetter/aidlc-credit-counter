@@ -15,6 +15,7 @@ import {
 import { DEFAULT_TIMEOUT_SECONDS, buildPrompt, runAssistant, splitCommand } from './assistant.mjs';
 import { OUTSIDE, attribute, formatReport, parseStageWindows } from './lib.mjs';
 import { DEFAULT_SCOPE, PROJECT_RATES_FILE, loadRates, resolveHours } from './rates.mjs';
+import { factorFor } from './cocomo.mjs';
 import { complexityPoints, levelFor } from './complexity.mjs';
 import { buildExport, parseExport, serializeExport } from './exportfile.mjs';
 import { escapeHtml, renderPage, renderTable } from './html.mjs';
@@ -79,7 +80,7 @@ function levelOfIntent(root, space, intent, auditText, limits) {
  * requirement IDs, its level, the lines counted for COCOMO, its COCOMO figure (the sum of its stage
  * shares, which is the subtotal value) and the number of stages without a rate.
  */
-function reportExplainRow(root, space, audit, level, sizes, rows) {
+function reportExplainRow(root, space, audit, level, sizes, rows, cocomoSettings) {
   const mine = rows.filter((r) => r.intent === audit.intent);
   const lined = [...(sizes ?? new Map()).values()].filter((n) => typeof n === 'number' && n > 0);
   const shares = mine.filter((r) => typeof r.cocomo === 'number');
@@ -90,6 +91,7 @@ function reportExplainRow(root, space, audit, level, sizes, rows) {
     idPoints: readRequirementIdCount(root, space, audit.intent),
     lines: lined.length > 0 ? lined.reduce((s, n) => s + n, 0) : null,
     cocomo: shares.length > 0 ? shares.reduce((s, r) => s + r.cocomo, 0) : null,
+    factor: factorFor(cocomoSettings, mine[0]?.scope ?? DEFAULT_SCOPE),
     noRate: mine.filter((r) => r.noRate).length,
   };
 }
@@ -116,7 +118,7 @@ function collectRun({ startDir, sessionsRoot, now, ratesFile, adjustFile, noAdju
   if (loaded.error) return { error: loaded.error };
   const scope = readIntentScopes(root, space).get(intent) ?? DEFAULT_SCOPE;
   const level = levelOfIntent(root, space, intent, audit.text, loaded.limits);
-  const sizes = stageSizes([{ intent, text: audit.text }], readFileWrites(sessions), root);
+  const sizes = stageSizes([{ intent, text: audit.text }], readFileWrites(sessions), root, loaded.cocomo.lines);
   const hours = computeHours(
     [{ intent, text: audit.text }],
     new Map([[intent, scope]]),
@@ -179,7 +181,7 @@ export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adj
   const records = readCreditRecords(sessions);
   const totals = attributeIntents(audits, records);
   const levels = new Map(audits.map((a) => [a.intent, levelOfIntent(root, space, a.intent, a.text, loaded.limits)]));
-  const sizes = stageSizes(audits, readFileWrites(sessions), root);
+  const sizes = stageSizes(audits, readFileWrites(sessions), root, loaded.cocomo.lines);
   const computed = computeHours(audits, readIntentScopes(root, space), loaded.rates, levels, {
     settings: loaded.cocomo,
     sizes,
@@ -199,7 +201,7 @@ export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adj
     limits: loaded.limits,
     cocomo: loaded.cocomo,
     adjustments: adjusted.state,
-    rows: audits.map((a) => reportExplainRow(root, space, a, levels.get(a.intent), sizes.get(a.intent), hours.rows)),
+    rows: audits.map((a) => reportExplainRow(root, space, a, levels.get(a.intent), sizes.get(a.intent), hours.rows, loaded.cocomo)),
   });
   const stdout = `${headline}\n${summary}\n${formatIntentsReport(totals, hours)}\n${explainText(explanation)}`;
   if (html === undefined) return { stdout, stderr: warnings, exitCode: 0 };
@@ -213,6 +215,91 @@ export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adj
   );
   if (written.error) return { stdout, stderr: [warnings, written.error].filter(Boolean).join('\n'), exitCode: 1 };
   return { stdout, stderr: warnings, exitCode: 0 };
+}
+
+const f3 = (n) => n.toFixed(3);
+
+/**
+ * Calibrate action: one COCOMO correction factor per scope, fitted to the manual hours (FR3). It reads
+ * what `report` reads, works from the uncalibrated figures (factor 1, so a rerun gives the same factors)
+ * and, only with `yes`, writes `cocomo.factors` into the rates file in effect, keeping everything else.
+ * @param {{startDir:string, sessionsRoot:string, ratesFile?:string, yes?:boolean}} opts
+ * @returns {{stdout:string, stderr:string, exitCode:number}}
+ */
+export function runCalibrate({ startDir, sessionsRoot, ratesFile, yes = false }) {
+  const root = findProjectRoot(startDir);
+  if (root === null) return fail(`No AI-DLC project found at or above ${startDir}.`);
+  if (!folderExists(sessionsRoot)) return fail(`No Kiro data found: ${sessionsRoot} does not exist.`);
+  const space = readActiveSpace(root);
+  const existing = listIntents(root, space);
+  if (existing.length === 0) return fail(`No AI-DLC intents found in ${intentsDir(root, space)}.`);
+  const { audits } = readIntentAudits(root, space, existing);
+  if (audits.length === 0) return fail(`No audit file found for any intent in ${intentsDir(root, space)}.`);
+  const loaded = loadRates({ projectDir: root, ratesFile });
+  if (loaded.error) return fail(loaded.error);
+  const sessions = findSessions(sessionsRoot, root);
+  if (sessions.length === 0) return fail(`No Kiro sessions found for ${root} in ${sessionsRoot}.`);
+  const levels = new Map(audits.map((a) => [a.intent, levelOfIntent(root, space, a.intent, a.text, loaded.limits)]));
+  const sizes = stageSizes(audits, readFileWrites(sessions), root, loaded.cocomo.lines);
+  // Uncalibrated: no factor and no factors, whatever the file holds.
+  const { factor: _factor, factors: _factors, ...plain } = loaded.cocomo;
+  const computed = computeHours(audits, readIntentScopes(root, space), loaded.rates, levels, {
+    settings: { ...plain, factors: {} },
+    sizes,
+  });
+  const byScope = new Map();
+  for (const a of audits) {
+    const mine = computed.rows.filter((r) => r.intent === a.intent);
+    if (mine.length === 0) continue;
+    const lines = [...(sizes.get(a.intent) ?? new Map()).values()].reduce((s, n) => s + (n > 0 ? n : 0), 0);
+    const manual = mine.reduce((s, r) => s + r.manual, 0);
+    const cocomo = mine.reduce((s, r) => s + (typeof r.cocomo === 'number' ? r.cocomo : 0), 0);
+    if (!(lines > 0 && manual > 0 && cocomo > 0)) continue;
+    const scope = mine[0].scope;
+    if (!byScope.has(scope)) byScope.set(scope, { scope, intents: [], lines: 0, manual: 0, cocomo: 0 });
+    const g = byScope.get(scope);
+    g.intents.push(a.intent);
+    g.lines += lines;
+    g.manual += manual;
+    g.cocomo += cocomo;
+  }
+  if (byScope.size === 0) {
+    return fail('Nothing can be calibrated: no intent has both lines written and manual hours above zero. Nothing was written.');
+  }
+  const groups = [...byScope.values()].sort((x, y) => byText(x.scope, y.scope));
+  for (const g of groups) g.factor = g.manual / g.cocomo;
+  const head = ['scope', 'intents', 'lines', 'manual h', 'cocomo h', 'factor', 'lines/h'];
+  const table = groups.map((g) => [g.scope, String(g.intents.length), String(Math.round(g.lines)), h2(g.manual), h2(g.cocomo), f3(g.factor), (g.lines / (g.cocomo * g.factor)).toFixed(1)]);
+  const w = head.map((t, i) => Math.max(t.length, ...table.map((r) => r[i].length)));
+  const line = (r) => r.map((c, i) => (i === 0 ? c.padEnd(w[i]) : c.padStart(w[i]))).join('  ').trimEnd();
+  const out = [`Calibration of cocomo h to manual h (lines counted ${loaded.cocomo.lines ?? 'gross'}):`, line(head), line(w.map((n) => '-'.repeat(n))), ...table.map(line)];
+  out.push('Intents used:');
+  for (const g of groups) out.push(`- ${g.scope}: ${g.intents.join(', ')}`);
+  for (const g of groups) {
+    if (g.intents.length <= 2) out.push(`Note: ${g.scope} rests on ${g.intents.length === 1 ? 'one intent' : 'two intents'}; its factor is unreliable.`);
+  }
+  const target =
+    loaded.kind === 'flag' ? resolve(root, loaded.source) : join(root, PROJECT_RATES_FILE);
+  if (!yes) {
+    out.push(`Nothing written. With --yes this would write cocomo.factors to ${target}.`);
+    return { stdout: out.join('\n'), stderr: '', exitCode: 0 };
+  }
+  let raw = {};
+  if (existsSync(target)) {
+    try {
+      raw = JSON.parse(readFileSync(target, 'utf8').replace(/^\uFEFF/, ''));
+    } catch {
+      return fail(`Rates file ${target} cannot be read.`);
+    }
+  }
+  const block = raw.cocomo && typeof raw.cocomo === 'object' ? raw.cocomo : {};
+  const factors = { ...(block.factors && typeof block.factors === 'object' ? block.factors : {}) };
+  for (const g of groups) factors[g.scope] = Number(g.factor.toPrecision(10));
+  const next = { ...raw, cocomo: { ...block, factors } };
+  const written = writeAdjustments(target, `${JSON.stringify(next, null, 2)}\n`);
+  if (written.error) return fail(written.error);
+  out.push(`Written: cocomo.factors in ${target}`);
+  return { stdout: out.join('\n'), stderr: '', exitCode: 0 };
 }
 
 /**
@@ -605,6 +692,7 @@ export function runCombine({ startDir, files, ratesFile, noAdjust = false, html,
           kind: 'combine',
           hoursSource: { kind: loaded.kind, builtInHours: loaded.builtInHours },
           adjustments: noAdjust ? 'off' : 'file',
+          calibrated: Boolean(loaded.cocomo?.calibration),
           rows: hours.data.map((r) => ({ intent: r.intent, person: r.person, scope: r.scope, level: r.level, cocomo: r.cocomo })),
         });
   const parts = [sections.map(combineSectionText).join('\n\n'), combineHoursText(hours)];

@@ -45,7 +45,23 @@ export const DEFAULT_COCOMO = {
   hoursPerPersonMonth: 152,
   scale: nominalOf(SCALE_FACTORS),
   multipliers: nominalOf(EFFORT_MULTIPLIERS),
+  factors: {},
+  lines: 'gross',
 };
+
+/** How lines are counted: every added line (`gross`) or net of rewrites and removals (`net`). */
+export const LINE_MODES = ['gross', 'net'];
+
+/**
+ * The correction factor for an intent's scope: `factors[scope]`, else `factor`, else 1.
+ * @param {object} [settings] from `parseCocomo`
+ * @param {string} scope
+ */
+export function factorFor(settings, scope) {
+  const f = settings?.factors?.[scope];
+  if (typeof f === 'number') return f;
+  return typeof settings?.factor === 'number' ? settings.factor : 1;
+}
 
 const isObject = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 const isPositive = (n) => typeof n === 'number' && Number.isFinite(n) && n > 0;
@@ -78,13 +94,26 @@ function parseRatings(obj, table, where, label) {
 export function parseCocomo(obj, label) {
   if (!isObject(obj)) return { error: `Rates file ${label}: cocomo must be an object.` };
   for (const k of Object.keys(obj)) {
-    if (!['a', 'hours_per_person_month', 'scale', 'multipliers'].includes(k)) {
+    if (!['a', 'hours_per_person_month', 'scale', 'multipliers', 'factor', 'factors', 'lines'].includes(k)) {
       return { error: `Rates file ${label}: cocomo has unknown field "${k}".` };
     }
   }
-  for (const k of ['a', 'hours_per_person_month']) {
+  for (const k of ['a', 'hours_per_person_month', 'factor']) {
     if (obj[k] !== undefined && !isPositive(obj[k])) {
       return { error: `Rates file ${label}: cocomo.${k} must be a number above zero.` };
+    }
+  }
+  if (obj.lines !== undefined && !LINE_MODES.includes(obj.lines)) {
+    return { error: `Rates file ${label}: cocomo.lines must be "gross" or "net".` };
+  }
+  const factors = {};
+  if (obj.factors !== undefined) {
+    if (!isObject(obj.factors)) return { error: `Rates file ${label}: cocomo.factors must be an object.` };
+    for (const scope of Object.keys(obj.factors)) {
+      if (!isPositive(obj.factors[scope])) {
+        return { error: `Rates file ${label}: cocomo.factors.${scope} must be a number above zero.` };
+      }
+      factors[scope] = obj.factors[scope];
     }
   }
   const settings = {
@@ -92,7 +121,11 @@ export function parseCocomo(obj, label) {
     hoursPerPersonMonth: obj.hours_per_person_month ?? DEFAULT_COCOMO.hoursPerPersonMonth,
     scale: { ...DEFAULT_COCOMO.scale },
     multipliers: { ...DEFAULT_COCOMO.multipliers },
+    factors,
+    lines: obj.lines ?? 'gross',
   };
+  if (obj.factor !== undefined) settings.factor = obj.factor;
+  if (obj.factor !== undefined || obj.factors !== undefined || obj.lines !== undefined) settings.calibration = true;
   if (obj.scale !== undefined) {
     const r = parseRatings(obj.scale, SCALE_FACTORS, 'cocomo.scale', label);
     if (r.error) return r;

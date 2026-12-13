@@ -61,7 +61,7 @@ test('FR1.1/FR1.3/FR2/FR4.5/FR5.3: the report page holds the summary table, the 
   const sub = model.body.find((r) => r && r.kind === 'subtotal');
   const tot = model.body.find((r) => r && r.kind === 'total');
   for (const c of [...sub.cells, ...tot.cells]) assert.ok(page.includes(`>${escapeHtml(c)}</td>`), `cell ${c}`);
-  assert.match(page, /<th scope="row">i-a \(complex\)<\/th>/);
+  assert.match(page, /<th scope="row"><a href="#intent-1">i-a \(complex\)<\/a><\/th>/);
   assert.match(page, /<th scope="row">outside any stage<\/th>/);
   assert.match(page, /<tr class="total">\n<th scope="row">TOTAL<\/th>/);
   assert.doesNotMatch(page, /<th scope="row">alpha<\/th>|<th scope="row">beta<\/th>/);
@@ -79,7 +79,9 @@ test('FR1.1/FR1.3/FR2/FR4.5/FR5.3: the report page holds the summary table, the 
   assert.ok(page.includes(escapeHtml(hoursHeadline(hours.total))));
   assert.ok(page.includes('Intents: 1   Sessions: 1   Credit records: 3'));
   assert.ok(page.includes(escapeHtml(model.footnote)));
-  assert.match(page, /<details open>\n<summary>i-a \(complex\)<\/summary>/);
+  assert.match(page, /<details id="intent-1">\n<summary>i-a \(complex\)<\/summary>/);
+  assert.match(page, /<nav class="sections" aria-label="Report sections">/);
+  assert.match(page, /<table data-sortable>/);
   // one inline script, no outside resource, no inline handlers
   assert.equal(page.split('<script>').length - 1, 1);
   assert.doesNotMatch(page, /<link|<img|https?:|\ssrc=|url\(|@import|\son[a-z]+=/i);
@@ -245,4 +247,20 @@ test('FR7.1: both READMEs and SKILL.md describe the graphs, the summary table, t
     assert.match(text, /outside resource/i, `${name}: no outside resource`);
     assert.doesNotMatch(text, /same content \(inline CSS, no script|no script, no outside resource/, `${name}: 1.8.0 wording gone`);
   }
+});
+
+test('a table repeats the row header on blank plain rows and sits in a labelled, focusable scroll region', () => {
+  const table = renderTable({
+    caption: 'Cap',
+    head: ['a', 'n'],
+    rows: [{ cells: ['i1', '1'] }, { cells: ['', '2'] }, { cells: ['', '3'], kind: 'subtotal' }],
+    numeric: [false, true],
+    rowHeaders: 1,
+  });
+  assert.equal((table.match(/<th scope="row"[^>]*>i1<\/th>/g) || []).length, 2);
+  assert.match(table, /<th scope="row" class="cont">i1<\/th>/);
+  assert.match(table, /<tr class="subtotal">\n<td><\/td>/);
+  const page = renderPage({ title: 'T', sections: [table] });
+  assert.match(page, /<div class="scroll tablewrap" role="region" aria-label="Cap" tabindex="0">/);
+  assert.match(page, /thead th\{position:sticky/);
 });

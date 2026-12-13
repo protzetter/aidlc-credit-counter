@@ -292,7 +292,7 @@ test('FR1.3/FR1.5: the report page ends with the section after the charts and be
     assert.equal(r.stdout, report(f).stdout);
     const page = readFileSync(join(f.root, 'out.html'), 'utf8');
     const at = page.indexOf(`<h2>${TITLE}</h2>`);
-    assert.ok(at > page.indexOf('<h2>Per intent</h2>'));
+    assert.ok(at > page.indexOf('<h2 id="per-intent">Per intent</h2>'));
     assert.ok(at > page.lastIndexOf('<svg') || page.lastIndexOf('<svg') < 0);
     assert.ok(at < page.indexOf('</main>'));
     assert.match(page, /<caption>Inputs per intent<\/caption>/);

@@ -88,6 +88,7 @@ node aidlc-stage-credits/bin/aidlc-stage-credits.mjs
 | `aidlc-stage-credits combine <file>...` | Merges exports from several people into a team report. Takes `--html <file>` too. |
 | `aidlc-stage-credits artifacts` | Lists, per stage, the files, changed files and commits an assistant can judge. Read-only. |
 | `aidlc-stage-credits adjust` | Works out a multiplier per stage with an assistant program and writes the adjustments file. Only with `--yes`. |
+| `aidlc-stage-credits calibrate` | Works out one COCOMO correction factor per scope from the manual hours and shows it. Writes `cocomo.factors` into the rates file only with `--yes`. |
 
 See the [package README](aidlc-stage-credits/README.md) for options, export format, exit codes and known limits.
 
@@ -186,6 +187,10 @@ The package README has the full format, the fallback order and the optional `coc
 ## COCOMO II baseline (`cocomo h`)
 
 `report` also shows `cocomo h`, an independent COCOMO II.2000 estimate computed from the lines Kiro wrote. It is for comparison only and does not change the headline or the saved-hours figures. The figure is on the subtotal and TOTAL rows and covers the stages that wrote lines (the others show `n/a`). Formula, defaults, overrides and limits are in the [package README](aidlc-stage-credits/README.md#cocomo-ii-baseline-cocomo-h).
+
+## Calibrating `cocomo h` (since 1.11.0)
+
+The `cocomo` block of the rates file also takes `factor`, `factors` (a number above zero per scope) and `lines` (`"gross"`, the default, or `"net"`, which counts each file once per intent). A factor multiplies `cocomo h`; the headline and saved hours do not change. `aidlc-stage-credits calibrate` works out one factor per scope (sum of `manual h` divided by sum of uncalibrated `cocomo h`) and prints it with the lines per hour; it writes nothing unless you add `--yes`, which sets `cocomo.factors` in the rates file in effect and keeps everything else in it. Calibrating makes `cocomo h` agree with the rates table on average per scope, and a scope resting on one or two intents gives an unreliable factor. Details: [package README](aidlc-stage-credits/README.md).
 
 ## Repository layout
 

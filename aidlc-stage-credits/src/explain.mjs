@@ -23,12 +23,13 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
  *   Report rows: `{intent, level|null, stagePoints, idPoints|null, lines|null, cocomo|null, noRate}`.
  *   Combine rows: `{intent, person, scope, level|null, cocomo|null}`.
  */
-export function explainModel({ kind, hoursSource, limits, cocomo, adjustments, rows }) {
+export function explainModel({ kind, hoursSource, limits, cocomo, adjustments, rows, calibrated }) {
   return {
     kind,
     hoursSource: { kind: hoursSource.kind, builtInHours: Boolean(hoursSource.builtInHours) },
     limits: limits ? { ...limits } : null,
     cocomo: kind === 'report' && cocomo ? cocomo : null,
+    calibrated: kind === 'combine' && Boolean(calibrated),
     adjustments,
     rows: rows.map((r) => ({ ...r })),
   };
@@ -55,12 +56,18 @@ function definitions(model) {
       'about 2,000 lines. n/a: ' +
       (model.kind === 'combine' ? 'the export has no figure.' : 'the stage (or intent) has no lines written.'),
   ];
+  if (isCalibrated(model)) {
+    items[4] += " cocomo h is multiplied by the scope's calibration factor (see the settings below).";
+  }
   if (model.kind === 'combine') {
     items.push(
       'combine: manual hours are recomputed from the hours table in effect for this run, using each ' +
         "export's scope and complexity level. cocomo h and the multipliers are taken from the exports as " +
         'their authors computed them.',
     );
+    if (model.calibrated) {
+      items.push('The exported cocomo h figures may be calibrated differently per person, so they are not always comparable.');
+    }
   }
   return items;
 }
@@ -93,7 +100,8 @@ function cocomoItems(c) {
   const em = Object.values(c.multipliers).reduce((p, v) => p * v, 1);
   const items = [
     `COCOMO: A ${c.a}, exponent B ${b.toFixed(4)} (scale-factor sum ${sum.toFixed(2)}), effort multipliers ` +
-      `product ${em.toFixed(2)}, ${c.hoursPerPersonMonth} hours per person-month.`,
+      `product ${em.toFixed(2)}, ${c.hoursPerPersonMonth} hours per person-month` +
+      (c.calibration ? `, lines counted ${c.lines ?? 'gross'}.` : '.'),
   ];
   const odd = [...nonNominal(c.scale, SCALE_FACTORS), ...nonNominal(c.multipliers, EFFORT_MULTIPLIERS)];
   items.push(
@@ -101,7 +109,22 @@ function cocomoItems(c) {
       ? 'All scale factors and effort multipliers are nominal.'
       : `Not nominal: ${odd.join(', ')}. All others are nominal.`,
   );
+  if (c.calibration) items.push(factorItem(c));
   return items;
+}
+
+const factor3 = (f) => f.toFixed(3);
+
+// The calibration factors in effect, per scope.
+function factorItem(c) {
+  const scopes = Object.keys(c.factors ?? {});
+  const rest = typeof c.factor === 'number' ? `${factor3(c.factor)}` : '1 (not calibrated)';
+  if (scopes.length === 0) {
+    return typeof c.factor === 'number'
+      ? `Calibration factor: ${rest} for every scope.`
+      : 'Calibration: factor 1 (not calibrated).';
+  }
+  return `Calibration factors: ${scopes.map((s) => `${s} ${factor3(c.factors[s])}`).join(', ')}; every other scope factor ${rest}.`;
 }
 
 function settings(model) {
@@ -131,10 +154,13 @@ function settings(model) {
 const levelText = (level) => level ?? 'no complexity';
 const cocomoText = (v) => (typeof v === 'number' ? h2(v) : 'n/a');
 
-function reportRowText(r) {
+function reportRowText(r, calibrated) {
   const pts = r.level === null ? 'no complexity' : `${whole(r.stagePoints + r.idPoints)} points = ${plural(r.stagePoints, 'stage')} + ${plural(r.idPoints, 'ID')}, ${r.level}`;
   const lines = typeof r.lines === 'number' ? `lines: ${whole(r.lines)}` : 'lines: none';
   let s = `${r.intent}: ${pts}; ${lines}; cocomo: ${typeof r.cocomo === 'number' ? `${h2(r.cocomo)} h` : 'n/a'}`;
+  if (calibrated && typeof r.cocomo === 'number' && r.cocomo > 0 && typeof r.lines === 'number') {
+    s += ` (factor ${factor3(r.factor ?? 1)}, ${(r.lines / r.cocomo).toFixed(1)} lines/h)`;
+  }
   if (r.noRate > 0) s += `; ${plural(r.noRate, 'stage')} without a rate`;
   return s;
 }
@@ -142,7 +168,8 @@ function reportRowText(r) {
 const combineRowText = (r) => `${r.intent} / ${r.person}: scope ${r.scope}, ${levelText(r.level)}, cocomo h ${cocomoText(r.cocomo)}`;
 
 const inputsTitle = (model) => (model.kind === 'report' ? 'Inputs per intent' : 'Inputs per intent and person');
-const rowItems = (model) => model.rows.map(model.kind === 'report' ? reportRowText : combineRowText);
+const isCalibrated = (model) => Boolean(model.cocomo?.calibration);
+const rowItems = (model) => model.rows.map((r) => (model.kind === 'report' ? reportRowText(r, isCalibrated(model)) : combineRowText(r)));
 
 // "- text" wrapped at the width, continuation lines indented by two spaces.
 function wrapItem(text) {
@@ -185,11 +212,13 @@ const list = (items) => ['<ul>', ...items.map((i) => `<li>${escapeHtml(i)}</li>`
  */
 export function explainHtml(model) {
   const report = model.kind === 'report';
+  const cal = isCalibrated(model);
+  const perHour = (r) => (cal && typeof r.cocomo === 'number' && r.cocomo > 0 && typeof r.lines === 'number' ? (r.lines / r.cocomo).toFixed(1) : '');
   const table = renderTable(
     report
       ? {
           caption: inputsTitle(model),
-          head: ['intent', 'points', 'stages', 'requirement IDs', 'level', 'lines', 'cocomo h', 'stages without a rate'],
+          head: ['intent', 'points', 'stages', 'requirement IDs', 'level', 'lines', 'cocomo h', ...(cal ? ['factor', 'lines/h'] : []), 'stages without a rate'],
           rows: model.rows.map((r) => ({
             cells: [
               r.intent,
@@ -199,10 +228,11 @@ export function explainHtml(model) {
               levelText(r.level),
               typeof r.lines === 'number' ? whole(r.lines) : 'none',
               cocomoText(r.cocomo),
+              ...(cal ? [factor3(r.factor ?? 1), perHour(r)] : []),
               r.noRate > 0 ? whole(r.noRate) : '',
             ],
           })),
-          numeric: [false, true, true, true, false, true, true, true],
+          numeric: [false, true, true, true, false, true, true, ...(cal ? [true, true] : []), true],
           rowHeaders: 1,
         }
       : {

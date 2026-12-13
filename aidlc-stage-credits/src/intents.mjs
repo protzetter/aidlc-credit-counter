@@ -2,9 +2,9 @@
 import { parseStageWindows } from './lib.mjs';
 import { DEFAULT_SCOPE, resolveHours } from './rates.mjs';
 import { applyAdjustments } from './adjust.mjs';
-import { allocateCocomo } from './cocomo.mjs';
-import { stageCodeLines } from './changes.mjs';
-import { escapeHtml, renderPage, renderTable } from './html.mjs';
+import { allocateCocomo, factorFor } from './cocomo.mjs';
+import { stageCodeLines, stageCodeLinesNet } from './changes.mjs';
+import { SORT_SCRIPT, escapeHtml, renderPage, renderTable } from './html.mjs';
 import { CHART_CSS, CHART_SCRIPT, SERIES_COLOURS, barChart, timelineChart } from './charts.mjs';
 
 export const OUTSIDE_ANY = 'outside any stage';
@@ -65,13 +65,17 @@ export function stageElapsedHours(windows) {
  * @param {{timestamp:number,path:string,added?:number}[]} writes from `readFileWrites`
  * @returns {Map<string,Map<string,number>>}
  */
-export function stageSizes(audits, writes, projectRoot) {
+export function stageSizes(audits, writes, projectRoot, lines = 'gross') {
   const out = new Map();
   for (const a of audits) {
     const byStage = new Map();
     for (const w of parseStageWindows(a.text)) {
       if (!byStage.has(w.stage)) byStage.set(w.stage, []);
       byStage.get(w.stage).push(w);
+    }
+    if (lines === 'net') {
+      out.set(a.intent, stageCodeLinesNet(writes, byStage, projectRoot));
+      continue;
     }
     const sizes = new Map();
     for (const [stage, windows] of byStage) sizes.set(stage, stageCodeLines(writes, windows, projectRoot));
@@ -114,7 +118,12 @@ export function computeHours(audits, scopes, rates, complexity, cocomo) {
       byIntent.get(r.intent).set(r.stage, cocomo.sizes.get(r.intent)?.get(r.stage));
     }
     const shares = new Map([...byIntent].map(([i, sizes]) => [i, allocateCocomo(sizes, cocomo.settings).shares]));
-    for (const r of rows) r.cocomo = shares.get(r.intent)?.get(r.stage) ?? null;
+    const scopeOf = new Map(rows.map((r) => [r.intent, r.scope]));
+    for (const r of rows) {
+      const raw = shares.get(r.intent)?.get(r.stage) ?? null;
+      r.cocomoRaw = raw;
+      r.cocomo = raw === null ? null : raw * factorFor(cocomo.settings, scopeOf.get(r.intent));
+    }
   }
   const total = {
     manual: 0,
@@ -252,6 +261,14 @@ function formatWithHours(totals, rawHours) {
   return out.join('\n');
 }
 
+const FIGURES_CSS = [
+  '.figures{display:flex;flex-wrap:wrap;gap:.5rem 2rem;margin:.5rem 0 1rem}',
+  '.figures div{margin:0}',
+  '.figures dt{font-size:.85rem;color:#595959}',
+  '.figures dd{margin:0;font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}',
+  '.figures small{font-size:.9rem;font-weight:400;color:#595959}',
+].join('\n');
+
 /**
  * The HTML page for the report with hours (FR1.1, FR2): the headline and the counts line, a small
  * summary table (one row per intent, the outside-any-stage credits and the TOTAL), then the graphs:
@@ -266,22 +283,53 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
   const d = model.data;
   let n = 0;
   const id = () => `chart-${++n}`;
+  // Adjusted columns that repeat the plain ones (no adjustment applied) are left out; the page says so.
+  const rowsCells = [...d.intents.map((g) => g.cells), d.totalRow.cells];
+  const dupAdj = rowsCells.every((c) => c[1] === c[4] && c[3] === c[6]);
+  const keep = dupAdj ? [0, 1, 2, 3, 5] : [0, 1, 2, 3, 4, 5, 6]; // indexes into the seven figure cells
+  const pick = (cells) => keep.map((k) => cells[k]);
+  const headCells = ['intent', ...keep.map((k) => model.head[k])];
+  const tcol = (k) => keep.indexOf(k) + 1; // table column of figure k
+  const colClass = headCells.map(() => '');
+  colClass[tcol(3)] = 'key';
+  if (!dupAdj) colClass[tcol(6)] = 'key';
+  colClass[tcol(5)] = 'ref';
   const table = renderTable({
     caption: 'Credits and estimated hours per intent',
-    head: ['intent', ...model.head],
+    head: headCells,
     rows: [
-      ...d.intents.map((g) => ({ cells: [g.label, ...g.cells] })),
-      { cells: [OUTSIDE_ANY, ...d.outsideRow.cells] },
-      { cells: ['TOTAL', ...d.totalRow.cells], kind: 'total' },
+      ...d.intents.map((g, i) => ({ cells: [g.label, ...pick(g.cells)], href: `#intent-${i + 1}` })),
+      { cells: [OUTSIDE_ANY, ...pick(d.outsideRow.cells)], fixed: true },
+      { cells: ['TOTAL', ...pick(d.totalRow.cells)], kind: 'total' },
     ],
-    numeric: [false, ...model.head.map(() => true)],
+    numeric: [false, ...keep.map(() => true)],
     rowHeaders: 1,
+    colClass,
+    negCols: dupAdj ? [tcol(3)] : [tcol(3), tcol(6)],
+    sortable: true,
   });
+  const anyNeg = rowsCells.some((c) => /^-\d/.test(c[3]) || /^-\d/.test(c[6]));
+  const tableNotes = [
+    ...(dupAdj ? ['Adjusted hours equal the plain ones here, so the adjusted columns are left out.'] : []),
+    ...(anyNeg ? ['\u25BC marks hours saved below zero: the work took longer than the manual estimate.'] : []),
+    'cocomo h is a reference figure, shown in grey. Select a column heading to sort by it.',
+  ];
   const labels = d.intents.map((g) => g.label);
   const C = SERIES_COLOURS;
+  const [, , , savedCell, , , adjSavedCell] = d.totalRow.cells;
+  const fig = (value, unit, label) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}<small> ${escapeHtml(unit)}</small></dd></div>`;
+  const figures = [
+    '<dl class="figures">',
+    fig(savedCell, 'h', 'Estimated hours saved'),
+    ...(dupAdj ? [] : [fig(adjSavedCell, 'h', 'Adjusted hours saved')]),
+    fig(d.totalRow.cells[0], 'credits', 'Credits used'),
+    '</dl>',
+  ].join('\n');
   const sections = [
+    figures,
     table,
-    '<h2>Credits</h2>',
+    ...tableNotes.map((t) => `<p class="note">${escapeHtml(t)}</p>`),
+    '<h2 id="credits">Credits</h2>',
     barChart({
       id: id(),
       title: 'Credits per intent',
@@ -290,7 +338,7 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
       unit: 'credits',
       decimals: 3,
     }),
-    '<h2>Estimated hours</h2>',
+    '<h2 id="hours">Estimated hours</h2>',
     barChart({
       id: id(),
       title: 'Hours per intent: actual and the three manual estimates',
@@ -314,11 +362,11 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
       ],
       unit: 'h',
     }),
-    '<h2>Per intent</h2>',
+    '<h2 id="per-intent">Per intent</h2>',
   ];
-  for (const g of d.intents) {
+  for (const [gi, g] of d.intents.entries()) {
     const staged = g.stages.filter((s) => s.credits > 0);
-    const parts = [`<details open>`, `<summary>${escapeHtml(g.label)}</summary>`];
+    const parts = [`<details id="intent-${gi + 1}">`, `<summary>${escapeHtml(g.label)}</summary>`];
     if (staged.length > 0) {
       parts.push(
         barChart({
@@ -346,14 +394,15 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
     parts.push('</details>');
     sections.push(parts.join('\n'));
   }
-  if (explanation) sections.push(explanation);
+  if (explanation) sections.push('<span id="explanation"></span>', explanation);
   return renderPage({
     title: 'Stage credits report',
     headline: [headline, summary],
     sections,
     notes: model.footnote ? [model.footnote] : [],
-    css: CHART_CSS,
-    script: CHART_SCRIPT,
+    nav: '<nav class="sections" aria-label="Report sections"><a href="#credits">Credits</a><a href="#hours">Estimated hours</a><a href="#per-intent">Per intent</a>' + (explanation ? '<a href="#explanation">How the hours are worked out</a>' : '') + '</nav>',
+    css: `${CHART_CSS}\n${FIGURES_CSS}`,
+    script: `${CHART_SCRIPT}\n${SORT_SCRIPT}`,
   });
 }
 

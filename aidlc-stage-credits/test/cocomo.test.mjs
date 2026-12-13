@@ -209,3 +209,83 @@ test('FR3.2 / FR2.4: a cocomo override changes the intent figure; same input giv
   near(allocateCocomo(sizes, s).figure / allocateCocomo(sizes).figure, 2, 1e-9);
   assert.deepEqual(allocateCocomo(sizes), allocateCocomo(sizes));
 });
+
+// ---- calibration settings and net lines ----
+import { factorFor } from '../src/cocomo.mjs';
+import { stageCodeLinesNet } from '../src/changes.mjs';
+
+test('FR1.1/FR1.2/FR2.1: factor, factors and lines parse; factorFor takes the scope, then factor, then 1', () => {
+  const s = parseCocomo({ factor: 0.5, factors: { poc: 2 }, lines: 'net' }, 'r.json').settings;
+  assert.equal(s.lines, 'net');
+  assert.equal(factorFor(s, 'poc'), 2);
+  assert.equal(factorFor(s, 'express'), 0.5);
+  assert.equal(factorFor(parseCocomo({}, 'r.json').settings, 'express'), 1);
+  assert.equal(factorFor(undefined, 'express'), 1);
+  assert.equal(parseCocomo({}, 'r.json').settings.lines, 'gross');
+});
+
+test('FR1.4: a factor that is not above zero and a bad line setting are refused with the file and field', () => {
+  assert.equal(parseRates('{"cocomo":{"factor":0}}', 'r.json').error, 'Rates file r.json: cocomo.factor must be a number above zero.');
+  assert.equal(parseRates('{"cocomo":{"factors":{"poc":-1}}}', 'r.json').error, 'Rates file r.json: cocomo.factors.poc must be a number above zero.');
+  assert.equal(parseRates('{"cocomo":{"factors":[1]}}', 'r.json').error, 'Rates file r.json: cocomo.factors must be an object.');
+  assert.equal(parseRates('{"cocomo":{"lines":"all"}}', 'r.json').error, 'Rates file r.json: cocomo.lines must be "gross" or "net".');
+});
+
+test('FR1.5: the cocomo block comes whole from the file in effect; a file with only cocomo keeps the built-in hours', () => {
+  const t = tmpDir();
+  try {
+    writeFileSync(join(t.base, 'r.json'), '{"cocomo":{"factors":{"poc":0.5}}}');
+    const r = loadRates({ projectDir: t.base, ratesFile: 'r.json' });
+    assert.equal(r.builtInHours, true);
+    assert.equal(r.rates, BUILT_IN_RATES);
+    assert.deepEqual(r.cocomo.factors, { poc: 0.5 });
+    assert.equal(r.cocomo.a, 2.94);
+  } finally {
+    t.cleanup();
+  }
+});
+
+const NET_WIN = new Map([['build', [{ start: T('2026-01-01T10:00:00Z'), end: T('2026-01-01T10:30:00Z') }]], ['test', [{ start: T('2026-01-01T10:30:00Z'), end: T('2026-01-01T11:00:00Z') }]]]);
+const wr = (iso, path, tool, added, removed = 0) => ({ timestamp: T(iso), path, tool, added, removed });
+
+test('FR2.3: a file whole-written twice counts once (last write plus later additions); lines go to the stage of the last write', () => {
+  const w = [
+    wr('2026-01-01T10:01:00Z', '/proj/src/a.js', 'fs_write', 100),
+    wr('2026-01-01T10:10:00Z', '/proj/src/a.js', 'fs_write', 80),
+    wr('2026-01-01T10:12:00Z', '/proj/src/a.js', 'fs_append', 5),
+    wr('2026-01-01T10:40:00Z', '/proj/src/a.js', 'fs_append', 5),
+  ];
+  const net = stageCodeLinesNet(w, NET_WIN, ROOT);
+  assert.equal(net.get('build'), 0);
+  assert.equal(net.get('test'), 90);
+});
+
+test('FR2.3: an edit counts added minus removed and a file never counts below 0', () => {
+  const w = [
+    wr('2026-01-01T10:01:00Z', '/proj/src/a.js', 'fs_write', 10),
+    wr('2026-01-01T10:02:00Z', '/proj/src/a.js', 'str_replace', 4, 1),
+    wr('2026-01-01T10:03:00Z', '/proj/src/b.js', 'fs_write', 3),
+    wr('2026-01-01T10:04:00Z', '/proj/src/b.js', 'str_replace', 0, 50),
+  ];
+  const net = stageCodeLinesNet(w, NET_WIN, ROOT);
+  assert.equal(net.get('build'), 13);
+});
+
+test('FR2.4: the excluded folders, files outside the project and writes outside the windows do not count in net', () => {
+  const w = [
+    wr('2026-01-01T10:01:00Z', '/proj/aidlc/x.md', 'fs_write', 50),
+    wr('2026-01-01T10:01:00Z', '/proj/.kiro/x.md', 'fs_write', 50),
+    wr('2026-01-01T10:01:00Z', '/elsewhere/x.js', 'fs_write', 50),
+    wr('2026-01-01T12:00:00Z', '/proj/src/late.js', 'fs_write', 50),
+    wr('2026-01-01T10:02:00Z', '/proj/src/ok.js', 'fs_write', 7),
+  ];
+  assert.equal(stageCodeLinesNet(w, NET_WIN, ROOT).get('build'), 7);
+});
+
+test('FR2.2: stageSizes with gross counts every added line, with net counts each file once', () => {
+  const audits = [{ intent: 'i', text: ['**Timestamp**: 2026-01-01T10:00:00Z\n**Event**: STAGE_STARTED\n**Stage**: build\n', '**Timestamp**: 2026-01-01T11:00:00Z\n**Event**: STAGE_COMPLETED\n**Stage**: build\n'].join('\n---\n') }];
+  const w = [wr('2026-01-01T10:01:00Z', '/proj/src/a.js', 'fs_write', 100), wr('2026-01-01T10:02:00Z', '/proj/src/a.js', 'fs_write', 100)];
+  assert.equal(stageSizes(audits, w, ROOT).get('i').get('build'), 200);
+  assert.equal(stageSizes(audits, w, ROOT, 'gross').get('i').get('build'), 200);
+  assert.equal(stageSizes(audits, w, ROOT, 'net').get('i').get('build'), 100);
+});

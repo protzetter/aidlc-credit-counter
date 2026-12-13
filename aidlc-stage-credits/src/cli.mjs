@@ -1,7 +1,7 @@
 // Command-line layer: reads the action and options, calls the actions, returns what to print and
 // the exit code. `bin/aidlc-stage-credits.mjs` prints it and ends the process (BR6.1, BR6.3).
 import { readFileSync } from 'node:fs';
-import { runAdjust, runArtifacts, runCombine, runExport, runReport } from './actions.mjs';
+import { runAdjust, runArtifacts, runCalibrate, runCombine, runExport, runReport } from './actions.mjs';
 
 /** Usage text shown for an unknown action or a bad option. */
 export const USAGE = [
@@ -13,6 +13,9 @@ export const USAGE = [
   '  aidlc-stage-credits adjust [--intent <name>]... [--all] [--assistant <command>] [--timeout <seconds>] [--yes] [--rates-file <path>] [--adjust-file <path>]',
   '    adjust asks a command-line assistant for one multiplier per stage and writes the adjustments file;',
   '    it is the only command that starts a program, and without --yes it only shows what would be sent.',
+  '  aidlc-stage-credits calibrate [--rates-file <path>] [--yes]',
+  '    calibrate works out one COCOMO factor per scope from the manual hours; it writes cocomo.factors',
+  '    into the rates file only with --yes, and without --yes it only shows the factors.',
 ].join('\n');
 
 /** The package version from package.json. */
@@ -253,6 +256,21 @@ export function main(argv, env) {
       else return usageError(a.startsWith('--') ? `Unknown option: ${a}` : `Unexpected argument: ${a}`);
     }
     return runAdjust({ ...common, intents, all, yes, ratesFile, adjustFile, assistant, timeout });
+  }
+
+  if (action === 'calibrate') {
+    let ratesFile;
+    let yes = false;
+    for (let i = 0; i < rest.length; i++) {
+      const rf = ratesOption(rest, i);
+      if (rf) {
+        if (rf.error) return usageError(rf.error);
+        ratesFile = rf.value;
+        i = rf.next;
+      } else if (rest[i] === '--yes') yes = true;
+      else return usageError(rest[i].startsWith('--') ? `Unknown option: ${rest[i]}` : `Unexpected argument: ${rest[i]}`);
+    }
+    return runCalibrate({ ...common, ratesFile, yes });
   }
 
   return usageError(`Unknown action: ${action}`);

@@ -100,7 +100,15 @@
     "slug": "hours-explanations",
     "dirName": "261213-hours-explanations",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "aff8370c"
+  },
+  {
+    "uuid": "01a26fe2-8995-76ab-aa38-35bc827cb62b",
+    "slug": "cocomo-calibration",
+    "dirName": "261213-cocomo-calibration",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "5e73db44"
   }
 ]

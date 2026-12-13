@@ -171,8 +171,8 @@ test('FR4.2: Kiro file writes are read with their size; real failures are left o
     'not json',
   ].join('\n');
   assert.deepEqual(parseFileWrites(text), [
-    { timestamp: Date.parse('2026-01-01T10:01:00Z'), path: '/p/src/new.mjs', added: 3, removed: 0 },
-    { timestamp: Date.parse('2026-01-01T10:02:00Z'), path: 'src/old.mjs', added: 4, removed: 2 },
+    { timestamp: Date.parse('2026-01-01T10:01:00Z'), path: '/p/src/new.mjs', tool: 'fs_write', added: 3, removed: 0 },
+    { timestamp: Date.parse('2026-01-01T10:02:00Z'), path: 'src/old.mjs', tool: 'str_replace', added: 4, removed: 2 },
   ]);
 });
 
