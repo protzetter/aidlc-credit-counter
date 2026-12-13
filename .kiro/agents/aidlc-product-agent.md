@@ -84,6 +84,8 @@ permissions:
         - "aidlc engine intent *"
         - "aidlc engine space"
         - "aidlc engine space *"
+        - "aidlc engine unit"
+        - "aidlc engine unit *"
         - "aidlc engine status"
         - "aidlc engine status *"
         - "aidlc engine now"
@@ -166,6 +168,15 @@ permissions:
         - "aidlc engine space help *"
         - "aidlc engine space -h"
         - "aidlc engine space -h *"
+    - capability: shell
+      effect: deny
+      match:
+        - "aidlc engine unit *"
+      exclude:
+        - "aidlc engine unit merge-status"
+        - "aidlc engine unit merge-status *"
+        - "aidlc engine unit status"
+        - "aidlc engine unit status *"
     - capability: shell
       effect: deny
       match:
@@ -422,6 +433,7 @@ permissions:
       match:
         - ".kiro/**"
         - "aidlc/.aidlc-sessions/**"
+        - "aidlc/.aidlc-engine/sessions/**"
         - "aidlc/spaces/*/intents/*/.aidlc-engine/gate-words/**"
 ---
 <!-- aidlc-delegated-knowledge-preflight -->
