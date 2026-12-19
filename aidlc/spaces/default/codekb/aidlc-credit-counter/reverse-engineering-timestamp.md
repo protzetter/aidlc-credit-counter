@@ -2,32 +2,34 @@
 
 ## Run Record
 
-- Date: 2026-12-13
-- Commit: 49b89316e7ff906eed3c499af636f70c787c922d
+- Date: 2026-12-19
+- Commit: 1651fc773deab29156f415421a82a5522e7203cc
 
 ## Scope of Analysis
 
 ```yaml
 scope_version: 1
 kind: partial
-intent: cocomo-calibration
-fingerprint: bbf2d8344e4ac1ae9920230afc71ee145517c4c2
+intent: react-dashboard
+fingerprint: de2d5c638a52152832c4412a5bed94322a272772
 analyzed:
   paths:
     - aidlc-stage-credits/
   components:
-    - cocomo.mjs
-    - rates.mjs
-    - changes.mjs
+    - lib.mjs
     - intents.mjs
-    - actions.mjs
     - project.mjs
-    - explain.mjs
-    - cocomo.test.mjs
+    - exportfile.mjs
+    - html.mjs
+    - actions.mjs
+    - cli.mjs
+    - aidlc-stage-credits.mjs
 shallow:
   paths:
     - aidlc-stage-credits/test/fixtures/real-sample/
     - aidlc/spaces/default/intents/intents.json
     - .github/workflows/
+    - README.md
+    - docs/
     - ./
 ```

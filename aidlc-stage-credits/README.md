@@ -12,6 +12,7 @@ See the [repository README](../README.md#install) for install, update and the Ki
 aidlc-stage-credits [report] [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust] [--html <file>] [--force]
 aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force] [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust]
 aidlc-stage-credits combine <file>... [--rates-file <path>] [--no-llm-adjust] [--html <file>] [--force]
+aidlc-stage-credits dashboard <file.html> [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust] [--force]
 aidlc-stage-credits artifacts [--intent <name>]...
 aidlc-stage-credits adjust [--intent <name>]... [--all] [--assistant <command>] [--timeout <seconds>] [--yes] [--rates-file <path>] [--adjust-file <path>]
 aidlc-stage-credits calibrate [--rates-file <path>] [--yes]
@@ -38,6 +39,38 @@ aidlc-stage-credits calibrate [--rates-file <path>] [--yes]
 Run it from any folder inside the project: the project root is the nearest folder, going up, that holds an `aidlc` folder.
 
 Exit codes: `0` ok; `1` an error stopped the run (missing data, unknown action, bad file name, no files given); `2` combine finished but skipped at least one file.
+
+### Dashboard (`dashboard`) (since 1.12.0)
+
+`dashboard <file.html>` writes one self-contained HTML page with a React app: a header with the headline figures, a card per intent (scope, level, progress bar, a mark per planned stage, the running stage, credits and hours saved), search and ordering (name, progress, credits, hours saved), and a detail view per intent with the figures per stage, a UTC timeline of the stage windows and the "How the hours are worked out" block. It takes the options `--intent` (repeatable), `--rates-file`, `--adjust-file`, `--no-llm-adjust` and `--force`, with the meaning they have for `report`, and fails with the same messages (no project, no Kiro data, unknown intent, bad rates or adjustments file). On success it prints `Dashboard written to <file>: <n> intents.`; warnings go to standard error. An existing file is kept unless you give `--force`.
+
+```mermaid
+flowchart LR
+  S[aidlc-state.md per intent] --> P[progress.mjs]
+  A[audit windows, credits, hours rows] --> D[dashboard.mjs data builder]
+  P --> D
+  D -->|JSON, escaped| H[HTML page]
+  B[dashboard/dist app.js and app.css] --> H
+  H --> F[file written by the dashboard command]
+```
+
+Progress rules (from each intent's `aidlc-state.md`, lines like `- [x] reverse-engineering — EXECUTE`):
+
+- Only stages marked `EXECUTE` count. The bootstrap stages `workspace-scaffold`, `workspace-detection` and `state-init` and the stages marked `SKIP` are left out.
+- `[x]` (completed) and `[S]` (skipped by a jump) are done; `[-]` (in progress), `[?]` (awaiting approval) and `[R]` (revising) are the current stage; `[ ]` is planned.
+- Progress is done divided by planned, as a whole percent. An intent whose state file is missing or has no planned stage shows `progress not available`; its credits and hours still show.
+- A stage that has audit windows or credits but is not in the plan shows as `not in plan` in the detail view.
+
+How the data reaches the page: the command builds plain JSON (numbers, not formatted text; times as ISO strings in UTC) and embeds it in a `<script type="application/json">` block, with `<`, `>`, `&` and the line separators U+2028 and U+2029 written as `\u` escapes so a name cannot end the block. The app reads the block when it starts. The explanation block is HTML made by the tool with every name escaped. The page holds no date of its own, so the same input gives the same file. It has no link, image, web font or other outside resource, uses no network, no storage and no `eval`.
+
+The package itself stays free of dependencies. The React app lives in `dashboard/` and has its own `package.json` (React, React DOM, Vite and the React plugin, used only to build). Its build output, `dashboard/dist/app.js` and `dashboard/dist/app.css`, is committed and is what the command embeds, so using the command needs no install. To change the app, edit `dashboard/src/` and rebuild:
+
+```
+npm install --prefix aidlc-stage-credits/dashboard
+npm run build --prefix aidlc-stage-credits/dashboard
+```
+
+If a built file is missing, the command stops with exit code 1, writes no page and names the missing file and these two commands.
 
 ## Hours saved (estimate)
 
@@ -231,7 +264,7 @@ Format version 5. JSON: `format_version`, `tool_version`, `person`, `intent`, `s
 
 ## Tests
 
-From the project root: `node --test "aidlc-stage-credits/test/*.test.mjs"`. From this folder: `npm test`.
+From the project root: `node --test "aidlc-stage-credits/test/*.test.mjs"` and `node --test aidlc-stage-credits/dashboard/test/model.test.mjs` (the dashboard's pure helpers). From this folder: `npm test` runs both.
 
 `test/figures.test.mjs` is the figure check: anonymized records and stage windows under `test/fixtures/real-sample/` against `expected.json`. While `confirmed_by_hand` in `expected.json` is `false`, the expected figures come from this tool's own output and have not been compared with Kiro's usage page; compare them by hand and set it to `true`.
 

@@ -31,6 +31,8 @@ import {
   stageElapsedHours,
   stageSizes,
 } from './intents.mjs';
+import { buildDashboardData, dashboardPage, readBundle } from './dashboard.mjs';
+import { readIntentProgress } from './progress.mjs';
 import { changedFilesInWindows, commitsBetween, locateChanges } from './changes.mjs';
 import {
   findProjectRoot,
@@ -152,32 +154,32 @@ function reportText(run) {
 }
 
 /**
- * Report action: one combined table (intent, stage, credits) for all intents of the active space,
- * or only the named ones. Writes nothing. A warning for an intent left out (no audit file) goes to
- * stderr, so the table on stdout stays clean.
- * @param {{startDir:string, sessionsRoot:string, intents?:string[], now?:number}} opts
- * @returns {{stdout:string, stderr:string, exitCode:number}}
+ * The part `report` and `dashboard` share: find the project, read the intents, the credits and the rates,
+ * work out the hours and the explanation. Reads only; writes nothing.
+ * @returns {{error:string}|{root:string, space:string, audits:{intent:string,text:string}[], missing:string[],
+ *   loaded:object, sessions:object[], records:object[], totals:object, levels:Map, sizes:Map, hours:object,
+ *   warnings:string, adjustState:string, explanation:object, headline:string, summary:string}}
  */
-export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adjustFile, noAdjust = false, html, force: htmlForce = false }) {
+function collectReportRun({ startDir, sessionsRoot, intents = [], ratesFile, adjustFile, noAdjust = false }) {
   const root = findProjectRoot(startDir);
-  if (root === null) return fail(`No AI-DLC project found at or above ${startDir}.`);
-  if (!folderExists(sessionsRoot)) return fail(`No Kiro data found: ${sessionsRoot} does not exist.`);
+  if (root === null) return { error: `No AI-DLC project found at or above ${startDir}.` };
+  if (!folderExists(sessionsRoot)) return { error: `No Kiro data found: ${sessionsRoot} does not exist.` };
   const space = readActiveSpace(root);
   const existing = listIntents(root, space);
-  if (existing.length === 0) return fail(`No AI-DLC intents found in ${intentsDir(root, space)}.`);
+  if (existing.length === 0) return { error: `No AI-DLC intents found in ${intentsDir(root, space)}.` };
   const unknown = intents.filter((n) => !existing.includes(n));
   if (unknown.length > 0) {
-    return fail(`Unknown intent: ${unknown.join(', ')}. Intents that exist: ${existing.join(', ')}.`);
+    return { error: `Unknown intent: ${unknown.join(', ')}. Intents that exist: ${existing.join(', ')}.` };
   }
   const selected = intents.length === 0 ? existing : existing.filter((n) => intents.includes(n));
   const { audits, missing } = readIntentAudits(root, space, selected);
   if (audits.length === 0) {
-    return fail(`No audit file found for any intent in ${intentsDir(root, space)}.`);
+    return { error: `No audit file found for any intent in ${intentsDir(root, space)}.` };
   }
   const loaded = loadRates({ projectDir: root, ratesFile });
-  if (loaded.error) return fail(loaded.error);
+  if (loaded.error) return { error: loaded.error };
   const sessions = findSessions(sessionsRoot, root);
-  if (sessions.length === 0) return fail(`No Kiro sessions found for ${root} in ${sessionsRoot}.`);
+  if (sessions.length === 0) return { error: `No Kiro sessions found for ${root} in ${sessionsRoot}.` };
   const records = readCreditRecords(sessions);
   const totals = attributeIntents(audits, records);
   const levels = new Map(audits.map((a) => [a.intent, levelOfIntent(root, space, a.intent, a.text, loaded.limits)]));
@@ -187,7 +189,7 @@ export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adj
     sizes,
   });
   const adjusted = adjustHours(root, space, computed, { adjustFile, noAdjust });
-  if (adjusted.error) return fail(adjusted.error);
+  if (adjusted.error) return { error: adjusted.error };
   const hours = adjusted.hours;
   const warnings = [
     ...missing.map((n) => `Warning: intent ${n} has no audit file and is left out.`),
@@ -203,6 +205,49 @@ export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adj
     adjustments: adjusted.state,
     rows: audits.map((a) => reportExplainRow(root, space, a, levels.get(a.intent), sizes.get(a.intent), hours.rows, loaded.cocomo)),
   });
+  return { root, space, audits, missing, loaded, sessions, records, totals, levels, sizes, hours, warnings, adjustState: adjusted.state, explanation, headline, summary };
+}
+
+/**
+ * Dashboard action: the report's figures plus each intent's progress, written as one offline HTML page
+ * (the React app and its data in one file). Same inputs, errors and warnings as `report`. The only file
+ * written is the one the person names; an existing file is kept without `force`.
+ * @returns {{stdout:string, stderr:string, exitCode:number}}
+ */
+export function runDashboard({ startDir, sessionsRoot, file, intents = [], ratesFile, adjustFile, noAdjust = false, force = false, toolVersion }) {
+  const run = collectReportRun({ startDir, sessionsRoot, intents, ratesFile, adjustFile, noAdjust });
+  if (run.error) return fail(run.error);
+  const bundle = readBundle();
+  if (bundle.error) return fail(bundle.error);
+  const { root, space, audits, totals, hours, levels, warnings, headline, summary, explanation } = run;
+  const data = buildDashboardData({
+    totals,
+    hours,
+    audits,
+    scopes: readIntentScopes(root, space),
+    levels,
+    progress: new Map(audits.map((a) => [a.intent, readIntentProgress(root, space, a.intent)])),
+    headline,
+    summary,
+    explanation: explainHtml(explanation),
+    toolVersion,
+  });
+  const written = writeHtmlFile(resolve(startDir, file), file, force, () => dashboardPage(data, bundle));
+  if (written.error) return { stdout: '', stderr: [warnings, written.error].filter(Boolean).join('\n'), exitCode: 1 };
+  return { stdout: `Dashboard written to ${file}: ${audits.length} intent${audits.length === 1 ? '' : 's'}.`, stderr: warnings, exitCode: 0 };
+}
+
+/**
+ * Report action: one combined table (intent, stage, credits) for all intents of the active space,
+ * or only the named ones. Writes nothing. A warning for an intent left out (no audit file) goes to
+ * stderr, so the table on stdout stays clean.
+ * @param {{startDir:string, sessionsRoot:string, intents?:string[], now?:number}} opts
+ * @returns {{stdout:string, stderr:string, exitCode:number}}
+ */
+export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adjustFile, noAdjust = false, html, force: htmlForce = false }) {
+  const run = collectReportRun({ startDir, sessionsRoot, intents, ratesFile, adjustFile, noAdjust });
+  if (run.error) return fail(run.error);
+  const { audits, totals, hours, warnings, headline, summary, explanation } = run;
   const stdout = `${headline}\n${summary}\n${formatIntentsReport(totals, hours)}\n${explainText(explanation)}`;
   if (html === undefined) return { stdout, stderr: warnings, exitCode: 0 };
   const written = writeHtmlFile(resolve(startDir, html), html, htmlForce, () =>

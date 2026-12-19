@@ -86,11 +86,12 @@ node aidlc-stage-credits/bin/aidlc-stage-credits.mjs
 | `aidlc-stage-credits [report]` | Prints credits per stage for the active intent. Writes nothing, unless you add `--html <file>`. |
 | `aidlc-stage-credits export <file.json\|file.csv>` | Prints the table and writes your figures to a file. |
 | `aidlc-stage-credits combine <file>...` | Merges exports from several people into a team report. Takes `--html <file>` too. |
+| `aidlc-stage-credits dashboard <file.html>` | Writes one offline HTML dashboard with every intent, a progress bar per intent and a detail view per intent. Needs no network. |
 | `aidlc-stage-credits artifacts` | Lists, per stage, the files, changed files and commits an assistant can judge. Read-only. |
 | `aidlc-stage-credits adjust` | Works out a multiplier per stage with an assistant program and writes the adjustments file. Only with `--yes`. |
 | `aidlc-stage-credits calibrate` | Works out one COCOMO correction factor per scope from the manual hours and shows it. Writes `cocomo.factors` into the rates file only with `--yes`. |
 
-See the [package README](aidlc-stage-credits/README.md) for options, export format, exit codes and known limits.
+See the [package README](aidlc-stage-credits/README.md) for options, export format, exit codes and known limits. For how every hour figure is calculated, and how `adjust` and `calibrate` change them, read the [estimation user manual](docs/estimation_user_manual.md).
 
 Since 1.10.0 the text of `report` and `combine`, and the `--html` pages, end with a block "How the hours are worked out": it defines `manual h`, `adj manual h` and `cocomo h`, lists the settings in effect for the run and gives the inputs per intent. Earlier lines are unchanged, and `export` does not print it.
 
@@ -101,6 +102,24 @@ Since 1.10.0 the text of `report` and `combine`, and the `--html` pages, end wit
 ```
 aidlc-stage-credits --html report.html
 aidlc-stage-credits combine ana.json bo.json --html team.html --force
+```
+
+## Dashboard (`dashboard`)
+
+`aidlc-stage-credits dashboard <file.html> [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust] [--force]` writes one self-contained HTML page, built with React, that you open from disk. It reads what `report` reads, so the figures are the same.
+
+- A header with the credits used, the estimated hours saved, the number of intents and the time of the newest audit entry.
+- One card per intent with its scope, complexity level, a progress bar, a row of small marks (one per planned stage), the stage that is running now, credits and hours saved. You can search, and order by name, progress, credits or hours saved.
+- A click on a card opens that intent: figures per stage (state, credits, actual, manual, saved, adjusted and COCOMO hours, with the `no rate` and `limited` marks), a timeline of the stage windows in UTC, and the same "How the hours are worked out" block as `report`.
+- It follows the light or dark setting of your system and works from a 360 px phone width up. The page loads nothing from the network: the app, its styles and its data are inside the file.
+
+Progress is counted from `aidlc-state.md` in each intent's folder: the stages marked `EXECUTE` (the three bootstrap stages and stages marked `SKIP` do not count). A stage is done when its box is `[x]` or `[S]`; `[-]`, `[?]` and `[R]` mark the stage running now (in progress, awaiting approval, revising). Progress is done stages divided by planned stages. An intent without a readable state file shows `progress not available`; its other figures still show.
+
+The command refuses to replace an existing file unless you add `--force`. The built app is committed in `aidlc-stage-credits/dashboard/dist/`, so the command needs nothing installed. To change the app, edit `aidlc-stage-credits/dashboard/src/` and rebuild (this needs Node and network once):
+
+```
+npm install --prefix aidlc-stage-credits/dashboard
+npm run build --prefix aidlc-stage-credits/dashboard
 ```
 
 ## Adjust the hours estimate (`adjust`)

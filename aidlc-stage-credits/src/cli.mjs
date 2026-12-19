@@ -1,7 +1,7 @@
 // Command-line layer: reads the action and options, calls the actions, returns what to print and
 // the exit code. `bin/aidlc-stage-credits.mjs` prints it and ends the process (BR6.1, BR6.3).
 import { readFileSync } from 'node:fs';
-import { runAdjust, runArtifacts, runCalibrate, runCombine, runExport, runReport } from './actions.mjs';
+import { runAdjust, runArtifacts, runCalibrate, runCombine, runDashboard, runExport, runReport } from './actions.mjs';
 
 /** Usage text shown for an unknown action or a bad option. */
 export const USAGE = [
@@ -9,6 +9,8 @@ export const USAGE = [
   '  aidlc-stage-credits [report] [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust] [--html <file>] [--force]',
   '  aidlc-stage-credits export <file.json|file.csv> [--person <name>] [--force] [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust]',
   '  aidlc-stage-credits combine <file>... [--rates-file <path>] [--no-llm-adjust] [--html <file>] [--force]',
+  '  aidlc-stage-credits dashboard <file.html> [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust] [--force]',
+  '    dashboard writes one offline HTML page with every intent, its progress and its stage figures.',
   '  aidlc-stage-credits artifacts [--intent <name>]...',
   '  aidlc-stage-credits adjust [--intent <name>]... [--all] [--assistant <command>] [--timeout <seconds>] [--yes] [--rates-file <path>] [--adjust-file <path>]',
   '    adjust asks a command-line assistant for one multiplier per stage and writes the adjustments file;',
@@ -170,6 +172,48 @@ export function main(argv, env) {
       noAdjust,
       toolVersion: env.toolVersion ?? toolVersion(),
       defaultPerson: env.defaultPerson,
+    });
+  }
+
+  if (action === 'dashboard') {
+    const intents = [];
+    let ratesFile;
+    let adjustFile;
+    let force = false;
+    let noAdjust = false;
+    const positional = [];
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i];
+      const rf = ratesOption(rest, i);
+      const af = adjustOption(rest, i);
+      const it = valueOption('--intent', 'a name', rest, i);
+      if (rf) {
+        if (rf.error) return usageError(rf.error);
+        ratesFile = rf.value;
+        i = rf.next;
+      } else if (af) {
+        if (af.error) return usageError(af.error);
+        adjustFile = af.value;
+        i = af.next;
+      } else if (it) {
+        if (it.error) return usageError(it.error);
+        intents.push(it.value);
+        i = it.next;
+      } else if (a === '--force') force = true;
+      else if (a === NO_ADJUST) noAdjust = true;
+      else if (a.startsWith('--')) return usageError(`Unknown option: ${a}`);
+      else positional.push(a);
+    }
+    if (positional.length !== 1) return usageError('dashboard needs exactly one file name.');
+    return runDashboard({
+      ...common,
+      file: positional[0],
+      intents,
+      ratesFile,
+      adjustFile,
+      noAdjust,
+      force,
+      toolVersion: env.toolVersion ?? toolVersion(),
     });
   }
 

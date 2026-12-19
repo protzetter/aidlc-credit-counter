@@ -2,29 +2,23 @@
 ## Quick ratings
 | Aspect | Rating | Evidence |
 |---|---|---|
-| Naming clarity | good | descriptive modules and functions; BR/FR/NFR tags tie code to requirements |
-| Function size | good | small functions; `runAdjust`, `runCombine`, `combineHours`, `combineHtml`, `reportModel`, `reportHtml` are the longest (about 60 to 120 lines) |
-| Error handling | good | every action returns a message and exit code; rates, cocomo and adjustments file errors name file and field; bare `catch {}` skips unreadable sessions, audit shards and lines silently |
-| Test presence | good | `node:test` files for every module incl. cocomo, explain, html and charts, plus a figure check on anonymized real records; counts not verified (nothing run) |
-| Duplication | fair | hours columns and notes are owned by several renderers (see below); two attribution paths; per-action option loops in `cli.main` |
-| Dead code | good | `commitsInWindow` (project.mjs) is exported but not used by actions.mjs; otherwise none noticed |
+| Naming clarity | good | descriptive modules and functions; BR/FR/NFR tags in comments |
+| Function size | fair | small pure functions, but `runReport`, `runCalibrate`, `runAdjust`, `combineHours`, `combineHtml`, `reportModel`, `reportHtml` run 60 to 150 lines; `actions.mjs` is about 950 lines |
+| Error handling | good | every action returns a message and exit code; file errors name file and field; bare `catch {}` skips unreadable sessions, audit shards and lines silently |
+| Test presence | good | a `node:test` file per module area plus a figure check on anonymized real records; counts not verified (nothing run) |
+| Duplication | fair | hours columns owned by several renderers (`reportModel`, `reportText`, `combineHours`); two attribution paths (`lib.attribute`, `attributeIntents`); per-action option loops in `cli.main` |
+| Dead code | good | `commitsInWindow` (project.mjs) exported but unused by actions; otherwise none noticed |
 ## Tests, lint, CI, docs
-- Tests: `node:test`, offline and synchronous, temp-folder fixtures; no coverage config. Layout tests pin exact output: `hours.test.mjs` (header-row regex `intent stage credits manual h actual h saved h adj manual h cocomo h adj saved h`, `subtotal` and `TOTAL` lines, and no `cocomo h:` line under the table), `intents.test.mjs` (exact table layout), `html.test.mjs` (headline escaped literally via `hoursHeadline`, series titles, `No bar means no figure.`), `explain.test.mjs` (the COCOMO settings line and the non-nominal listing).
-- Lint/format: none found. CI: `test.yml` runs `npm test` on Node 22 (not re-read this run).
-- Docs: README.md and SKILL.md describe hours, rates, complexity, adjustments, COCOMO, the explanation block, `adjust`, `artifacts`, `--html` and export v5; JSDoc on most exports.
-## Seams for calibrating COCOMO (intent `261213-cocomo-calibration`)
-1. **Settings entry**: only the rates-file `cocomo` block (`parseCocomo` in cocomo.mjs, called from `parseRates`, carried by `withAssistant` in `loadRates`). Free numbers: `a` and `hours_per_person_month`; everything else is a rating name resolved against the published tables. Not settable: exponent base 0.91 and step 0.01, raw factor values, a result multiplier, per-scope or per-intent values. A new field needs `parseCocomo` (allowed list, validation, message in the `Rates file <label>: cocomo...` shape), `DEFAULT_COCOMO`, `cocomoHours`, the explanation text (`cocomoItems` in explain.mjs) and the README block table.
-2. **Layering**: `--rates-file` replaces the project file and the built-ins (blocks never merge); a `--rates-file` with no `cocomo` block gives the defaults even if the project file has one. A separate calibration file (like the adjustments file) would be a new layer to define; `combine` loads the rates file too and a bad `cocomo` block stops it although it uses only hours.
-3. **Size**: one function, `stageCodeLines` (sum of `added` of `changedFilesInWindows`), with the fixed skip list `SKIPPED_TOP_FOLDERS` (first path segment `aidlc`, `.kiro`, `.git`). Rewrites by `fs_write` add all lines every time and `removed` is 0 for them, so the count is gross written lines; `removed` exists in the data but no COCOMO code reads it. Tests and docs count. Overlapping windows count a write in each overlapping stage. The pinned test is cocomo.test.mjs (30+5+10+4); `artifacts` prints the same per-file `+added -removed` for inspection.
-4. **Figure**: `allocateCocomo` (one figure per intent on the sum of stage lines, shares by line share); a calibration factor, a different exponent or a net-size basis would change the figure and its tests (`hours.test.mjs` once per intent split, `actions.test.mjs` block tests, `explain.test.mjs` line).
-5. **Reality data for a fit**: per intent and stage `actual h` (wall clock, idle included), `manual h` (rate table), credits, lines (`stageSizes`), COCOMO share; only lines and COCOMO are in the report explanation, none of lines or manual h is in an export, and `combine` cannot recompute COCOMO. The `adjust` command shows the existing pattern for a tool-written JSON file (preview, `--yes`, merge, atomic `writeAdjustments`, exit codes in `runAdjust`). Git is read for file names and commit times only (no `--numstat`).
-6. **Constraints to keep**: zero dependencies; offline; deterministic output (no date in pages); errors returned not thrown; `SKILL.md` forbids creating or changing a rates file or `cocomo` block unasked (a calibration writer must follow the same preview and consent pattern); `export` v5 stores `cocomo_hours` only, so a changed formula does not change the format version.
-## Technical debt and other findings
-1. **Dependence on Kiro's undocumented session format**: a format change gives silent zeros, an empty changed-file list or `n/a` cocomo figures; no format guard.
-2. **Audit parsing assumes field order** (Timestamp, Event, Stage on consecutive lines).
-3. **Attribution limits**: credits between stages land on "outside"; the running stage shows 0 until its turn ends; `export` credits use `now` for open windows while `report` ends them at the audit's last time; hours use the no-`now` windows.
-4. **Elapsed hours are wall clock**: includes idle time, so `actual h` and `saved h` are noisy (may be negative).
-5. **COCOMO size is gross and partial**: only lines added by Kiro's three write tools count (a whole-file `fs_write` adds every line again each time it is rewritten; tests and docs count; shell-made changes do not); README states that COCOMO II was calibrated on about 2 KLOC and up and that no calibration against this team's hours has been done; README's "lines added" wording does not say rewrites count again.
-6. **Hard-coded values**: the built-in hours table in `rates.mjs`, limits 20 / 45, multiplier range 0.25 to 4.0 (also in exportfile.mjs), COCOMO tables and exponent base in `cocomo.mjs` (tables duplicated in README.md, so they can drift), the skip list in `changes.mjs`, the `outside a stage` vs `outside any stage` labels.
-7. **Path matching**: session paths are compared as strings after trimming trailing `/`.
-8. **Coverage gap of this scan**: `cli.mjs` after line 200, `exportfile.mjs` after line 200, `charts.mjs`, `html.mjs`, `complexity.mjs`, `assistant.mjs` internals and the fixtures were not read in full.
+- Tests: `node:test`, offline, synchronous, temp-folder fixtures; no coverage config. Layout tests pin exact text output (`hours.test.mjs`, `intents.test.mjs`) and HTML (`html.test.mjs`, `charts.test.mjs`); changing the report columns or HTML breaks them on purpose.
+- Lint/format: none found. CI: `test.yml` runs `npm test` on Node 22 (recorded earlier, not re-read).
+- Docs: README.md and SKILL.md exist (not read this run); JSDoc on most exports. No TODO, FIXME, HACK or eslint-disable markers in src, bin or test (grep).
+## Technical debt and findings
+1. Dependence on Kiro's undocumented session format: a change gives silent zeros or `n/a` cocomo; no format guard.
+2. Audit parsing assumes field order (Timestamp, Event, Stage on consecutive lines) in one regex (`parseStageWindows`). A UI that shows progress inherits this.
+3. Attribution limits: credits between stages land on "outside"; the running stage shows 0 until its turn ends; `export` credits use `now` for open windows while `report` ends them at the audit's last time.
+4. Elapsed hours are wall clock and include idle time, so `actual h` and `saved h` are noisy and may be negative (the page marks negative saved hours with a triangle).
+5. COCOMO size is partial (only Kiro's three write tools count); gross counting counts rewrites again; `net` mode exists since 1.11.0; calibration rests on few intents (`calibrate` warns for 1 or 2).
+6. Hard-coded values: manual-hours table, limits 20 / 45, multiplier range, COCOMO tables, skip list in `changes.mjs`, label strings that tests match.
+7. Report data has no object API: `runReport` returns only text. A UI must duplicate the `runReport` pipeline or a JSON output must be added (see architecture.md "Dashboard data seams"). The pipeline helpers are pure and exported, so duplication is a short composition, not a rewrite.
+8. Progress per intent is not computed anywhere; the full stage set per scope is not in this package.
+9. Coverage gap of this scan: `cocomo.mjs`, `changes.mjs`, `explain.mjs`, `charts.mjs`, `complexity.mjs`, `adjust.mjs`, `assistant.mjs` were skimmed; tests, README, SKILL.md and CI were not opened.

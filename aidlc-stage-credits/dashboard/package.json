@@ -1,0 +1,19 @@
+{
+  "name": "aidlc-stage-credits-dashboard",
+  "version": "1.12.0",
+  "description": "The React app of the dashboard command. Build output dist/app.js and dist/app.css is committed.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.0"
+  }
+}
