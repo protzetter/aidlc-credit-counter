@@ -34,7 +34,8 @@ const stageFigures = (r) => ({
  * The data the page embeds. All numbers are plain numbers (the app formats them); times are ISO strings.
  *
  * Shape: `{version, tool:{name,version}, snapshot, headline, summary,
- *   totals:{credits, outside, manual, actual, saved, adjManual, adjSaved, cocomo|null, intents},
+ *   totals:{credits, outside, manual, actual, saved, adjManual, adjSaved, cocomo|null, intents,
+ *     sessions|null, creditRecords|null},   (sessions and creditRecords: counts of what was read; the app shows them in a tile note)
  *   intents:[{intent, scope, level|null, credits, manual, actual, saved, adjManual, adjSaved, cocomo|null,
  *     progress, stages:[{stage, state:'done'|'current'|'planned'|'unplanned', credits, actual, manual, noRate,
  *       saved, multiplier, clamped, adjManual, adjSaved, cocomo|null}], windows:[{stage,start,end}]}],
@@ -46,9 +47,9 @@ const stageFigures = (r) => ({
  *
  * @param {{totals:object, hours:object, audits:{intent:string,text:string}[], scopes:Map<string,string>,
  *   levels:Map<string,string|null>, progress:Map<string,object>, headline:string, summary:string,
- *   explanation?:string, toolVersion:string}} input
+ *   explanation?:string, toolVersion:string, sessions?:number|null, creditRecords?:number|null}} input
  */
-export function buildDashboardData({ totals, hours, audits, scopes, levels, progress, headline, summary, explanation = '', toolVersion }) {
+export function buildDashboardData({ totals, hours, audits, scopes, levels, progress, headline, summary, explanation = '', toolVersion, sessions = null, creditRecords = null }) {
   let newest = 0;
   const intents = audits.map((a) => {
     const windows = parseStageWindows(a.text);
@@ -105,6 +106,8 @@ export function buildDashboardData({ totals, hours, audits, scopes, levels, prog
       adjSaved: t.adjSaved ?? t.saved,
       cocomo: hours.rows.some((r) => typeof r.cocomo === 'number') ? t.cocomo : null,
       intents: intents.length,
+      sessions,
+      creditRecords,
     },
     intents,
     outside: totals.outside,

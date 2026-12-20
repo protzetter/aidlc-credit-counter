@@ -1,6 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterIntents, progressLabel, sortIntents, stageMarks, stateLabel, timelineBars } from '../src/model.js';
+import {
+  DEFAULT_CONTROLS,
+  STAGE_MARK_LEGEND,
+  applyControls,
+  attentionCounts,
+  byHandLine,
+  completeLabel,
+  filterByState,
+  filterIntents,
+  fmtAbout,
+  fmtCredits,
+  fmtHours,
+  fmt3,
+  parseRoute,
+  progressLabel,
+  resolveRoute,
+  routeHash,
+  savedFigure,
+  sortIntents,
+  stageMarks,
+  stateLabel,
+  levelChip,
+  scopeChip,
+  themeToggleLabel,
+  timelineBars,
+} from '../src/model.js';
 
 const prog = (done, total) => ({ available: true, done, total, percent: Math.round((done / total) * 100), complete: done === total });
 const intents = [
@@ -48,4 +73,97 @@ test('FR4.2: stage marks show no rate and a limited multiplier; the timeline bar
   assert.equal(t.rows[1].bars[0].left, 50);
   assert.equal(t.rows[1].bars[0].width, 50);
   assert.deepEqual(timelineBars([]), { start: null, end: null, rows: [] });
+});
+
+// ---- status-first overview, number formatter, route, compact complete card, mark legend ----------
+
+const cur = (done, total) => ({ ...prog(done, total), current: { stage: 's', state: 'current', label: 'in progress' } });
+const mixed = [
+  { intent: '261201-zulu', scope: 'mvp', level: 'high', credits: 5, saved: 10, manual: 12, progress: prog(7, 7) },
+  { intent: '261202-yankee', scope: 'express', level: 'low', credits: 2, saved: -3, manual: 1, progress: prog(4, 4) },
+  { intent: '261203-xray', scope: 'express', level: null, credits: 1, saved: 4, manual: 5, progress: cur(2, 5) },
+  { intent: '261204-alpha', scope: 'mvp', level: 'low', credits: 3, saved: 1, manual: 2, progress: { available: false } },
+  { intent: '261205-bravo', scope: 'mvp', level: 'low', credits: 3, saved: -1, manual: 2, progress: cur(1, 3) },
+];
+const slugs = (list) => list.map((i) => i.intent.slice(7));
+
+test('F1: attention counts (complete, in progress, negative hours); an intent can be complete and negative', () => {
+  assert.deepEqual(attentionCounts(mixed), { all: 5, complete: 2, progress: 2, negative: 2, noProgress: 1 });
+  assert.deepEqual(attentionCounts([]), { all: 0, complete: 0, progress: 0, negative: 0, noProgress: 0 });
+});
+
+test('F2: the default order is needs attention first: in progress, then negative hours, then the rest by name', () => {
+  assert.equal(DEFAULT_CONTROLS.sort, 'attention');
+  assert.deepEqual(slugs(sortIntents(mixed, 'attention')), ['bravo', 'xray', 'yankee', 'alpha', 'zulu']);
+  assert.deepEqual(slugs(applyControls(mixed, DEFAULT_CONTROLS)), ['bravo', 'xray', 'yankee', 'alpha', 'zulu']);
+  assert.deepEqual(slugs(applyControls(mixed, { sort: 'saved-desc' })), ['zulu', 'xray', 'alpha', 'bravo', 'yankee']);
+});
+
+test('F2: the state filter keeps All, Complete, In progress and Negative, and combines with the search', () => {
+  assert.equal(filterByState(mixed, 'all').length, 5);
+  assert.deepEqual(slugs(filterByState(mixed, 'complete')), ['zulu', 'yankee']);
+  assert.deepEqual(slugs(filterByState(mixed, 'progress')), ['xray', 'bravo']);
+  assert.deepEqual(slugs(filterByState(mixed, 'negative')), ['yankee', 'bravo']);
+  assert.deepEqual(slugs(applyControls(mixed, { query: 'mvp', state: 'progress' })), ['bravo']);
+  assert.deepEqual(applyControls(mixed, { state: 'negative', query: 'zzz' }), []);
+});
+
+test('F5: one number formatter with a thousands separator; credits are whole above 1000', () => {
+  assert.equal(fmtHours(1613.61), '1,613.6');
+  assert.equal(fmt3(1760.401), '1,760.401');
+  assert.equal(fmtCredits(1760.401), '1,760');
+  assert.equal(fmtCredits(999.94), '999.9');
+  assert.equal(fmtCredits(12.346), '12.35');
+  assert.equal(fmtCredits(0), '0.00');
+  assert.equal(fmtHours(null), 'n/a');
+  assert.equal(fmtCredits(undefined), 'n/a');
+  assert.equal(fmtAbout(122.8), '123');
+  assert.equal(fmtAbout(4.26), '4.3');
+});
+
+test('F9/F20: card figures: "vs about N h by hand", and a dash with "no estimate" when saved is missing', () => {
+  assert.equal(byHandLine({ manual: 122.8 }), 'vs about 123 h by hand');
+  assert.equal(byHandLine({ manual: null }), null);
+  assert.deepEqual(savedFigure({ saved: 1613.61 }), { text: '1,613.6 h', note: '', estimated: true });
+  assert.deepEqual(savedFigure({ saved: null }), { text: '\u2014', note: 'no estimate', estimated: false });
+  assert.deepEqual(savedFigure({ saved: Number.NaN }), { text: '\u2014', note: 'no estimate', estimated: false });
+});
+
+test('F7: a complete intent has one compact label; others have none', () => {
+  assert.equal(completeLabel(mixed[0]), 'Complete \u00b7 7 of 7 stages');
+  assert.equal(completeLabel({ progress: prog(1, 1) }), 'Complete \u00b7 1 of 1 stage');
+  assert.equal(completeLabel(mixed[2]), null);
+  assert.equal(completeLabel(mixed[3]), null);
+});
+
+test('F15: the hash route reads and writes #intent=<slug>; an unknown slug falls back to the overview', () => {
+  assert.equal(routeHash('261219-react-dashboard'), '#intent=261219-react-dashboard');
+  assert.equal(routeHash('a b/c'), '#intent=a%20b%2Fc');
+  assert.deepEqual(parseRoute('#intent=261219-react-dashboard'), { intent: '261219-react-dashboard' });
+  assert.deepEqual(parseRoute(routeHash('a b/c')), { intent: 'a b/c' });
+  for (const h of ['', '#', '#main', '#intent=', '#intent=%E0%A4%A', undefined]) assert.deepEqual(parseRoute(h), { intent: null }, String(h));
+  assert.deepEqual(resolveRoute('#intent=261201-zulu', mixed), { view: 'detail', intent: '261201-zulu', notFound: null });
+  assert.deepEqual(resolveRoute('#intent=nope', mixed), { view: 'overview', intent: null, notFound: 'nope' });
+  assert.deepEqual(resolveRoute('', mixed), { view: 'overview', intent: null, notFound: null });
+});
+
+test('F19/F23: the stage marks have a legend, and a timeline row carries its hours', () => {
+  assert.deepEqual(STAGE_MARK_LEGEND.map((m) => m.mark), ['no rate', 'limited']);
+  assert.ok(STAGE_MARK_LEGEND.every((m) => m.text.length > 10));
+  const t = timelineBars([
+    { stage: 'a', start: '2026-01-01T10:00:00.000Z', end: '2026-01-01T10:30:00.000Z' },
+    { stage: 'a', start: '2026-01-01T11:00:00.000Z', end: '2026-01-01T11:30:00.000Z' },
+  ]);
+  assert.equal(t.rows[0].hours, 1);
+});
+
+test('theme toggle names the action, never the current theme', () => {
+  assert.equal(themeToggleLabel('dark'), 'Switch to light theme');
+  assert.equal(themeToggleLabel('light'), 'Switch to dark theme');
+});
+
+test('F10: chip values are bare words; the label words are added by the chip markup', () => {
+  assert.equal(scopeChip({ scope: 'express' }), 'express');
+  assert.equal(levelChip({ level: 'medium' }), 'medium');
+  assert.equal(levelChip({ level: null }), 'none');
 });

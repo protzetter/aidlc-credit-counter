@@ -231,6 +231,8 @@ export function runDashboard({ startDir, sessionsRoot, file, intents = [], rates
     summary,
     explanation: explainHtml(explanation),
     toolVersion,
+    sessions: run.sessions.length,
+    creditRecords: run.records.length,
   });
   const written = writeHtmlFile(resolve(startDir, file), file, force, () => dashboardPage(data, bundle));
   if (written.error) return { stdout: '', stderr: [warnings, written.error].filter(Boolean).join('\n'), exitCode: 1 };

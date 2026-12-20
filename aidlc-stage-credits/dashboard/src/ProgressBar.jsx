@@ -1,11 +1,11 @@
-import { progressLabel } from './model.js';
+import { PROGRESS_REASON, progressLabel } from './model.js';
 
-/** Progress of an intent: a bar with a text value, or a plain note when the state file is missing. */
+/** Progress of an intent: a bar with a text value, or a plain note (with the reason) when the state file is missing. */
 export default function ProgressBar({ progress, name, testId }) {
   if (!progress || !progress.available) {
     return (
       <p className="progress progress--none" data-testid={testId}>
-        {progressLabel(progress)}
+        {progressLabel(progress)}: {PROGRESS_REASON}
       </p>
     );
   }

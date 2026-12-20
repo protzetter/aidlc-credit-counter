@@ -1,20 +1,36 @@
-import { useState } from 'react';
 import IntentCard from './IntentCard.jsx';
-import { filterIntents, sortIntents } from './model.js';
+import { SORT_OPTIONS, STATE_FILTERS, applyControls, attentionCounts, formatNumber } from './model.js';
 
-const SORTS = [
-  ['name', 'Name'],
-  ['progress', 'Progress'],
-  ['credits', 'Credits'],
-  ['saved', 'Hours saved'],
-];
+export const LEGEND = 'Credits are what Kiro charged for the work. Hours are estimates of the time saved compared with doing the same work by hand.';
 
-export default function IntentList({ intents, onOpen }) {
-  const [query, setQuery] = useState('');
-  const [key, setKey] = useState('name');
-  const [dir, setDir] = useState('asc');
-  const shown = sortIntents(filterIntents(intents, query), key, dir);
-  const word = dir === 'asc' ? 'ascending' : 'descending';
+/** The attention strip: how many intents are in each state. Each count is a filter button. */
+function AttentionStrip({ counts, state, onState }) {
+  return (
+    <div className="strip" role="group" aria-label="Show intents by state" data-testid="attention-strip">
+      {STATE_FILTERS.map((f) => {
+        const n = counts[f.id];
+        const active = state === f.id;
+        return (
+          <button
+            key={f.id}
+            type="button"
+            className={`strip__btn${active ? ' is-active' : ''}`}
+            aria-pressed={active}
+            onClick={() => onState(active ? 'all' : f.id)}
+            data-testid={`filter-${f.id}`}
+          >
+            <strong className="num">{formatNumber(n, 0)}</strong> {f.id === 'all' ? (n === 1 ? 'intent' : 'intents') : f.word}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function IntentList({ intents, onOpen, controls, onControls, notice }) {
+  const counts = attentionCounts(intents);
+  const shown = applyControls(intents, controls);
+  const set = (patch) => onControls({ ...controls, ...patch });
   return (
     <section aria-labelledby="intents-title" className="intents">
       <div className="intents__head">
@@ -23,29 +39,34 @@ export default function IntentList({ intents, onOpen }) {
           {shown.length === intents.length ? `${intents.length} intents` : `${shown.length} of ${intents.length} intents`}
         </p>
       </div>
+      {notice ? (
+        <p className="notice" role="status" data-testid="route-notice">
+          {notice}
+        </p>
+      ) : null}
+      <p className="legend" data-testid="legend">
+        {LEGEND}
+      </p>
+      <AttentionStrip counts={counts} state={controls.state} onState={(state) => set({ state })} />
       <div className="toolbar" role="group" aria-label="Find and order the intents">
-        <label className="field field--grow">
+        <label className="field field--search">
           <span>Find an intent</span>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, scope or level" data-testid="filter-input" autoComplete="off" />
+          <input type="search" value={controls.query} onChange={(e) => set({ query: e.target.value })} placeholder="Search" data-testid="filter-input" autoComplete="off" />
         </label>
-        <label className="field">
-          <span>Order by</span>
-          <select value={key} onChange={(e) => setKey(e.target.value)} data-testid="sort-select">
-            {SORTS.map(([v, t]) => (
-              <option key={v} value={v}>
-                {t}
+        <label className="field field--sort">
+          <span>Order</span>
+          <select value={controls.sort} onChange={(e) => set({ sort: e.target.value })} data-testid="sort-select">
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
               </option>
             ))}
           </select>
         </label>
-        <button type="button" className="btn" onClick={() => setDir(dir === 'asc' ? 'desc' : 'asc')} aria-label={`Order is ${word}. Switch the direction.`} data-testid="sort-direction">
-          <span aria-hidden="true" className={`arrow arrow--${dir}`} />
-          {dir === 'asc' ? 'Ascending' : 'Descending'}
-        </button>
       </div>
       {shown.length === 0 ? (
         <p className="empty" data-testid="empty">
-          {intents.length === 0 ? 'No intents in this report.' : 'No intent matches. Clear the search to see all intents.'}
+          {intents.length === 0 ? 'No intents in this report.' : 'No intent matches. Clear the search or choose another state.'}
         </p>
       ) : (
         <ul className="grid">

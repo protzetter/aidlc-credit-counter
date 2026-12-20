@@ -109,9 +109,10 @@ aidlc-stage-credits combine ana.json bo.json --html team.html --force
 `aidlc-stage-credits dashboard <file.html> [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust] [--force]` writes one self-contained HTML page, built with React, that you open from disk. It reads what `report` reads, so the figures are the same.
 
 - A header with the credits used, the estimated hours saved, the number of intents and the time of the newest audit entry.
-- One card per intent with its scope, complexity level, a progress bar, a row of small marks (one per planned stage), the stage that is running now, credits and hours saved. You can search, and order by name, progress, credits or hours saved.
+- A strip of filter buttons above the cards (all, complete, in progress, negative hours). The default order is "needs attention first": intents in progress, then those with negative hours, then the rest by name.
+- One card per intent with its scope, complexity level, credits and estimated hours saved. A finished intent is a single line ("Complete · 7 of 7 stages"); an unfinished one also shows a progress bar, a row of small marks (one per planned stage) and the stage that is running now. You can search, and order by name, progress, credits or hours saved.
 - A click on a card opens that intent: figures per stage (state, credits, actual, manual, saved, adjusted and COCOMO hours, with the `no rate` and `limited` marks), a timeline of the stage windows in UTC, and the same "How the hours are worked out" block as `report`.
-- It follows the light or dark setting of your system and works from a 360 px phone width up. The page loads nothing from the network: the app, its styles and its data are inside the file.
+- An intent has its own address (`#intent=<name>`), so the browser's Back button, reload and Esc work. It follows the light or dark setting of your system (a button switches it for the session) and works from a 360 px phone width up. The page loads nothing from the network: the app, its styles and its data are inside the file.
 
 Progress is counted from `aidlc-state.md` in each intent's folder: the stages marked `EXECUTE` (the three bootstrap stages and stages marked `SKIP` do not count). A stage is done when its box is `[x]` or `[S]`; `[-]`, `[?]` and `[R]` mark the stage running now (in progress, awaiting approval, revising). Progress is done stages divided by planned stages. An intent without a readable state file shows `progress not available`; its other figures still show.
 

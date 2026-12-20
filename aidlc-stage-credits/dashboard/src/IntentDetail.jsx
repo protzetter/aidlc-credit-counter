@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import ProgressBar from './ProgressBar.jsx';
 import { Chips, StepDots } from './IntentCard.jsx';
-import { fmt1, fmt2, fmt3, formatUtc, intentLabel, stageMarks, stateLabel, timelineBars } from './model.js';
+import { ESTIMATE_NOTE } from './Header.jsx';
+import { STAGE_MARK_LEGEND, fmt2, fmt3, formatUtc, intentLabel, stageMarkTitle, stageMarks, stateLabel, timelineBars } from './model.js';
 
 function Timeline({ windows }) {
   const t = timelineBars(windows);
@@ -14,18 +15,22 @@ function Timeline({ windows }) {
       </div>
       <ul className="timeline__rows">
         {t.rows.map((r) => (
-          <li key={r.stage} className="timeline__row">
+          <li key={r.stage} className="timeline__row" data-testid={`timeline-${r.stage}`}>
             <span className="timeline__label">{r.stage}</span>
             <span className="timeline__track" aria-hidden="true">
               {r.bars.map((b, i) => (
                 <span key={i} className="timeline__bar" style={{ left: `${b.left}%`, width: `${b.width}%` }} title={`${r.stage}: ${formatUtc(b.start)} to ${formatUtc(b.end)}, ${fmt2(b.hours)} h`} />
               ))}
             </span>
+            <span className="timeline__hours num">{fmt2(r.hours)} h</span>
+            <span className="sr-only">
+              {r.bars.map((b) => `${formatUtc(b.start)} to ${formatUtc(b.end)}`).join('; ')}
+            </span>
           </li>
         ))}
       </ul>
-      <details className="windows">
-        <summary data-testid="windows-toggle">Stage windows as a table</summary>
+      <details className="windows" data-testid="windows">
+        <summary data-testid="windows-toggle">Show every stage window as a table, with start and end times</summary>
         <div className="tablewrap">
           <table>
             <caption>Stage windows (UTC)</caption>
@@ -58,7 +63,16 @@ function Timeline({ windows }) {
   );
 }
 
-export default function IntentDetail({ intent, onBack, onExplain }) {
+function BackButton({ onBack, testId }) {
+  return (
+    <button type="button" className="btn btn--back" onClick={onBack} data-testid={testId}>
+      <span aria-hidden="true" className="arrow arrow--left" />
+      All intents
+    </button>
+  );
+}
+
+export default function IntentDetail({ intent, onBack, onExplain, canExplain = true }) {
   const heading = useRef(null);
   useEffect(() => {
     heading.current?.focus();
@@ -69,16 +83,13 @@ export default function IntentDetail({ intent, onBack, onExplain }) {
   const curLabel = p && p.available && p.current ? p.current.label : undefined;
   return (
     <section className="detail" aria-labelledby="detail-title" data-testid="detail">
-      <button type="button" className="btn btn--back" onClick={onBack} data-testid="back">
-        <span aria-hidden="true" className="arrow arrow--left" />
-        All intents
-      </button>
+      <BackButton onBack={onBack} testId="back" />
       <div className="detail__head">
         <h2 id="detail-title" tabIndex={-1} ref={heading}>
           {label}
         </h2>
         <p className="slug">{intent.intent}</p>
-        <Chips intent={intent} />
+        <Chips intent={intent} labelled />
       </div>
       <div className="detail__progress">
         <ProgressBar progress={p} name={label} testId="detail-progress" />
@@ -86,13 +97,13 @@ export default function IntentDetail({ intent, onBack, onExplain }) {
       </div>
       <dl className="tiles">
         {[
-          ['Credits', fmt3(intent.credits), ''],
+          ['Kiro credits', fmt3(intent.credits), ''],
           ['Actual', fmt2(intent.actual), 'h'],
           ['Manual estimate', fmt2(intent.manual), 'h'],
-          ['Hours saved', fmt2(intent.saved), 'h'],
-          ['Adjusted manual', fmt2(intent.adjManual), 'h'],
-          ['Adjusted saved', fmt2(intent.adjSaved), 'h'],
-          ['COCOMO reference', fmt2(intent.cocomo), 'h'],
+          ['Estimated hours saved', fmt2(intent.saved), 'h'],
+          ['Adjusted manual estimate', fmt2(intent.adjManual), 'h'],
+          ['Estimated adjusted hours saved', fmt2(intent.adjSaved), 'h'],
+          ['COCOMO benchmark', fmt2(intent.cocomo), 'h'],
         ].map(([k, v, u]) => (
           <div key={k} className="tile">
             <dt>{k}</dt>
@@ -103,14 +114,22 @@ export default function IntentDetail({ intent, onBack, onExplain }) {
           </div>
         ))}
       </dl>
-      <h3>Stages</h3>
-      <p className="small muted">
-        What do the hours columns mean?{' '}
-        <button type="button" className="linkbtn" onClick={onExplain} data-testid="explain-link">
-          How the hours are worked out
-        </button>
+      <p className="estimate-note" data-testid="detail-estimate-note">
+        {ESTIMATE_NOTE}
       </p>
-      <div className="tablewrap" role="region" aria-label="Stage figures" tabIndex={0}>
+      <h3>Stages</h3>
+      <p className="small muted" data-testid="stage-definitions">
+        Actual h is the time the stage ran. Manual h is the estimate for doing it by hand. Est. saved h is manual h minus actual h. Adj. manual h is manual h times the stage multiplier. COCOMO h is an independent benchmark from lines written.
+        {canExplain ? (
+          <>
+            {' '}
+            <button type="button" className="linkbtn" onClick={onExplain} data-testid="explain-link">
+              How the hours are worked out
+            </button>
+          </>
+        ) : null}
+      </p>
+      <div className="tablewrap tablewrap--stages" role="region" aria-label="Stage figures" tabIndex={0}>
         <table data-testid="stage-table">
           <caption className="sr-only">Figures per stage of {label}</caption>
           <thead>
@@ -120,8 +139,8 @@ export default function IntentDetail({ intent, onBack, onExplain }) {
               <th scope="col" className="num">Credits</th>
               <th scope="col" className="num">Actual h</th>
               <th scope="col" className="num">Manual h</th>
-              <th scope="col" className="num">Saved h</th>
-              <th scope="col" className="num">Adjusted h</th>
+              <th scope="col" className="num">Est. saved h</th>
+              <th scope="col" className="num">Adj. manual h</th>
               <th scope="col" className="num">COCOMO h</th>
               <th scope="col">Marks</th>
             </tr>
@@ -141,7 +160,7 @@ export default function IntentDetail({ intent, onBack, onExplain }) {
                 <td className="num">{fmt2(s.cocomo)}</td>
                 <td>
                   {stageMarks(s).map((m) => (
-                    <span key={m} className="mark" title={m === 'limited' ? `multiplier limited to the 0.25 to 4.0 range (${fmt2(s.multiplier)})` : 'no hours rate for this stage'}>
+                    <span key={m} className="mark" title={stageMarkTitle(m, s.multiplier)}>
                       {m}
                     </span>
                   ))}
@@ -151,8 +170,18 @@ export default function IntentDetail({ intent, onBack, onExplain }) {
           </tbody>
         </table>
       </div>
+      <p className="small muted" data-testid="mark-legend">
+        Marks:{' '}
+        {STAGE_MARK_LEGEND.map((m, i) => (
+          <span key={m.mark}>
+            {i > 0 ? ' ' : ''}
+            <span className="mark">{m.mark}</span> {m.text}.
+          </span>
+        ))}
+      </p>
       <h3>Timeline</h3>
       <Timeline windows={intent.windows} />
+      <BackButton onBack={onBack} testId="back-bottom" />
     </section>
   );
 }
