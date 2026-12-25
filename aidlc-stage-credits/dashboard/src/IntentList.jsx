@@ -14,7 +14,7 @@ function AttentionStrip({ counts, state, onState }) {
           <button
             key={f.id}
             type="button"
-            className={`strip__btn${active ? ' is-active' : ''}`}
+            className={`strip__btn${active ? ' is-active' : ''}${n > 0 && (f.id === 'progress' || f.id === 'negative') ? ` strip__btn--${f.id}` : ''}`}
             aria-pressed={active}
             onClick={() => onState(active ? 'all' : f.id)}
             data-testid={`filter-${f.id}`}

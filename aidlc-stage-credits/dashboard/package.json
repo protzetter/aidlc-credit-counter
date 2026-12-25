@@ -1,6 +1,6 @@
 {
   "name": "aidlc-stage-credits-dashboard",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "description": "The React app of the dashboard command. Build output dist/app.js and dist/app.css is committed.",
   "private": true,
   "type": "module",

@@ -1,22 +1,22 @@
-/* Design tokens. One accent (verdigris) for done and for actions, ochre only for "in progress", brick only
-   for negative hours. State is always shown by a shape and a word as well as a colour. The page background
+/* Design tokens. One accent: indigo. Ochre only for "in progress", brick only for negative hours. The focus ring
+   is ink (never an accent). State is always shown by a shape and a word as well as a colour. The page background
    is a warm paper tone (#f4f3ee) on purpose: see DESIGN.md, "The Paper Rule". */
 :root {
   color-scheme: light dark;
   --bg: #f4f3ee;
   --surface: #fffefa;
   --surface-2: #edece5;
-  --text: #1c2320;
-  --muted: #55605b;
+  --text: #1d1c1a;
+  --muted: #5b5a55;
   --line: #d8d5ca;
-  --accent: #0a6657;
-  --accent-ink: #ffffff;
-  --accent-soft: #dcefe9;
+  --accent: #3b49a8;
+  --accent-ink: #fffefa;
+  --accent-soft: #e4e7f8;
   --current: #9a4a00;
   --current-soft: #fbe8d0;
   --neg: #a0281c;
-  --focus: #1d4ed8;
-  --shadow: 0 1px 2px rgb(28 35 32 / 8%), 0 6px 18px -8px rgb(28 35 32 / 18%);
+  --focus: #1d1c1a;
+  --shadow: 0 1px 2px rgb(29 28 26 / 8%), 0 6px 18px -8px rgb(29 28 26 / 18%);
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
@@ -39,19 +39,19 @@
 /* Dark theme: the system setting, unless the person chose light with the toggle. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #111715;
-    --surface: #19211e;
-    --surface-2: #222c28;
-    --text: #e9eeeb;
-    --muted: #a5b0aa;
-    --line: #2e3a35;
-    --accent: #5fd3b6;
-    --accent-ink: #06231c;
-    --accent-soft: #1b3a33;
+    --bg: #131312;
+    --surface: #1c1c1a;
+    --surface-2: #262624;
+    --text: #ebeae6;
+    --muted: #a8a7a1;
+    --line: #353532;
+    --accent: #7f8cf7;
+    --accent-ink: #14151f;
+    --accent-soft: #2a3068;
     --current: #f2b25f;
     --current-soft: #3a2a14;
     --neg: #ff9d8f;
-    --focus: #8fb4ff;
+    --focus: #ebeae6;
     --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 22px -10px rgb(0 0 0 / 60%);
   }
 }
@@ -59,22 +59,23 @@
 /* Dark theme chosen with the toggle. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #111715;
-  --surface: #19211e;
-  --surface-2: #222c28;
-  --text: #e9eeeb;
-  --muted: #a5b0aa;
-  --line: #2e3a35;
-  --accent: #5fd3b6;
-  --accent-ink: #06231c;
-  --accent-soft: #1b3a33;
+  --bg: #131312;
+  --surface: #1c1c1a;
+  --surface-2: #262624;
+  --text: #ebeae6;
+  --muted: #a8a7a1;
+  --line: #353532;
+  --accent: #7f8cf7;
+  --accent-ink: #14151f;
+  --accent-soft: #2a3068;
   --current: #f2b25f;
   --current-soft: #3a2a14;
   --neg: #ff9d8f;
-  --focus: #8fb4ff;
+  --focus: #ebeae6;
   --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 22px -10px rgb(0 0 0 / 60%);
 }
 
+/* Light chosen with the toggle on a dark system: the light tokens again (the media block above skips it). */
 :root[data-theme='light'] {
   color-scheme: light;
 }
@@ -350,6 +351,46 @@ h1 {
   background: currentcolor;
   border-radius: var(--r-sm);
   flex: none;
+}
+
+/* A status shape before "in progress" and "negative hours" while their count is above zero, so the strip
+   shows status without colour alone: an ochre ring and a brick down-triangle. Active: the same shape in the
+   button's text colour, since ochre or brick on the indigo fill would not hold contrast. */
+.strip__btn--progress::before,
+.strip__btn--negative::before {
+  content: '';
+  display: inline-block;
+  flex: none;
+}
+
+.strip__btn--progress::before {
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2.5px solid var(--current);
+  border-radius: 50%;
+  background: none;
+}
+
+.strip__btn--negative::before {
+  width: 0;
+  height: 0;
+  border-left: 0.35rem solid transparent;
+  border-right: 0.35rem solid transparent;
+  border-top: 0.6rem solid var(--neg);
+  border-radius: 0;
+  background: none;
+}
+
+.strip__btn--progress.is-active::before {
+  background: none;
+  border-color: currentcolor;
+  border-radius: 50%;
+}
+
+.strip__btn--negative.is-active::before {
+  background: none;
+  border-top-color: currentcolor;
+  border-radius: 0;
 }
 
 .toolbar {
@@ -992,6 +1033,8 @@ details[open] > summary::before {
 
 details > summary:hover {
   color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .windows {
@@ -1154,16 +1197,28 @@ details > summary:hover {
     --bg: #ffffff;
     --surface: #ffffff;
     --surface-2: #edece5;
-    --text: #1c2320;
-    --muted: #55605b;
+    --text: #1d1c1a;
+    --muted: #5b5a55;
     --line: #b9b7ac;
-    --accent: #0a6657;
+    --accent: #3b49a8;
     --accent-ink: #ffffff;
-    --accent-soft: #dcefe9;
+    --accent-soft: #e4e7f8;
     --current: #9a4a00;
     --current-soft: #fbe8d0;
     --neg: #a0281c;
+    --focus: #1d1c1a;
     --shadow: none;
+  }
+  /* Ink printers drop fills: the done marker, the bar and a pressed filter keep a border too. */
+  .step--done,
+  .bar__fill,
+  .timeline__bar {
+    border: 1px solid var(--accent);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .strip__btn.is-active {
+    border: 2px solid var(--accent);
   }
   .toolbar,
   .strip,
