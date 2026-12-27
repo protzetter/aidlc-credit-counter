@@ -1,0 +1,15 @@
+# Dependabot config -- auto-generated draft, review before committing
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/aidlc-stage-credits"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "npm"
+    directory: "/aidlc-stage-credits/dashboard"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
