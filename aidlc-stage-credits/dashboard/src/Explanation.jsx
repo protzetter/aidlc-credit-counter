@@ -12,7 +12,7 @@ export default function Explanation({ html, open, onToggle, cocomo }) {
       <div className="explain__body">
         <p className="explain__note" data-testid="benchmark-note">
           <strong>COCOMO is an independent benchmark.</strong> COCOMO II estimates effort from the lines of code written.
-          {typeof cocomo === 'number' ? ` For all intents together it gives about ${fmtHours(cocomo)} h.` : ''} It does not feed into the estimated hours saved; it is a second opinion to compare against.
+          {typeof cocomo === 'number' ? ` For all intents together it gives about ${fmtHours(cocomo)} hours.` : ''} It does not feed into the estimated hours saved; it is a second opinion to compare against.
         </p>
         <div dangerouslySetInnerHTML={{ __html: html }} />
       </div>

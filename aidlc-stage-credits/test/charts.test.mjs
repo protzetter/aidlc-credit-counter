@@ -24,10 +24,10 @@ test('FR2.3/FR4.2/FR4.5: bars follow the data on one shared scale; a missing val
     title: 'Hours',
     categories: ['one', 'two'],
     series: [
-      { key: 'a', label: 'actual h', colour: PALETTE[0], values: [5, 10] },
-      { key: 'c', label: 'cocomo h', colour: PALETTE[3], values: [20, null] },
+      { key: 'a', label: 'actual hours', colour: PALETTE[0], values: [5, 10] },
+      { key: 'c', label: 'COCOMO hours', colour: PALETTE[3], values: [20, null] },
     ],
-    unit: 'h',
+    unit: 'hours',
     missingNote: true,
   });
   const b = bars(svg);
@@ -38,14 +38,14 @@ test('FR2.3/FR4.2/FR4.5: bars follow the data on one shared scale; a missing val
   for (const bar of b) assert.ok(Math.abs(bar.w - want(bar.v)) < 0.11, `${bar.s} ${bar.v}`);
   assert.equal(b.filter((x) => x.s === 'c').length, 1);
   assert.match(svg, /<text class="val" x="[\d.]+" y="[\d.]+">20\.00<\/text>/);
-  assert.match(svg, /<title>one, cocomo h: 20\.00 h<\/title>/);
-  assert.doesNotMatch(svg, /two, cocomo h/);
+  assert.match(svg, /<title>one, COCOMO hours: 20\.00 hours<\/title>/);
+  assert.doesNotMatch(svg, /two, COCOMO hours/);
   assert.ok(svg.includes('No bar means no figure.'));
   for (const t of sc.ticks) assert.ok(svg.includes(`>${t.toFixed(sc.decimals)}</text>`), `tick ${t}`);
 });
 
 test('FR2.4: a negative value runs left of the zero line', () => {
-  const svg = barChart({ id: 'c2', title: 'Saved', categories: ['x', 'y'], series: [{ key: 's', label: 'saved h', colour: PALETTE[4], values: [-6, 9] }] });
+  const svg = barChart({ id: 'c2', title: 'Saved', categories: ['x', 'y'], series: [{ key: 's', label: 'saved hours', colour: PALETTE[4], values: [-6, 9] }] });
   const zero = Number(/<line class="zero" x1="([\d.]+)"/.exec(svg)[1]);
   const [neg, pos] = bars(svg);
   assert.ok(Math.abs(neg.x + neg.w - zero) < 0.11, 'negative bar ends at zero');
@@ -89,7 +89,7 @@ test('FR2.5: the timeline places segments by their times in UTC, keeps short one
   assert.ok(segs[1].x > segs[0].x + segs[0].w, 'second window later');
   assert.ok(Math.abs(segs[0].w - segs[1].w) < 0.11, 'equal windows, equal widths');
   assert.equal(segs[2].w, 2);
-  assert.match(svg, /<title>alpha: 2026-01-01 10:00 to 2026-01-01 11:00 UTC, 1\.00 h<\/title>/);
+  assert.match(svg, /<title>alpha: 2026-01-01 10:00 to 2026-01-01 11:00 UTC, 1\.00 hours<\/title>/);
   assert.match(svg, />2026-01-01 10:00<\/text>/);
   assert.match(svg, />2026-01-01 14:00<\/text>/);
   assert.match(svg, /role="img" aria-labelledby="t1-t t1-d"/);
@@ -161,8 +161,8 @@ test('FR4.3/FR4.4: pressing a legend button hides its series and rescales the ot
     title: 'Hours',
     categories: ['one'],
     series: [
-      { key: 'a', label: 'actual h', colour: PALETTE[0], values: [10] },
-      { key: 'c', label: 'cocomo h', colour: PALETTE[3], values: [1000] },
+      { key: 'a', label: 'actual hours', colour: PALETTE[0], values: [10] },
+      { key: 'c', label: 'COCOMO hours', colour: PALETTE[3], values: [1000] },
     ],
   });
   const before = bars(svg);

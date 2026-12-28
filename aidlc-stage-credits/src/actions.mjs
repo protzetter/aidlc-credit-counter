@@ -20,6 +20,7 @@ import { complexityPoints, levelFor } from './complexity.mjs';
 import { buildExport, parseExport, serializeExport } from './exportfile.mjs';
 import { escapeHtml, renderPage, renderTable } from './html.mjs';
 import { explainHtml, explainModel, explainText } from './explain.mjs';
+import { LABELS } from './labels.mjs';
 import { CHART_CSS, CHART_SCRIPT, PALETTE, SERIES_COLOURS, barChart } from './charts.mjs';
 import {
   attributeIntents,
@@ -82,18 +83,21 @@ function levelOfIntent(root, space, intent, auditText, limits) {
  * requirement IDs, its level, the lines counted for COCOMO, its COCOMO figure (the sum of its stage
  * shares, which is the subtotal value) and the number of stages without a rate.
  */
-function reportExplainRow(root, space, audit, level, sizes, rows, cocomoSettings) {
+function reportExplainRow(root, space, audit, level, sizes, rows, cocomoSettings, scopes) {
   const mine = rows.filter((r) => r.intent === audit.intent);
+  const scope = scopes.get(audit.intent);
   const lined = [...(sizes ?? new Map()).values()].filter((n) => typeof n === 'number' && n > 0);
   const shares = mine.filter((r) => typeof r.cocomo === 'number');
   return {
     intent: audit.intent,
+    scope: scope ?? DEFAULT_SCOPE,
+    scopeSet: scope !== undefined,
     level: level ?? null,
     stagePoints: complexityPoints(parseStageWindows(audit.text), 0),
     idPoints: readRequirementIdCount(root, space, audit.intent),
     lines: lined.length > 0 ? lined.reduce((s, n) => s + n, 0) : null,
     cocomo: shares.length > 0 ? shares.reduce((s, r) => s + r.cocomo, 0) : null,
-    factor: factorFor(cocomoSettings, mine[0]?.scope ?? DEFAULT_SCOPE),
+    factor: factorFor(cocomoSettings, mine[0]?.scope ?? scope ?? DEFAULT_SCOPE),
     noRate: mine.filter((r) => r.noRate).length,
   };
 }
@@ -184,7 +188,8 @@ function collectReportRun({ startDir, sessionsRoot, intents = [], ratesFile, adj
   const totals = attributeIntents(audits, records);
   const levels = new Map(audits.map((a) => [a.intent, levelOfIntent(root, space, a.intent, a.text, loaded.limits)]));
   const sizes = stageSizes(audits, readFileWrites(sessions), root, loaded.cocomo.lines);
-  const computed = computeHours(audits, readIntentScopes(root, space), loaded.rates, levels, {
+  const scopes = readIntentScopes(root, space);
+  const computed = computeHours(audits, scopes, loaded.rates, levels, {
     settings: loaded.cocomo,
     sizes,
   });
@@ -203,7 +208,9 @@ function collectReportRun({ startDir, sessionsRoot, intents = [], ratesFile, adj
     limits: loaded.limits,
     cocomo: loaded.cocomo,
     adjustments: adjusted.state,
-    rows: audits.map((a) => reportExplainRow(root, space, a, levels.get(a.intent), sizes.get(a.intent), hours.rows, loaded.cocomo)),
+    rows: audits.map((a) => reportExplainRow(root, space, a, levels.get(a.intent), sizes.get(a.intent), hours.rows, loaded.cocomo, scopes)),
+    rates: loaded.rates,
+    stageRows: hours.rows,
   });
   return { root, space, audits, missing, loaded, sessions, records, totals, levels, sizes, hours, warnings, adjustState: adjusted.state, explanation, headline, summary };
 }
@@ -315,11 +322,11 @@ export function runCalibrate({ startDir, sessionsRoot, ratesFile, yes = false })
   }
   const groups = [...byScope.values()].sort((x, y) => byText(x.scope, y.scope));
   for (const g of groups) g.factor = g.manual / g.cocomo;
-  const head = ['scope', 'intents', 'lines', 'manual h', 'cocomo h', 'factor', 'lines/h'];
+  const head = ['scope', 'intents', 'lines', LABELS.manual, LABELS.cocomo, 'factor', LABELS.linesPerHour];
   const table = groups.map((g) => [g.scope, String(g.intents.length), String(Math.round(g.lines)), h2(g.manual), h2(g.cocomo), f3(g.factor), (g.lines / (g.cocomo * g.factor)).toFixed(1)]);
   const w = head.map((t, i) => Math.max(t.length, ...table.map((r) => r[i].length)));
   const line = (r) => r.map((c, i) => (i === 0 ? c.padEnd(w[i]) : c.padStart(w[i]))).join('  ').trimEnd();
-  const out = [`Calibration of cocomo h to manual h (lines counted ${loaded.cocomo.lines ?? 'gross'}):`, line(head), line(w.map((n) => '-'.repeat(n))), ...table.map(line)];
+  const out = [`Calibration of ${LABELS.cocomo} to ${LABELS.manual} (lines counted ${loaded.cocomo.lines ?? 'gross'}):`, line(head), line(w.map((n) => '-'.repeat(n))), ...table.map(line)];
   out.push('Intents used:');
   for (const g of groups) out.push(`- ${g.scope}: ${g.intents.join(', ')}`);
   for (const g of groups) {
@@ -462,6 +469,7 @@ function combineHours(byIntent, rates, noAdjust = false) {
   let cocomoSum = 0;
   let cocomoN = 0;
   const data = [];
+  const stageRows = [];
   for (const intent of [...byIntent.keys()].sort(byText)) {
     for (const e of byIntent.get(intent).sort((x, y) => byText(x.person, y.person))) {
       if (e.format_version < 2) {
@@ -478,7 +486,7 @@ function combineHours(byIntent, rates, noAdjust = false) {
       let c = 0;
       let cn = 0;
       for (const st of e.stages) {
-        // cocomo h comes from the export (v5 only), never recomputed from the rates file (FR6.1).
+        // COCOMO hours come from the export (v5 only), never recomputed from the rates file (FR6.1).
         if (typeof st.cocomo_hours === 'number') {
           c += st.cocomo_hours;
           cn++;
@@ -490,8 +498,21 @@ function combineHours(byIntent, rates, noAdjust = false) {
         }
         m += r.hours;
         // Multiplier from the export (v4; 1 for older files), or 1 with --no-llm-adjust (FR6.2, FR6.3).
-        am += r.hours * (noAdjust ? 1 : (st.multiplier ?? 1));
+        const mult = noAdjust ? 1 : (st.multiplier ?? 1);
+        am += r.hours * mult;
         a += st.elapsed_hours;
+        stageRows.push({
+          intent,
+          person: e.person,
+          scope: e.scope,
+          level,
+          stage: st.stage,
+          manual: r.hours,
+          actual: st.elapsed_hours,
+          noRate: r.noRate,
+          multiplier: mult,
+          cocomo: typeof st.cocomo_hours === 'number' ? st.cocomo_hours : null,
+        });
       }
       manual += m;
       adjManual += am;
@@ -502,7 +523,7 @@ function combineHours(byIntent, rates, noAdjust = false) {
       data.push({ intent, person: e.person, scope: e.scope, level, manual: m, actual: a, saved: m - a, adjManual: am, cocomo: cn > 0 ? c : null, adjSaved: am - a });
     }
   }
-  const head = ['intent', 'person', 'scope', 'complexity', 'manual h', 'actual h', 'saved h', 'adj manual h', 'cocomo h', 'adj saved h'];
+  const head = ['intent', 'person', 'scope', 'complexity', LABELS.manual, LABELS.actual, LABELS.saved, LABELS.adjManual, LABELS.cocomo, LABELS.adjSaved];
   const total = ['', 'TEAM TOTAL', '', '', h2(manual), h2(actual), h2(manual - actual), h2(adjManual), cocomoN > 0 ? h2(cocomoSum) : 'n/a', h2(adjManual - actual)];
   const headline =
     leftOut === rows.length
@@ -517,7 +538,7 @@ function combineHours(byIntent, rates, noAdjust = false) {
           adjSaved: adjManual - actual,
         });
   const note = leftOut > 0 ? `${leftOut} file${leftOut === 1 ? '' : 's'} left out of the hours figures (v1 exports have no scope or hours).` : null;
-  return { headline, head, rows, total, note, data };
+  return { headline, head, rows, total, note, data, stageRows };
 }
 
 /** The text of the hours block of the combined report, from `combineHours`. */
@@ -594,12 +615,12 @@ function combineHtml({ sections, hours, ignored, credits, elapsed, explanation =
         title: 'Hours per intent and person: actual and the three manual estimates',
         categories: cats,
         series: [
-          { key: 'actual', label: 'actual h', colour: C.actual, values: hours.data.map((r) => r.actual) },
-          { key: 'manual', label: 'manual h', colour: C.manual, values: hours.data.map((r) => r.manual) },
-          { key: 'adjManual', label: 'adj manual h', colour: C.adjManual, values: hours.data.map((r) => r.adjManual) },
-          { key: 'cocomo', label: 'cocomo h', colour: C.cocomo, values: hours.data.map((r) => r.cocomo) },
+          { key: 'actual', label: LABELS.actual, colour: C.actual, values: hours.data.map((r) => r.actual) },
+          { key: 'manual', label: LABELS.manual, colour: C.manual, values: hours.data.map((r) => r.manual) },
+          { key: 'adjManual', label: LABELS.adjManual, colour: C.adjManual, values: hours.data.map((r) => r.adjManual) },
+          { key: 'cocomo', label: LABELS.cocomo, colour: C.cocomo, values: hours.data.map((r) => r.cocomo) },
         ],
-        unit: 'h',
+        unit: LABELS.hours,
         missingNote: true,
       }),
       barChart({
@@ -607,10 +628,10 @@ function combineHtml({ sections, hours, ignored, credits, elapsed, explanation =
         title: 'Estimated hours saved per intent and person',
         categories: cats,
         series: [
-          { key: 'saved', label: 'saved h', colour: C.saved, values: hours.data.map((r) => r.saved) },
-          { key: 'adjSaved', label: 'adj saved h', colour: C.adjSaved, values: hours.data.map((r) => r.adjSaved) },
+          { key: 'saved', label: LABELS.saved, colour: C.saved, values: hours.data.map((r) => r.saved) },
+          { key: 'adjSaved', label: LABELS.adjSaved, colour: C.adjSaved, values: hours.data.map((r) => r.adjSaved) },
         ],
-        unit: 'h',
+        unit: LABELS.hours,
       }),
     );
   }
@@ -627,8 +648,8 @@ function combineHtml({ sections, hours, ignored, credits, elapsed, explanation =
             id: id(),
             title: `Elapsed hours per stage: ${it}`,
             categories: stages.map(([s]) => s),
-            series: [{ key: 'elapsed', label: 'elapsed h', colour: C.elapsed, values: stages.map(([, h]) => h) }],
-            unit: 'h',
+            series: [{ key: 'elapsed', label: LABELS.elapsed, colour: C.elapsed, values: stages.map(([, h]) => h) }],
+            unit: LABELS.hours,
           }),
           '</details>',
         ].join('\n'),
@@ -741,6 +762,8 @@ export function runCombine({ startDir, files, ratesFile, noAdjust = false, html,
           adjustments: noAdjust ? 'off' : 'file',
           calibrated: Boolean(loaded.cocomo?.calibration),
           rows: hours.data.map((r) => ({ intent: r.intent, person: r.person, scope: r.scope, level: r.level, cocomo: r.cocomo })),
+          rates: loaded.rates,
+          stageRows: hours.stageRows,
         });
   const parts = [sections.map(combineSectionText).join('\n\n'), combineHoursText(hours)];
   const ignoredLines = ignored.map((i) => ({ file: i.file, newer: finalFile(i.lostTo) }));
@@ -1053,7 +1076,7 @@ export function runAdjust({
       (notCovered > 0 ? `; not covered by the reply: ${notCovered}` : ''),
     ...result,
     '',
-    '`report` now shows the adjusted figures (adj manual h, adj saved h); they are an estimate.',
+    '`report` now shows the adjusted figures (adjusted manual hours, adjusted saved hours); they are an estimate.',
   ];
   return { stdout: out.join('\n'), stderr: warnings, exitCode: 0 };
 }

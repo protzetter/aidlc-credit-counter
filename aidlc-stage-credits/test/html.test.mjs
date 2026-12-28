@@ -72,7 +72,7 @@ test('FR1.1/FR1.3/FR2/FR4.5/FR5.3: the report page holds the summary table, the 
   assert.match(page, /<title>i-a \(complex\): 1\.750 credits<\/title>/);
   assert.match(page, /<title>outside any stage: 0\.500 credits<\/title>/);
   assert.match(page, /<title>alpha: 1\.500 credits<\/title>/);
-  assert.match(page, /<title>alpha: 2026-01-01 10:00 to 2026-01-01 10:10 UTC, 0\.17 h<\/title>/);
+  assert.match(page, /<title>alpha: 2026-01-01 10:00 to 2026-01-01 10:10 UTC, 0\.17 hours<\/title>/);
   // no cocomo figure: no bar, not a zero bar, and the note says so
   assert.doesNotMatch(page, /data-s="cocomo" data-v=/);
   assert.ok(page.includes('No bar means no figure.'));
@@ -206,10 +206,10 @@ test('FR3.1/FR3.2/FR4.2/FR5: combine --html writes the page for v5, v4 and v1 in
     }
     assert.doesNotMatch(page, /class="timeline"/);
     assert.ok(page.includes('<title>i&lt;1&gt;, dee: 3.500 credits</title>'));
-    assert.ok(page.includes('<title>i&lt;1&gt; / ana &lt;b&gt;&amp;&quot;x&quot;, cocomo h: 12.50 h</title>'));
-    assert.doesNotMatch(page, /<title>i&lt;1&gt; \/ bob, cocomo h/);
+    assert.ok(page.includes('<title>i&lt;1&gt; / ana &lt;b&gt;&amp;&quot;x&quot;, COCOMO hours: 12.50 hours</title>'));
+    assert.doesNotMatch(page, /<title>i&lt;1&gt; \/ bob, COCOMO hours/);
     // elapsed hours per stage: summed over ana and bob (v1 dee has none)
-    assert.ok(page.includes('<title>alpha: 2.00 h</title>') && page.includes('<title>beta: 2.00 h</title>'));
+    assert.ok(page.includes('<title>alpha: 2.00 hours</title>') && page.includes('<title>beta: 2.00 hours</title>'));
     assert.equal(page.split('<script>').length - 1, 1);
     assert.doesNotMatch(page, /<link|<img|https?:|\ssrc=|\son[a-z]+=/i);
 

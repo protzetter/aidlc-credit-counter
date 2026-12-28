@@ -172,11 +172,11 @@ test('FR3.1/FR3.3/NFR1/NFR2: columns, subtotals, total, stable output, same cred
   const h = computeHours([A, B], new Map(), rates);
   const text = formatIntentsReport(totals, h);
   assert.equal(text, formatIntentsReport(attributeIntents([A, B], recs), computeHours([A, B], new Map(), rates)));
-  assert.match(text, /^intent +stage +credits +manual h +actual h +saved h +adj manual h +cocomo h +adj saved h$/m);
+  assert.match(text, /^intent +stage +credits +manual hours +actual hours +saved hours +adjusted manual hours +COCOMO hours +adjusted saved hours$/m);
   assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +n\/a +1\.00$/m);
   assert.match(text, /^ +subtotal +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +n\/a +1\.00$/m);
   assert.match(text, /^ +TOTAL +1\.500 +2\.50 +4\.00 +-1\.50 +2\.50 +n\/a +-1\.50$/m);
-  assert.doesNotMatch(text, /^\s*(\S+: )?cocomo h:/m);
+  assert.doesNotMatch(text, /^\s*(\S+: )?COCOMO hours:/m);
   // credit figures are those of the old layout
   assert.match(formatIntentsReport(totals), /i-a\s+alpha\s+1\.500/);
 });
@@ -194,7 +194,7 @@ test('FR5.1/FR3.2/FR5.2/FR7.1: adjusted columns, clamped marker and footnote, he
   assert.match(text, /^\* multiplier limited to the 0\.25 to 4\.0 range\.$/m);
   const head = hoursHeadline(h.total);
   assert.match(head, /^Estimated hours saved: /);
-  assert.match(head, /Adjusted: -?\d+\.\d\d h saved \(manual \d+\.\d\d h\)\.$/);
+  assert.match(head, /Adjusted: -?\d+\.\d\d hours saved \(manual \d+\.\d\d hours\)\.$/);
   assert.doesNotMatch(formatIntentsReport(totals, computeHours([A, B], new Map(), rates)), /^\* multiplier/m);
 });
 
@@ -219,10 +219,10 @@ test('FR3.3/FR6.1: report prints the headline first and honours the project file
     const p = project(t, { scope: 'poc', rateFile: { poc: { stages: { alpha: 4 } } } });
     const r = runReport({ startDir: p.root, sessionsRoot: p.sessionsRoot });
     assert.equal(r.exitCode, 0);
-    assert.match(r.stdout.split('\n')[0], /^Estimated hours saved: 3\.00 h \(manual 4\.00 h minus actual 1\.00 h/);
+    assert.match(r.stdout.split('\n')[0], /^Estimated hours saved: 3\.00 hours \(manual 4\.00 hours minus actual 1\.00 hours/);
     put(join(t.base, 'r2.json'), JSON.stringify({ poc: { stages: { alpha: 10 } } }));
     const r2 = runReport({ startDir: p.root, sessionsRoot: p.sessionsRoot, ratesFile: join(t.base, 'r2.json') });
-    assert.match(r2.stdout.split('\n')[0], /saved: 9\.00 h/);
+    assert.match(r2.stdout.split('\n')[0], /saved: 9\.00 hours/);
     const bad = runReport({ startDir: p.root, sessionsRoot: p.sessionsRoot, ratesFile: 'missing.json' });
     assert.equal(bad.exitCode, 1);
     assert.match(bad.stderr, /missing\.json cannot be read/);
@@ -289,7 +289,7 @@ test('FR5.1 to FR5.4: v2 only, v1 only and mixed; blank hours and left-out note;
     put(join(t.base, 'b.json'), exp1('bob'));
     const rf = (f) => join(t.base, f);
     const v2 = runCombine({ startDir: t.base, files: ['a.json'], ratesFile: rf('r.json') });
-    assert.match(v2.stdout.split('\n\n')[1], /^Estimated hours saved: 6\.00 h/);
+    assert.match(v2.stdout.split('\n\n')[1], /^Estimated hours saved: 6\.00 hours/);
     assert.match(v2.stdout, /^i +ana +poc +no complexity +10\.00 +4\.00 +6\.00 +10\.00 +n\/a +6\.00$/m);
     assert.doesNotMatch(v2.stdout, /left out/);
     const v1 = runCombine({ startDir: t.base, files: ['b.json'], ratesFile: rf('r.json') });
@@ -317,8 +317,8 @@ test('FR6.1/FR2.2: --rates-file is accepted by report, export and combine and re
     const p = project(t, { scope: 'poc' });
     put(join(p.root, 'r.json'), JSON.stringify({ poc: { stages: { alpha: 7 } } }));
     const env = { cwd: p.root, sessionsRoot: p.sessionsRoot, now: Date.parse('2026-01-01T12:00:00Z'), toolVersion: '1.3.0' };
-    assert.match(main(['report', '--rates-file', 'r.json'], env).stdout.split('\n')[0], /saved: 6\.00 h/);
-    assert.match(main(['--rates-file=r.json'], env).stdout.split('\n')[0], /saved: 6\.00 h/);
+    assert.match(main(['report', '--rates-file', 'r.json'], env).stdout.split('\n')[0], /saved: 6\.00 hours/);
+    assert.match(main(['--rates-file=r.json'], env).stdout.split('\n')[0], /saved: 6\.00 hours/);
     assert.equal(main(['export', 'o.json', '--person', 'ana', '--rates-file', 'r.json'], env).exitCode, 0);
     assert.match(main(['combine', 'o.json', '--rates-file', 'r.json'], env).stdout, /7\.00/);
     for (const argv of [['report', '--rates-file'], ['export', 'x.json', '--rates-file'], ['combine', 'o.json', '--rates-file=']]) {
@@ -393,14 +393,14 @@ test('FR3.1 to FR3.3: report shows the level, uses its hours and counts intents 
     const p = project(t, { scope: 'poc', rateFile: { poc: { stages: { alpha: 4 }, levels: { large: { stages: { alpha: 8 } } } }, complexity: { small_max: 0, medium_max: 1 } } });
     const run = () => runReport({ startDir: p.root, sessionsRoot: p.sessionsRoot });
     const none = run();
-    assert.match(none.stdout.split('\n')[0], /manual 4\.00 h.*1 intent had no complexity; its manual hours are the unscaled medium figures\./);
+    assert.match(none.stdout.split('\n')[0], /manual 4\.00 hours.*1 intent had no complexity; its manual hours are the unscaled medium figures\./);
     assert.match(none.stdout, /i-1 \(no complexity\)/);
     put(
       join(p.root, 'aidlc', 'spaces', 'default', 'intents', 'i-1', 'inception', 'requirements-analysis', 'traceability.json'),
       JSON.stringify({ ids: [{ id: 'FR1' }, { id: 'FR2' }] }),
     );
     const big = run();
-    assert.match(big.stdout.split('\n')[0], /manual 8\.00 h/);
+    assert.match(big.stdout.split('\n')[0], /manual 8\.00 hours/);
     const tableText = (s) => s.split('\n\nHow the hours are worked out:')[0];
     assert.doesNotMatch(tableText(big.stdout), /no complexity/);
     assert.match(big.stdout, /i-1 \(large\) +alpha +2\.000 +8\.00/);
@@ -492,7 +492,7 @@ test('FR2.3/FR2.4/FR4.2/FR5.1: cocomo is computed once per intent, split by line
     applyAdjustments(computeHours([aud('i-1')], new Map(), BUILT_IN_RATES, undefined, { settings: DEFAULT_COCOMO, sizes }), null),
   );
   assert.match(text, new RegExp(`^ +subtotal .* ${fig1.toFixed(2).replace('.', '\\.')} +[\\d.-]+$`, 'm'));
-  assert.doesNotMatch(text, /^\s*(\S+: )?cocomo h:/m);
+  assert.doesNotMatch(text, /^\s*(\S+: )?COCOMO hours:/m);
   assert.match(text, new RegExp(`^ +TOTAL .* ${fig1.toFixed(2).replace('.', '\\.')} +[\\d.-]+$`, 'm'));
   // export stores the shares
   const exp = buildExport({

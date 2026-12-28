@@ -19,10 +19,10 @@ function Timeline({ windows }) {
             <span className="timeline__label">{r.stage}</span>
             <span className="timeline__track" aria-hidden="true">
               {r.bars.map((b, i) => (
-                <span key={i} className="timeline__bar" style={{ left: `${b.left}%`, width: `${b.width}%` }} title={`${r.stage}: ${formatUtc(b.start)} to ${formatUtc(b.end)}, ${fmt2(b.hours)} h`} />
+                <span key={i} className="timeline__bar" style={{ left: `${b.left}%`, width: `${b.width}%` }} title={`${r.stage}: ${formatUtc(b.start)} to ${formatUtc(b.end)}, ${fmt2(b.hours)} hours`} />
               ))}
             </span>
-            <span className="timeline__hours num">{fmt2(r.hours)} h</span>
+            <span className="timeline__hours num">{fmt2(r.hours)} hours</span>
             <span className="sr-only">
               {r.bars.map((b) => `${formatUtc(b.start)} to ${formatUtc(b.end)}`).join('; ')}
             </span>
@@ -98,12 +98,12 @@ export default function IntentDetail({ intent, onBack, onExplain, canExplain = t
       <dl className="tiles">
         {[
           ['Kiro credits', fmt3(intent.credits), ''],
-          ['Actual', fmt2(intent.actual), 'h'],
-          ['Manual estimate', fmt2(intent.manual), 'h'],
-          ['Estimated hours saved', fmt2(intent.saved), 'h'],
-          ['Adjusted manual estimate', fmt2(intent.adjManual), 'h'],
-          ['Estimated adjusted hours saved', fmt2(intent.adjSaved), 'h'],
-          ['COCOMO benchmark', fmt2(intent.cocomo), 'h'],
+          ['Actual hours', fmt2(intent.actual), 'hours'],
+          ['Manual hours', fmt2(intent.manual), 'hours'],
+          ['Estimated saved hours', fmt2(intent.saved), 'hours'],
+          ['Adjusted manual hours', fmt2(intent.adjManual), 'hours'],
+          ['Estimated adjusted saved hours', fmt2(intent.adjSaved), 'hours'],
+          ['COCOMO hours', fmt2(intent.cocomo), 'hours'],
         ].map(([k, v, u]) => (
           <div key={k} className="tile">
             <dt>{k}</dt>
@@ -119,7 +119,7 @@ export default function IntentDetail({ intent, onBack, onExplain, canExplain = t
       </p>
       <h3>Stages</h3>
       <p className="small muted" data-testid="stage-definitions">
-        Actual h is the time the stage ran. Manual h is the estimate for doing it by hand. Est. saved h is manual h minus actual h. Adj. manual h is manual h times the stage multiplier. COCOMO h is an independent benchmark from lines written.
+        Actual hours is the time the stage ran. Manual hours is the estimate for doing it by hand. Estimated saved hours is manual hours minus actual hours. Adjusted manual hours is manual hours times the stage multiplier. COCOMO hours is an independent benchmark from lines written.
         {canExplain ? (
           <>
             {' '}
@@ -137,11 +137,11 @@ export default function IntentDetail({ intent, onBack, onExplain, canExplain = t
               <th scope="col">Stage</th>
               <th scope="col">State</th>
               <th scope="col" className="num">Credits</th>
-              <th scope="col" className="num">Actual h</th>
-              <th scope="col" className="num">Manual h</th>
-              <th scope="col" className="num">Est. saved h</th>
-              <th scope="col" className="num">Adj. manual h</th>
-              <th scope="col" className="num">COCOMO h</th>
+              <th scope="col" className="num">Actual hours</th>
+              <th scope="col" className="num">Manual hours</th>
+              <th scope="col" className="num">Estimated saved hours</th>
+              <th scope="col" className="num">Adjusted manual hours</th>
+              <th scope="col" className="num">COCOMO hours</th>
               <th scope="col">Marks</th>
             </tr>
           </thead>

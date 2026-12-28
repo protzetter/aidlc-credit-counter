@@ -253,6 +253,53 @@ export function loadRates({ projectDir, ratesFile }) {
   return { rates: BUILT_IN_RATES, source: 'built-in', limits: DEFAULT_LIMITS, cocomo: DEFAULT_COCOMO, kind: 'built-in', builtInHours: true };
 }
 
+/** The number of stages and the scope names of the built-in table, counted from the table itself. */
+export function builtInCounts() {
+  return { stages: STAGES.length, scopes: Object.keys(BUILT_IN_RATES) };
+}
+
+// True when the hours of a stage come from the stage's own figure in the scope (or its level), not from
+// a `default` figure (a level or scope `default`, or the `default` scope).
+function ownFigure(rates, scope, stage, level) {
+  const lv = level && level !== 'medium' ? rates[scope]?.levels?.[level] : undefined;
+  if (lv && lv.stages && typeof lv.stages[stage] === 'number') return true;
+  if (lv && typeof lv.default === 'number') return false;
+  const e = rates[scope];
+  return Boolean(e && e.stages && typeof e.stages[stage] === 'number');
+}
+
+/**
+ * The hours table in effect for one scope: every stage of `STAGES` with its small, medium and large
+ * hours, resolved with `resolveHours` (the same chain the report uses). `fromDefault` marks a value that
+ * comes from a `default` figure and not from the stage's own entry. A stage with 0 hours at every level
+ * is listed in `zeroStages`, not in `rows`; `noRateStages` are the zero stages that no entry covers.
+ * A scope without an entry (`entryExists` false) shows the table of the `default` scope it falls back to.
+ * Pure: reads only its arguments.
+ * @returns {{scope:string, entryExists:boolean,
+ *   rows:{stage:string, small:number, medium:number, large:number, fromDefault:{small:boolean,medium:boolean,large:boolean}}[],
+ *   zeroStages:string[], noRateStages:string[]}}
+ */
+export function hoursTable(rates, scope) {
+  const rows = [];
+  const zeroStages = [];
+  const noRateStages = [];
+  for (const stage of STAGES) {
+    const row = { stage, fromDefault: {} };
+    let noRate = true;
+    for (const level of LEVELS) {
+      const r = resolveHours(rates, scope, stage, level);
+      row[level] = r.hours;
+      row.fromDefault[level] = !ownFigure(rates, scope, stage, level);
+      if (!r.noRate) noRate = false;
+    }
+    if (LEVELS.every((l) => row[l] === 0)) {
+      zeroStages.push(stage);
+      if (noRate) noRateStages.push(stage);
+    } else rows.push(row);
+  }
+  return { scope, entryExists: Boolean(rates[scope]), rows, zeroStages, noRateStages };
+}
+
 /**
  * Manual hours for a stage. With a level: the scope's level `stages` value, else the level's
  * `default`, else the medium chain. Without a level (or `medium`) the medium chain: scope stage

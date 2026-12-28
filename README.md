@@ -93,7 +93,7 @@ node aidlc-stage-credits/bin/aidlc-stage-credits.mjs
 
 See the [package README](aidlc-stage-credits/README.md) for options, export format, exit codes and known limits. For how every hour figure is calculated, and how `adjust` and `calibrate` change them, read the [estimation user manual](docs/estimation_user_manual.md).
 
-Since 1.10.0 the text of `report` and `combine`, and the `--html` pages, end with a block "How the hours are worked out": it defines `manual h`, `adj manual h` and `cocomo h`, lists the settings in effect for the run and gives the inputs per intent. Earlier lines are unchanged, and `export` does not print it.
+Since 1.10.0 the text of `report` and `combine`, and the `--html` pages, end with a block "How the hours are worked out". Since 1.14.0 the block has five parts: what each figure means (a definition, a formula and a worked example from your own first intent for `manual hours`, `actual hours`, `saved hours`, `adjusted manual hours`, `adjusted saved hours`, `COCOMO hours` and the complexity level, plus what `no rate`, `no complexity`, `*` and `n/a` mean), the settings in effect (each with how to change it), the hours table in effect for every scope in the run (one table per scope with the stage rows and the small, medium and large hours, the levels in use marked), how to change the hours table (the file `aidlc/stage-credits-rates.json` or `--rates-file`, the rules and a JSON example), and the inputs per intent. Every figure says "hours" in words. `export` does not print the block; in `combine` the table is computed from the rates of the machine running it.
 
 ## HTML page with graphs (`--html`)
 
@@ -130,7 +130,7 @@ npm run build --prefix aidlc-stage-credits/dashboard
 ```
 aidlc-stage-credits adjust --assistant 'claude -p'          # preview, sends nothing
 aidlc-stage-credits adjust --assistant 'claude -p' --yes    # run it
-aidlc-stage-credits                                         # see adj manual h / adj saved h
+aidlc-stage-credits                                         # see adjusted manual hours / adjusted saved hours
 ```
 
 With Kiro CLI, use its non-interactive chat mode as the assistant. It takes the prompt as a positional argument (`kiro-cli chat --no-interactive "your prompt here"`):
@@ -143,7 +143,7 @@ The assistant must read a prompt on standard input and answer once on standard o
 
 ## Rate table (calibrate it to your own team)
 
-`manual h` is the hours a person would need to do a stage by hand. It comes from a rate table of hours per stage and scope. The built-in numbers are a starting point, not a measurement. Replace them with your own calibration.
+`manual hours` is the hours a person would need to do a stage by hand. It comes from a rate table of hours per stage and scope. The built-in numbers are a starting point, not a measurement. Replace them with your own calibration.
 
 Built-in hours at `medium` complexity (the three bootstrap stages are 0 everywhere):
 
@@ -204,13 +204,13 @@ Create `aidlc/stage-credits-rates.json` in your project. It replaces the built-i
 
 The package README has the full format, the fallback order and the optional `cocomo` and `assistant` entries: [rates file layout](aidlc-stage-credits/README.md).
 
-## COCOMO II baseline (`cocomo h`)
+## COCOMO II baseline (`COCOMO hours`)
 
-`report` also shows `cocomo h`, an independent COCOMO II.2000 estimate computed from the lines Kiro wrote. It is for comparison only and does not change the headline or the saved-hours figures. The figure is on the subtotal and TOTAL rows and covers the stages that wrote lines (the others show `n/a`). Formula, defaults, overrides and limits are in the [package README](aidlc-stage-credits/README.md#cocomo-ii-baseline-cocomo-h).
+`report` also shows `COCOMO hours`, an independent COCOMO II.2000 estimate computed from the lines Kiro wrote. It is for comparison only and does not change the headline or the saved-hours figures. The figure is on the subtotal and TOTAL rows and covers the stages that wrote lines (the others show `n/a`). Formula, defaults, overrides and limits are in the [package README](aidlc-stage-credits/README.md#cocomo-ii-baseline-cocomo-hours).
 
-## Calibrating `cocomo h` (since 1.11.0)
+## Calibrating `COCOMO hours` (since 1.11.0)
 
-The `cocomo` block of the rates file also takes `factor`, `factors` (a number above zero per scope) and `lines` (`"gross"`, the default, or `"net"`, which counts each file once per intent). A factor multiplies `cocomo h`; the headline and saved hours do not change. `aidlc-stage-credits calibrate` works out one factor per scope (sum of `manual h` divided by sum of uncalibrated `cocomo h`) and prints it with the lines per hour; it writes nothing unless you add `--yes`, which sets `cocomo.factors` in the rates file in effect and keeps everything else in it. Calibrating makes `cocomo h` agree with the rates table on average per scope, and a scope resting on one or two intents gives an unreliable factor. Details: [package README](aidlc-stage-credits/README.md).
+The `cocomo` block of the rates file also takes `factor`, `factors` (a number above zero per scope) and `lines` (`"gross"`, the default, or `"net"`, which counts each file once per intent). A factor multiplies `COCOMO hours`; the headline and saved hours do not change. `aidlc-stage-credits calibrate` works out one factor per scope (sum of `manual hours` divided by sum of uncalibrated `COCOMO hours`) and prints it with the lines per hour; it writes nothing unless you add `--yes`, which sets `cocomo.factors` in the rates file in effect and keeps everything else in it. Calibrating makes `COCOMO hours` agree with the rates table on average per scope, and a scope resting on one or two intents gives an unreliable factor. Details: [package README](aidlc-stage-credits/README.md).
 
 ## Repository layout
 

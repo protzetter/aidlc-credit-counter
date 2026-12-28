@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statS
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runReport, runExport, runCombine, runArtifacts, runAdjust } from '../src/actions.mjs';
+import { runReport, runExport, runCombine, runArtifacts, runAdjust, runDashboard } from '../src/actions.mjs';
 import { parseExport } from '../src/exportfile.mjs';
 import { cocomoHours } from '../src/cocomo.mjs';
 
@@ -459,9 +459,9 @@ test('FR5.1/FR7.1: report with an adjustments file shows the adjusted columns an
     withAdjust(f, ADJ(1.5));
     const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'rates.json' });
     assert.equal(r.exitCode, 0);
-    assert.match(r.stdout, /adj manual h +cocomo h +adj saved h/);
+    assert.match(r.stdout, /adjusted manual hours +COCOMO hours +adjusted saved hours/);
     assert.match(r.stdout, /alpha[^\n]* 4\.00 [^\n]* 6\.00 +n\/a +5\.83$/m);
-    assert.match(r.stdout.split('\n')[0], /Adjusted: .* h saved \(manual /);
+    assert.match(r.stdout.split('\n')[0], /Adjusted: .* hours saved \(manual /);
   } finally {
     f.cleanup();
   }
@@ -535,11 +535,11 @@ test('FR6.2: combine of a v4 and a v3 export shows adjusted figures, multiplier 
     combineFiles(f);
     const r = runCombine({ startDir: f.root, files: ['a.json', 'b.json'], ratesFile: 'rates.json' });
     assert.equal(r.exitCode, 0);
-    assert.match(r.stdout, /adj manual h +cocomo h +adj saved h/);
+    assert.match(r.stdout, /adjusted manual hours +COCOMO hours +adjusted saved hours/);
     assert.match(r.stdout, /^i +ana +poc +no complexity +10\.00 +1\.00 +9\.00 +20\.00 +n\/a +19\.00$/m);
     assert.match(r.stdout, /^i +bob +poc +no complexity +10\.00 +1\.00 +9\.00 +10\.00 +n\/a +9\.00$/m);
     assert.match(r.stdout, /^ +TEAM TOTAL +20\.00 +2\.00 +18\.00 +30\.00 +n\/a +28\.00$/m);
-    assert.match(r.stdout, /Adjusted: 28\.00 h saved \(manual 30\.00 h\)/);
+    assert.match(r.stdout, /Adjusted: 28\.00 hours saved \(manual 30\.00 hours\)/);
   } finally {
     f.cleanup();
   }
@@ -636,7 +636,7 @@ test('FR1.1/FR1.3/FR2.2/FR6.1: with --yes the fake assistant writes the stage mu
     assert.doesNotMatch(prompt, new RegExp(SECRET));
     // the written file feeds report as before
     const rep = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, intents: ['i-1'], ratesFile });
-    assert.match(rep.stdout, /Adjusted: -?\d+\.\d\d h saved/);
+    assert.match(rep.stdout, /Adjusted: -?\d+\.\d\d hours saved/);
     assert.doesNotMatch(rep.stderr, /Warning/);
   } finally {
     f.cleanup();
@@ -845,7 +845,7 @@ test('FR2.1/FR2.2/FR4.1/FR4.2: a stage with counted lines shows its figure, othe
     assert.match(r.stdout, /^ +beta +0\.000 .* n\/a +[\d.-]+$/m);
     assert.match(r.stdout, new RegExp(`^ +subtotal +1\\.500 .* ${fig.replace('.', '\\.')} +[\\d.-]+$`, 'm'));
     assert.match(r.stdout, new RegExp(`^ +TOTAL +[\\d.]+ .* ${fig.replace('.', '\\.')} +[\\d.-]+$`, 'm'));
-    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?cocomo h:/m);
+    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?COCOMO hours:/m);
     assert.equal(r.stdout, runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot }).stdout);
   } finally {
     f.cleanup();
@@ -860,7 +860,7 @@ test('NFR1/FR4.3: the existing figures and the headline are the same with and wi
       s
         .split('\n\nHow the hours are worked out:')[0]
         .split('\n')
-        .filter((l) => !/^\s*(\S+: )?cocomo h:/.test(l))
+        .filter((l) => !/^\s*(\S+: )?COCOMO hours:/.test(l))
         .map((l) => l.replace(/ +(n\/a|\d+\.\d\d)( +-?\d+\.\d\d)$/, '$2').replace(/ +/g, ' ').replace(/-{2,}/g, '-'))
         .join('\n');
     const before = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot });
@@ -883,7 +883,7 @@ test('FR3.1/FR3.4/FR3.5: a cocomo block in the project file is used; a bad one s
     assert.equal(r.exitCode, 0);
     const fig = (cocomoHours(120) * 2).toFixed(2);
     assert.match(r.stdout, new RegExp(`^ +TOTAL +[\\d.]+ .* ${fig.replace('.', '\\.')} +[\\d.-]+$`, 'm'));
-    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?cocomo h:/m);
+    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?COCOMO hours:/m);
     // a file with only cocomo keeps the built-in hours rates
     assert.equal(r.stdout.split('\n')[0], base.split('\n')[0]);
     put(join(f.root, 'aidlc', 'stage-credits-rates.json'), JSON.stringify({ cocomo: { multipliers: { RELY: 'extra_high' } } }));
@@ -907,7 +907,7 @@ test('FR3.4: --rates-file replaces the project file cocomo block and the built-i
     const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'other.json' });
     const f1 = cocomoHours(120).toFixed(2).replace('.', '\\.');
     assert.match(r.stdout, new RegExp(`^ +TOTAL +[\\d.]+ .* ${f1} +[\\d.-]+$`, 'm'));
-    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?cocomo h:/m);
+    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?COCOMO hours:/m);
     put(join(f.root, 'only.json'), JSON.stringify({ cocomo: { hours_per_person_month: 76 } }));
     const o = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'only.json' });
     assert.match(o.stdout, new RegExp(`^ +TOTAL .* ${(cocomoHours(120) / 2).toFixed(2).replace('.', '\\.')} +[\\d.-]+$`, 'm'));
@@ -924,7 +924,7 @@ test('FR5.1/FR4.2/NFR5: export stores cocomo_hours per stage (null when none), p
     withWrites(f);
     const r = runExport({ startDir: f.root, sessionsRoot: f.sessionsRoot, file: 'o.json', person: 'ana', now: NOW, toolVersion: '1.7.0' });
     assert.equal(r.exitCode, 0);
-    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?cocomo h:/m);
+    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?COCOMO hours:/m);
     const text = readFileSync(join(f.root, 'o.json'), 'utf8');
     const exp = parseExport(text).export;
     assert.equal(exp.format_version, 5);
@@ -940,7 +940,7 @@ test('FR1.1/FR1.2/FR2.1/FR2.3/FR3.1: report, export and combine print no cocomo 
   const f = fixture();
   try {
     withWrites(f);
-    const none = /^\s*(\S+: )?cocomo h:/m;
+    const none = /^\s*(\S+: )?COCOMO hours:/m;
     const fig = cocomoHours(120).toFixed(2).replace('.', '\\.');
     const one = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot });
     assert.doesNotMatch(one.stdout, none);
@@ -990,20 +990,20 @@ test('FR6.1/FR6.2: combine shows cocomo h from v5 exports, n/a for v4, never rec
     put(join(f.root, 'r1.json'), JSON.stringify({ poc: { stages: { alpha: 10 } } }));
     put(join(f.root, 'r2.json'), JSON.stringify({ poc: { stages: { alpha: 20 } }, cocomo: { a: 9 } }));
     const only5 = runCombine({ startDir: f.root, files: ['v5.json'], ratesFile: 'r1.json' });
-    assert.match(only5.stdout, /adj manual h +cocomo h +adj saved h/);
+    assert.match(only5.stdout, /adjusted manual hours +COCOMO hours +adjusted saved hours/);
     assert.match(only5.stdout, /^i +ana +poc +no complexity +.* 12\.50 +[-\d.]+$/m);
-    assert.doesNotMatch(only5.stdout, /^\s*(\S+: )?cocomo h:/m);
+    assert.doesNotMatch(only5.stdout, /^\s*(\S+: )?COCOMO hours:/m);
     assert.match(only5.stdout, /^ +TEAM TOTAL +.* 12\.50 +[-\d.]+$/m);
     const only4 = runCombine({ startDir: f.root, files: ['v4.json'], ratesFile: 'r1.json' });
     assert.match(only4.stdout, /^i +bob +poc +no complexity +.* n\/a +[-\d.]+$/m);
     assert.match(only4.stdout, /^ +TEAM TOTAL +.* n\/a +[-\d.]+$/m);
-    assert.doesNotMatch(only4.stdout, /^\s*(\S+: )?cocomo h:/m);
+    assert.doesNotMatch(only4.stdout, /^\s*(\S+: )?COCOMO hours:/m);
     const mixed = runCombine({ startDir: f.root, files: ['v5.json', 'v4.json'], ratesFile: 'r1.json' });
     assert.match(mixed.stdout, /^ +TEAM TOTAL +.* 12\.50 +[-\d.]+$/m);
-    assert.doesNotMatch(mixed.stdout, /^\s*(\S+: )?cocomo h:/m);
+    assert.doesNotMatch(mixed.stdout, /^\s*(\S+: )?COCOMO hours:/m);
     const other = runCombine({ startDir: f.root, files: ['v5.json'], ratesFile: 'r2.json' });
     assert.match(other.stdout, /^ +TEAM TOTAL +.* 12\.50 +[-\d.]+$/m);
-    assert.doesNotMatch(other.stdout, /^\s*(\S+: )?cocomo h:/m);
+    assert.doesNotMatch(other.stdout, /^\s*(\S+: )?COCOMO hours:/m);
   } finally {
     f.cleanup();
   }
@@ -1018,7 +1018,7 @@ test('FR6.2: the newest export per person and intent still wins for cocomo h', (
     put(join(f.root, 'new.json'), cocomoExport(5, 'ana', 7));
     const r = runCombine({ startDir: f.root, files: ['old.json', 'new.json'] });
     assert.match(r.stdout, /^ +TEAM TOTAL +.* 7\.00 +[-\d.]+$/m);
-    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?cocomo h:/m);
+    assert.doesNotMatch(r.stdout, /^\s*(\S+: )?COCOMO hours:/m);
   } finally {
     f.cleanup();
   }
@@ -1033,17 +1033,17 @@ test('NFR1/FR1.5: report and combine text are the 1.7.2 output followed by the e
     assert.equal(
       r.stdout.split(BLOCK)[0],
       [
-        'Estimated hours saved: 11.83 h (manual 12.00 h minus actual 0.17 h; an estimate). 1 intent had no complexity; its manual hours are the unscaled medium figures. Adjusted: 11.83 h saved (manual 12.00 h).',
+        'Estimated hours saved: 11.83 hours (manual 12.00 hours minus actual 0.17 hours; an estimate). 1 intent had no complexity; its manual hours are the unscaled medium figures. Adjusted: 11.83 hours saved (manual 12.00 hours).',
         'Intents: 1   Sessions: 1   Credit records: 3',
-        'intent               stage              credits  manual h  actual h  saved h  adj manual h  cocomo h  adj saved h',
-        '-------------------  -----------------  -------  --------  --------  -------  ------------  --------  -----------',
-        'i-1 (no complexity)  alpha                1.500      6.00      0.17     5.83          6.00       n/a         5.83',
-        '                     beta                 0.000      6.00      0.00     6.00          6.00       n/a         6.00',
-        '                     subtotal             1.500     12.00      0.17    11.83         12.00       n/a        11.83',
-        '-------------------  -----------------  -------  --------  --------  -------  ------------  --------  -----------',
+        'intent               stage              credits  manual hours  actual hours  saved hours  adjusted manual hours  COCOMO hours  adjusted saved hours',
+        '-------------------  -----------------  -------  ------------  ------------  -----------  ---------------------  ------------  --------------------',
+        'i-1 (no complexity)  alpha                1.500          6.00          0.17         5.83                   6.00           n/a                  5.83',
+        '                     beta                 0.000          6.00          0.00         6.00                   6.00           n/a                  6.00',
+        '                     subtotal             1.500         12.00          0.17        11.83                  12.00           n/a                 11.83',
+        '-------------------  -----------------  -------  ------------  ------------  -----------  ---------------------  ------------  --------------------',
         '                     outside any stage    2.250',
-        '-------------------  -----------------  -------  --------  --------  -------  ------------  --------  -----------',
-        '                     TOTAL                3.750     12.00      0.17    11.83         12.00       n/a        11.83',
+        '-------------------  -----------------  -------  ------------  ------------  -----------  ---------------------  ------------  --------------------',
+        '                     TOTAL                3.750         12.00          0.17        11.83                  12.00           n/a                 11.83',
       ].join('\n'),
     );
     const exp = JSON.stringify({
@@ -1069,15 +1069,49 @@ test('NFR1/FR1.5: report and combine text are the 1.7.2 output followed by the e
         '---------------  ------  ----------',
         'TEAM TOTAL                    2.500',
         '',
-        'Estimated hours saved: 1.00 h (manual 3.00 h minus actual 2.00 h; an estimate). 1 intent had no complexity; its manual hours are the unscaled medium figures. Adjusted: 0.25 h saved (manual 2.25 h).',
-        'intent  person      scope  complexity     manual h  actual h  saved h  adj manual h  cocomo h  adj saved h',
-        '------  ----------  -----  -------------  --------  --------  -------  ------------  --------  -----------',
-        'i       ana         poc    no complexity      3.00      2.00     1.00          2.25     12.50         0.25',
-        '------  ----------  -----  -------------  --------  --------  -------  ------------  --------  -----------',
-        '        TEAM TOTAL                            3.00      2.00     1.00          2.25     12.50         0.25',
+        'Estimated hours saved: 1.00 hours (manual 3.00 hours minus actual 2.00 hours; an estimate). 1 intent had no complexity; its manual hours are the unscaled medium figures. Adjusted: 0.25 hours saved (manual 2.25 hours).',
+        'intent  person      scope  complexity     manual hours  actual hours  saved hours  adjusted manual hours  COCOMO hours  adjusted saved hours',
+        '------  ----------  -----  -------------  ------------  ------------  -----------  ---------------------  ------------  --------------------',
+        'i       ana         poc    no complexity          3.00          2.00         1.00                   2.25         12.50                  0.25',
+        '------  ----------  -----  -------------  ------------  ------------  -----------  ---------------------  ------------  --------------------',
+        '        TEAM TOTAL                                3.00          2.00         1.00                   2.25         12.50                  0.25',
       ].join('\n'),
     );
     assert.ok(c.stdout.includes(BLOCK));
+  } finally {
+    f.cleanup();
+  }
+});
+test('FR5.5/FR8: report, combine and dashboard output hold the hours table in effect and the steps to change it', () => {
+  const f = fixture();
+  try {
+    put(join(f.root, 'rates.json'), JSON.stringify({ poc: { default: 2, stages: { feasibility: 5 } }, default: { default: 1 } }));
+    const flat = (s) => s.replace(/\n {2,}/g, ' ');
+    const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'rates.json' });
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.match(r.stdout, /^Scope default, from the file given with --rates-file\.$/m);
+    assert.match(r.stdout, /^ {2}feasibility +1\.00\^ +1\.00\^ +1\.00\^$/m);
+    assert.match(r.stdout, /^How to change the hours table:$/m);
+    assert.match(r.stdout, /^1\. Create or edit aidlc\/stage-credits-rates\.json/m);
+    // the path given with --rates-file is never printed (only the fixed project file name appears)
+    assert.doesNotMatch(r.stdout.split('How the hours are worked out:')[1], /(?<!stage-credits-)rates\.json/);
+    put(join(f.base, 'exp.json'), JSON.stringify({
+      format_version: 5, tool_version: '1', person: 'ana', intent: 'i', scope: 'poc', complexity: 'large', exported_at: '2026-01-01T00:00:00Z',
+      stages: [{ stage: 'alpha', credits: 1, elapsed_hours: 1, multiplier: 1, cocomo_hours: null }], outside: 0,
+    }));
+    const c = runCombine({ startDir: f.base, files: ['exp.json'], ratesFile: join(f.root, 'rates.json') });
+    assert.equal(c.exitCode, 0, c.stderr);
+    assert.match(c.stdout, /^Scope poc, from the file given with --rates-file\.$/m);
+    assert.match(c.stdout, /^ {2}stage +small +medium +large \(used\)$/m);
+    assert.match(c.stdout, /^ {2}feasibility +5\.00 +5\.00 +5\.00$/m);
+    assert.match(flat(c.stdout), /computed from the rates in effect on the machine running combine/);
+    assert.match(c.stdout, /^How to change the hours table:$/m);
+    const d = runDashboard({ startDir: f.root, sessionsRoot: f.sessionsRoot, file: 'd.html', ratesFile: 'rates.json', toolVersion: '1.14.0' });
+    assert.equal(d.exitCode, 0, d.stderr);
+    const page = readFileSync(join(f.root, 'd.html'), 'utf8');
+    const data = JSON.parse(/<script id="dashboard-data" type="application\/json">(.*?)<\/script>/s.exec(page)[1]);
+    assert.match(data.explanationHtml, /<caption>Scope default, from the file given with --rates-file\.<\/caption>/);
+    assert.match(data.explanationHtml, /<h3>How to change the hours table<\/h3>/);
   } finally {
     f.cleanup();
   }

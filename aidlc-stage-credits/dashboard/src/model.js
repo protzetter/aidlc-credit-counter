@@ -23,7 +23,7 @@ export function fmtCredits(n) {
   const a = Math.abs(n);
   return formatNumber(n, a >= 1000 ? 0 : a >= 100 ? 1 : 2);
 }
-/** A rounded hours figure for "about N h": whole hours from 10, one decimal below. */
+/** A rounded hours figure for "about N hours": whole hours from 10, one decimal below. */
 export const fmtAbout = (n) => (isNum(n) ? formatNumber(n, Math.abs(n) >= 10 ? 0 : 1) : NA);
 
 /** A readable name for an intent folder: `261219-react-dashboard` reads `React dashboard`. */
@@ -186,12 +186,12 @@ export function stageMarkTitle(mark, multiplier) {
 /** The hours saved of a card: a figure, or a dash and "no estimate" when there is none. */
 export function savedFigure(intent) {
   if (!isNum(intent.saved)) return { text: '\u2014', note: 'no estimate', estimated: false };
-  return { text: `${fmtHours(intent.saved)} h`, note: '', estimated: true };
+  return { text: `${fmtHours(intent.saved)} hours`, note: '', estimated: true };
 }
 
-/** `vs about 123 h by hand`, or null when the manual estimate is missing. */
+/** `vs about 123 hours by hand`, or null when the manual estimate is missing. */
 export function byHandLine(intent) {
-  return isNum(intent.manual) ? `vs about ${fmtAbout(intent.manual)} h by hand` : null;
+  return isNum(intent.manual) ? `vs about ${fmtAbout(intent.manual)} hours by hand` : null;
 }
 
 /** Chip values for scope and complexity. The words "Scope:" and "Complexity:" are carried by the chip markup. */

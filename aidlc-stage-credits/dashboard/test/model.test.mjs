@@ -121,10 +121,10 @@ test('F5: one number formatter with a thousands separator; credits are whole abo
   assert.equal(fmtAbout(4.26), '4.3');
 });
 
-test('F9/F20: card figures: "vs about N h by hand", and a dash with "no estimate" when saved is missing', () => {
-  assert.equal(byHandLine({ manual: 122.8 }), 'vs about 123 h by hand');
+test('F9/F20: card figures: "vs about N hours by hand", and a dash with "no estimate" when saved is missing', () => {
+  assert.equal(byHandLine({ manual: 122.8 }), 'vs about 123 hours by hand');
   assert.equal(byHandLine({ manual: null }), null);
-  assert.deepEqual(savedFigure({ saved: 1613.61 }), { text: '1,613.6 h', note: '', estimated: true });
+  assert.deepEqual(savedFigure({ saved: 1613.61 }), { text: '1,613.6 hours', note: '', estimated: true });
   assert.deepEqual(savedFigure({ saved: null }), { text: '\u2014', note: 'no estimate', estimated: false });
   assert.deepEqual(savedFigure({ saved: Number.NaN }), { text: '\u2014', note: 'no estimate', estimated: false });
 });

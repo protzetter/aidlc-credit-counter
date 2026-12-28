@@ -2,6 +2,7 @@
 import { parseStageWindows } from './lib.mjs';
 import { DEFAULT_SCOPE, resolveHours } from './rates.mjs';
 import { applyAdjustments } from './adjust.mjs';
+import { LABELS, hoursText } from './labels.mjs';
 import { allocateCocomo, factorFor } from './cocomo.mjs';
 import { stageCodeLines, stageCodeLinesNet } from './changes.mjs';
 import { SORT_SCRIPT, escapeHtml, renderPage, renderTable } from './html.mjs';
@@ -149,7 +150,7 @@ const h2 = (n) => n.toFixed(2);
 
 /** The headline line: overall estimated hours saved, with a note when stages had no rate. */
 export function hoursHeadline(total) {
-  let s = `Estimated hours saved: ${h2(total.saved)} h (manual ${h2(total.manual)} h minus actual ${h2(total.actual)} h; an estimate).`;
+  let s = `Estimated hours saved: ${hoursText(total.saved)} (manual ${hoursText(total.manual)} minus actual ${hoursText(total.actual)}; an estimate).`;
   if (total.noRateCount > 0) {
     s += ` Leaves out ${total.noRateCount} stage${total.noRateCount === 1 ? '' : 's'} without a rate.`;
   }
@@ -158,7 +159,7 @@ export function hoursHeadline(total) {
     s += ` ${n} intent${n === 1 ? '' : 's'} had no complexity; ${n === 1 ? 'its' : 'their'} manual hours are the unscaled medium figures.`;
   }
   if (typeof total.adjManual === 'number') {
-    s += ` Adjusted: ${h2(total.adjSaved)} h saved (manual ${h2(total.adjManual)} h).`;
+    s += ` Adjusted: ${hoursText(total.adjSaved)} saved (manual ${hoursText(total.adjManual)}).`;
   }
   return s;
 }
@@ -240,7 +241,7 @@ export function reportModel(totals, rawHours) {
   const totalRow = addGroupTotal('TOTAL', totals.total, hours.total.manual, hours.total.actual, hours.total.saved, hours.total.adjManual, cocomoCell(all), hours.total.adjSaved);
   body.push(outsideRow, null);
   body.push(totalRow);
-  const head = ['credits', 'manual h', 'actual h', 'saved h', 'adj manual h', 'cocomo h', 'adj saved h'];
+  const head = ['credits', LABELS.manual, LABELS.actual, LABELS.saved, LABELS.adjManual, LABELS.cocomo, LABELS.adjSaved];
   const footnote = hours.total.clampedCount > 0 ? '* multiplier limited to the 0.25 to 4.0 range.' : null;
   // `data` holds the plain numbers the page's charts and summary table are drawn from (FR1.1, FR2).
   const data = { intents: summary, outside: totals.outside, outsideRow, totalRow };
@@ -312,7 +313,7 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
   const tableNotes = [
     ...(dupAdj ? ['Adjusted hours equal the plain ones here, so the adjusted columns are left out.'] : []),
     ...(anyNeg ? ['\u25BC marks hours saved below zero: the work took longer than the manual estimate.'] : []),
-    'cocomo h is a reference figure, shown in grey. Select a column heading to sort by it.',
+    `${LABELS.cocomo} is a reference figure, shown in grey. Select a column heading to sort by it.`,
   ];
   const labels = d.intents.map((g) => g.label);
   const C = SERIES_COLOURS;
@@ -320,8 +321,8 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
   const fig = (value, unit, label) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}<small> ${escapeHtml(unit)}</small></dd></div>`;
   const figures = [
     '<dl class="figures">',
-    fig(savedCell, 'h', 'Estimated hours saved'),
-    ...(dupAdj ? [] : [fig(adjSavedCell, 'h', 'Adjusted hours saved')]),
+    fig(savedCell, LABELS.hours, 'Estimated hours saved'),
+    ...(dupAdj ? [] : [fig(adjSavedCell, LABELS.hours, 'Adjusted hours saved')]),
     fig(d.totalRow.cells[0], 'credits', 'Credits used'),
     '</dl>',
   ].join('\n');
@@ -344,12 +345,12 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
       title: 'Hours per intent: actual and the three manual estimates',
       categories: labels,
       series: [
-        { key: 'actual', label: 'actual h', colour: C.actual, values: d.intents.map((g) => g.actual) },
-        { key: 'manual', label: 'manual h', colour: C.manual, values: d.intents.map((g) => g.manual) },
-        { key: 'adjManual', label: 'adj manual h', colour: C.adjManual, values: d.intents.map((g) => g.adjManual) },
-        { key: 'cocomo', label: 'cocomo h', colour: C.cocomo, values: d.intents.map((g) => g.cocomo) },
+        { key: 'actual', label: LABELS.actual, colour: C.actual, values: d.intents.map((g) => g.actual) },
+        { key: 'manual', label: LABELS.manual, colour: C.manual, values: d.intents.map((g) => g.manual) },
+        { key: 'adjManual', label: LABELS.adjManual, colour: C.adjManual, values: d.intents.map((g) => g.adjManual) },
+        { key: 'cocomo', label: LABELS.cocomo, colour: C.cocomo, values: d.intents.map((g) => g.cocomo) },
       ],
-      unit: 'h',
+      unit: LABELS.hours,
       missingNote: true,
     }),
     barChart({
@@ -357,10 +358,10 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
       title: 'Estimated hours saved per intent',
       categories: labels,
       series: [
-        { key: 'saved', label: 'saved h', colour: C.saved, values: d.intents.map((g) => g.saved) },
-        { key: 'adjSaved', label: 'adj saved h', colour: C.adjSaved, values: d.intents.map((g) => g.adjSaved) },
+        { key: 'saved', label: LABELS.saved, colour: C.saved, values: d.intents.map((g) => g.saved) },
+        { key: 'adjSaved', label: LABELS.adjSaved, colour: C.adjSaved, values: d.intents.map((g) => g.adjSaved) },
       ],
-      unit: 'h',
+      unit: LABELS.hours,
     }),
     '<h2 id="per-intent">Per intent</h2>',
   ];

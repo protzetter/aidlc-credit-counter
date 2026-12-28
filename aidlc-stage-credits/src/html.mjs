@@ -58,6 +58,7 @@ const CSS = [
   'h1{font-size:1.5rem;margin:0 0 .75rem}',
   'h2{font-size:1.15rem;margin:1.5rem 0 .5rem}',
   'p{margin:.4rem 0}',
+  'pre{overflow-x:auto;max-width:100%;padding:.5rem .75rem;background:#f5f5f5;border:1px solid #d0d0d0;border-radius:4px}',
   '.scroll{overflow-x:auto}',
   '.scroll:focus-visible{outline:2px solid #1a1a1a;outline-offset:2px}',
   '.tablewrap{max-height:80vh;overflow:auto;background:linear-gradient(to right,#fff,#fff),linear-gradient(to right,rgba(0,0,0,.18),rgba(0,0,0,0)),linear-gradient(to left,#fff,#fff),linear-gradient(to left,rgba(0,0,0,.18),rgba(0,0,0,0));background-repeat:no-repeat;background-size:1.5rem 100%,.6rem 100%,1.5rem 100%,.6rem 100%;background-position:left,left,right,right;background-attachment:local,scroll,local,scroll}',

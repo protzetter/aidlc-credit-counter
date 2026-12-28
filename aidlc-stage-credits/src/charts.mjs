@@ -224,7 +224,7 @@ export function timelineChart({ id, title, rows }) {
       const a = xt(s.start);
       const w = Math.max(2, xt(s.end) - a);
       const hours = (s.end - s.start) / 3600000;
-      const hover = `${r.label}: ${formatUtc(s.start)} to ${formatUtc(s.end)} UTC, ${hours.toFixed(2)} h`;
+      const hover = `${r.label}: ${formatUtc(s.start)} to ${formatUtc(s.end)} UTC, ${hours.toFixed(2)} hours`;
       out.push(
         `<rect class="seg" x="${n1(a)}" y="${n1(y)}" width="${n1(w)}" height="${BAR}" fill="${SERIES_COLOURS.timeline}"><title>${escapeHtml(hover)}</title></rect>`,
       );

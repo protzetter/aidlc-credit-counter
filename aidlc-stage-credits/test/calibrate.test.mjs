@@ -216,14 +216,15 @@ test('FR4.2: with calibration settings the explanation shows lines setting, fact
   const f = fixture();
   try {
     const plain = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'rates.json' });
-    assert.doesNotMatch(plain.stdout, /lines\/h|Calibration|calibration factor/);
+    assert.doesNotMatch(plain.stdout, /lines per hour|Calibration|calibration factor/);
     put(join(f.root, 'cal.json'), JSON.stringify({ poc: { default: 2 }, express: { default: 5 }, cocomo: { factors: { poc: 0.5 }, lines: 'net' } }));
     const cal = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'cal.json' });
     assert.match(cal.stdout, /lines counted net\./);
     assert.match(cal.stdout, /Calibration factors: poc 0\.500; every other scope factor 1 \(not calibrated\)\./);
-    assert.match(cal.stdout, /multiplied by the scope's calibration factor/);
-    assert.match(cal.stdout, /- i-1: .*cocomo: [\d.]+ h \(factor 0\.500, [\d.]+ lines\/h\)/);
-    assert.match(cal.stdout, /- i-2: .*\(factor 1\.000, [\d.]+ lines\/h\)/);
+    assert.match(cal.stdout, /x the\s+scope's\s+calibration\s+factor/);
+    const joined = cal.stdout.replace(/\n {2}/g, ' '); // the lines of the block wrap at 100 characters
+    assert.match(joined, /- i-1: .*COCOMO hours: [\d.]+ \(factor 0\.500, [\d.]+ lines per hour\)/);
+    assert.match(joined, /- i-2: .*\(factor 1\.000, [\d.]+ lines per hour\)/);
   } finally {
     f.cleanup();
   }

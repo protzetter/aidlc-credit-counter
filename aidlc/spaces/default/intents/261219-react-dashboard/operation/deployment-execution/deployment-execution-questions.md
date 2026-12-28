@@ -13,7 +13,7 @@ B. The same commit, with no tag.
 C. Commit nothing. Skip the deployment; I do it myself later.
 X. Other (please specify)
 
-[Answer]:
+[Answer]: A
 
 ## Q2. [Release engineer] Should I push to `origin`?
 
@@ -23,4 +23,4 @@ A. Push `main` and the tag now, then watch the `test` and `release` workflows (t
 B. Do not push. I will push myself.
 X. Other (please specify)
 
-[Answer]:
+[Answer]: A

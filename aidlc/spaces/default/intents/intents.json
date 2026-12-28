@@ -116,7 +116,15 @@
     "slug": "react-dashboard",
     "dirName": "261219-react-dashboard",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "8dd4a9b5"
+  },
+  {
+    "uuid": "01a2ac62-a9da-7282-a1d2-af68f8c470e4",
+    "slug": "hours-explanation",
+    "dirName": "261225-hours-explanation",
+    "scope": "bugfix",
+    "status": "in-flight",
+    "request": "97e3ebb4"
   }
 ]

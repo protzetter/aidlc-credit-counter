@@ -41,9 +41,9 @@ export default function Header({ data, theme, onToggleTheme }) {
           id="saved"
           label="Estimated hours saved"
           value={fmtHours(t.saved)}
-          unit="h"
+          unit="hours"
           tone={t.saved < 0 ? 'negative' : 'accent'}
-          note={adjusted ? `${fmtHours(t.adjSaved)} h adjusted` : `about ${fmtHours(t.manual)} h by hand, ${fmtHours(t.actual)} h actual`}
+          note={adjusted ? `${fmtHours(t.adjSaved)} hours adjusted` : `about ${fmtHours(t.manual)} hours by hand, ${fmtHours(t.actual)} hours actual`}
         />
         <Stat id="intents" label="Intents" value={String(t.intents)} note={read.length > 0 ? `read from ${read.join(' and ')}` : null} />
         <Stat id="snapshot" label="Data as of" value={data.snapshot ? formatUtc(data.snapshot) : 'n/a'} note="newest audit time" />

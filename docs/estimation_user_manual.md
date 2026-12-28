@@ -1,6 +1,6 @@
 # User manual: estimates, adjustments and calibration
 
-This manual explains how `aidlc-stage-credits` (version 1.13.1) works out the hour figures in its report: `manual h`, `actual h`, `saved h`, `adj manual h`, `adj saved h` and `cocomo h`. It also covers the commands that change them: `adjust` and `calibrate`.
+This manual explains how `aidlc-stage-credits` (version 1.14.0) works out the hour figures in its report: `manual hours`, `actual hours`, `saved hours`, `adjusted manual hours`, `adjusted saved hours` and `COCOMO hours`. It also covers the commands that change them: `adjust` and `calibrate`.
 
 All figures are estimates. They are indicative only, not a measurement.
 
@@ -12,14 +12,14 @@ Credits are measured exactly (read from Kiro's session records). Hours are not. 
 
 | Column | Meaning | Source | Changes the headline? |
 |---|---|---|---|
-| `actual h` | Real elapsed hours of the stage | Audit log stage windows (wall clock) | Yes (subtracted) |
-| `manual h` | Hours a person would need by hand | Rate table, by scope, complexity level and stage | Yes |
-| `saved h` | `manual h` minus `actual h` | Computed | Yes (it is the headline) |
-| `adj manual h` | `manual h` times a per-stage multiplier | Adjustments file (0.25 to 4.0) | No, shown as `Adjusted:` on the headline |
-| `adj saved h` | `adj manual h` minus `actual h` | Computed | No |
-| `cocomo h` | COCOMO II effort for the lines Kiro wrote | Lines in Kiro's file writes | No, reference only |
+| `actual hours` | Real elapsed hours of the stage | Audit log stage windows (wall clock) | Yes (subtracted) |
+| `manual hours` | Hours a person would need by hand | Rate table, by scope, complexity level and stage | Yes |
+| `saved hours` | `manual hours` minus `actual hours` | Computed | Yes (it is the headline) |
+| `adjusted manual hours` | `manual hours` times a per-stage multiplier | Adjustments file (0.25 to 4.0) | No, shown as `Adjusted:` on the headline |
+| `adjusted saved hours` | `adjusted manual hours` minus `actual hours` | Computed | No |
+| `COCOMO hours` | COCOMO II effort for the lines Kiro wrote | Lines in Kiro's file writes | No, reference only |
 
-Rule of thumb: `manual h` is the main estimate. `adj manual h` refines it using what the stage actually produced. `cocomo h` is a cross-check you can compare against.
+Rule of thumb: `manual hours` is the main estimate. `adjusted manual hours` refines it using what the stage actually produced. `COCOMO hours` is a cross-check you can compare against.
 
 ## 3. Architecture
 
@@ -29,19 +29,19 @@ flowchart TD
     K[Kiro sessions<br/>messages.jsonl] --> C[Credits per stage]
     K --> L[Lines written per stage]
     W --> C
-    W --> ACT[actual h]
+    W --> ACT[actual hours]
     I[intents.json scope] --> RT
     R[Requirement IDs<br/>traceability.json] --> CX[Complexity level]
     W --> CX
     CX --> RT[Rate table<br/>scope x level x stage]
-    RT --> MAN[manual h]
-    MAN --> SAV[saved h = manual - actual]
+    RT --> MAN[manual hours]
+    MAN --> SAV[saved hours = manual hours - actual hours]
     ACT --> SAV
-    ADJ[Adjustments file<br/>multiplier per stage] --> AM[adj manual h = manual x multiplier]
+    ADJ[Adjustments file<br/>multiplier per stage] --> AM[adjusted manual hours = manual hours x multiplier]
     MAN --> AM
-    AM --> ASAV[adj saved h = adj manual - actual]
+    AM --> ASAV[adjusted saved hours = adjusted manual hours - actual hours]
     ACT --> ASAV
-    L --> CO[cocomo h<br/>per intent, split by lines]
+    L --> CO[COCOMO hours<br/>per intent, split by lines]
     CO -. factor from calibrate .-> CO
     MAN -. used by calibrate .-> CAL[calibrate]
     CO -. used by calibrate .-> CAL
@@ -50,9 +50,9 @@ flowchart TD
 
 ## 4. Step by step: how each figure is computed
 
-### 4.1 `actual h`
+### 4.1 `actual hours`
 
-Each stage has one or more windows in the intent's audit log, from `STAGE_STARTED` to `STAGE_COMPLETED` or `STAGE_SKIPPED`. `actual h` is the total length of those windows, in hours.
+Each stage has one or more windows in the intent's audit log, from `STAGE_STARTED` to `STAGE_COMPLETED` or `STAGE_SKIPPED`. `actual hours` is the total length of those windows, in hours.
 
 - A stage entered more than once is summed over all its windows.
 - A window still open ends at the last time in that audit.
@@ -79,7 +79,7 @@ Without that `traceability.json` (missing, unreadable or no IDs), the intent has
 
 You can change the limits with a top-level `complexity` object in the rates file (see 5.2).
 
-### 4.3 `manual h`
+### 4.3 `manual hours`
 
 For each stage, the tool looks up hours in the rate table using the intent's scope (the `scope` field in `intents.json`; missing means `default`) and its complexity level.
 
@@ -94,31 +94,31 @@ Lookup order for a stage, scope and level:
 
 The built-in tables cover `poc`, `refactor`, `express` and `default`. At `medium` they are the numbers in the repository README. Built-in `small` is half and `large` is double the medium hours (0 stays 0).
 
-Example: scope `express`, level `large`, stage `code-generation`. Medium is 89.6 h, so large is 179.2 h.
+Example: scope `express`, level `large`, stage `code-generation`. Medium is 89.6 hours, so large is 179.2 hours.
 
-### 4.4 `saved h` and the headline
+### 4.4 `saved hours` and the headline
 
 ```
-saved h = manual h - actual h        (per stage)
+saved hours = manual hours - actual hours        (per stage)
 ```
 
 Stages sum to the intent subtotal, intents sum to the total. The first line of the report is `Estimated hours saved`. It can be negative.
 
-### 4.5 `adj manual h` and `adj saved h`
+### 4.5 `adjusted manual hours` and `adjusted saved hours`
 
 ```
-adj manual h = manual h x multiplier
-adj saved h  = adj manual h - actual h
+adjusted manual hours = manual hours x multiplier
+adjusted saved hours  = adjusted manual hours - actual hours
 ```
 
 - A stage with no multiplier has multiplier 1, so the adjusted and plain figures match.
 - A multiplier outside 0.25 to 4.0 is limited to that range. A limited row shows `*` after its adjusted hours with a footnote.
-- The headline ends with `Adjusted: <h> h saved (manual <h> h).`
+- The headline ends with `Adjusted: <n> hours saved (manual <n> hours).`
 - `--no-llm-adjust` ignores the adjustments file and uses 1 everywhere (also in `combine`).
 
-Worked example: `code-generation` for an `express` intent at `medium` has `manual h` 89.6. It ran 2.0 h. `saved h` = 87.6. With multiplier 1.5, `adj manual h` = 134.4 and `adj saved h` = 132.4.
+Worked example: `code-generation` for an `express` intent at `medium` has `manual hours` 89.6. It ran 2.0 hours. `saved hours` = 87.6. With multiplier 1.5, `adjusted manual hours` = 134.4 and `adjusted saved hours` = 132.4.
 
-### 4.6 `cocomo h`
+### 4.6 `COCOMO hours`
 
 An independent COCOMO II.2000 estimate. It does not feed any other figure.
 
@@ -190,7 +190,7 @@ Run it in two steps. The first is a safe preview that sends nothing:
 ```
 aidlc-stage-credits adjust --assistant 'kiro-cli chat --no-interactive'
 aidlc-stage-credits adjust --assistant 'kiro-cli chat --no-interactive' --yes
-aidlc-stage-credits                      # now shows adj manual h and adj saved h
+aidlc-stage-credits                      # now shows adjusted manual hours and adjusted saved hours
 ```
 
 | Option | Effect |
@@ -214,31 +214,49 @@ You can also write the file by hand. Use `artifacts` to see the evidence per sta
 }
 ```
 
-### 5.4 Calibrating `cocomo h` with `calibrate`
+### 5.4 Calibrating `COCOMO hours` with `calibrate`
 
-`calibrate` makes `cocomo h` agree on average with your `manual h`, per scope.
+`calibrate` makes `COCOMO hours` agree on average with your `manual hours`, per scope.
 
 ```
-factor(scope) = sum of manual h / sum of uncalibrated cocomo h
+factor(scope) = sum of manual hours / sum of uncalibrated COCOMO hours
 ```
 
-It counts only intents of that scope that have lines and a `manual h` above 0. It always works from uncalibrated figures, so rerunning gives the same result and nothing compounds.
+It counts only intents of that scope that have lines and a `manual hours` above 0. It always works from uncalibrated figures, so rerunning gives the same result and nothing compounds.
 
 ```
 aidlc-stage-credits calibrate           # shows factors, writes nothing
 aidlc-stage-credits calibrate --yes     # writes cocomo.factors into the rates file
 ```
 
-The output has one row per scope: intents used, lines, `manual h`, uncalibrated `cocomo h`, factor, lines per hour. A scope with one or two intents is marked unreliable.
+The output has one row per scope: intents used, lines, `manual hours`, uncalibrated `COCOMO hours`, factor, lines per hour. A scope with one or two intents is marked unreliable.
 
-Example: manual total 100 h, uncalibrated COCOMO 312.5 h gives factor 0.320.
+Example: manual total 100 hours, uncalibrated COCOMO 312.5 hours gives factor 0.320.
 
 Also available in the `cocomo` block:
 
 - `factor`: one factor for every scope not named in `factors`.
 - `lines`: `gross` (default, every line added by every write) or `net` (each file counted once per intent, last whole write plus later additions, edits count added minus removed).
 
-Calibration only scales `cocomo h`. The headline, `saved h` and `adj saved h` do not change. Note that after calibration `cocomo h` is no longer independent of the rate table.
+Calibration only scales `COCOMO hours`. The headline, `saved hours` and `adjusted saved hours` do not change. Note that after calibration `COCOMO hours` is no longer independent of the rate table.
+
+### 5.5 The explanation block and the hours table in effect
+
+`report` and `combine` (text and `--html` pages) and the dashboard end with the block "How the hours are worked out". It has five parts, in this order:
+
+1. **What each figure means**: for each hours figure a one-sentence definition, the formula and a worked example from the first intent of your report (its first stage with manual hours above 0 and an actual time), then what `no rate`, `no complexity`, `*` and `n/a` mean.
+2. **Settings in effect**: where the hours table comes from, the complexity limits, the COCOMO settings and the adjustments, each with how to change it.
+3. **The hours table in effect**: one table for each scope in the run, one row per stage, with the small, medium and large hours. The levels the intents use are marked `(used)`; a figure taken from a default is marked `^`. A scope without its own entry shows the `default` scope's table and says so. In `combine` the table is computed from the rates of the machine running `combine`, because exports hold no manual hours, so it can differ from the table of the person who exported.
+4. **How to change the hours table**: the steps below.
+5. **Inputs per intent** (and person, in `combine`): scope, points, level, lines and the COCOMO figure.
+
+To change the hours table:
+
+1. Create or edit `aidlc/stage-credits-rates.json` in the project root, or pass `--rates-file <path>` (accepted by `report`, `export`, `combine`, `dashboard`, `adjust` and `calibrate`); the option replaces the project file for that run.
+2. The file replaces the built-in table completely; nothing is merged. A stage not listed in a scope falls back to the scope's `default` hours, then to the `default` scope. Numbers must be zero or more; a bad file is refused with a message naming the file, scope and stage.
+3. Start by copying the rows of the printed table (the built-in table has 33 stages in 4 scopes) and edit the numbers. A `levels` entry holds the `small` or `large` values.
+4. Run the same command again and read `manual hours` and the table in the block to see the effect.
+5. `calibrate --yes` changes only the COCOMO factors (`cocomo.factors`), never the hours table.
 
 ## 6. Typical workflow
 
@@ -246,19 +264,19 @@ Calibration only scales `cocomo h`. The headline, `saved h` and `adj saved h` do
 2. If the hours per stage look wrong for your team, edit the rates file (5.2).
 3. Run `aidlc-stage-credits artifacts` to see what each stage produced.
 4. Run `adjust` (preview, then `--yes`) to refine per stage.
-5. Optionally run `calibrate --yes` so `cocomo h` is comparable.
+5. Optionally run `calibrate --yes` so `COCOMO hours` is comparable.
 6. Share: `export` writes your figures, `combine` merges several people's exports into a team report.
 
 ### 6.1 Seeing the figures in the dashboard
 
-`aidlc-stage-credits dashboard <file.html>` shows the same figures in one offline page: no new calculation is done. The header shows the credits used and `saved h` for all intents (the line under it also names `adj saved h` when the adjustments change it). Each intent card shows its credits and `saved h`. The detail view of an intent lists per stage `actual h`, `manual h`, `saved h`, `adj manual h` and `cocomo h`, with the marks `no rate` (no hours rate, so `manual h` is 0) and `limited` (the multiplier was limited to 0.25 to 4.0), and ends with the same "How the hours are worked out" block as the report.
+`aidlc-stage-credits dashboard <file.html>` shows the same figures in one offline page: no new calculation is done. The header shows the credits used and `saved hours` for all intents (the line under it also names `adjusted saved hours` when the adjustments change it). Each intent card shows its credits and `saved hours`. The detail view of an intent lists per stage `actual hours`, `manual hours`, `saved hours`, `adjusted manual hours` and `COCOMO hours`, with the marks `no rate` (no hours rate, so `manual hours` is 0) and `limited` (the multiplier was limited to 0.25 to 4.0), and ends with the same "How the hours are worked out" block as the report.
 
 The progress bar is not an hours figure. It counts stages: stages done divided by stages planned, read from each intent's `aidlc-state.md` (stages marked `SKIP` and the three bootstrap stages do not count). It says nothing about how long the remaining stages will take.
 
 ## 7. Usage in teams (`export` and `combine`)
 
 - `export` stores per stage the credits, elapsed hours, multiplier and `cocomo_hours`. It does not store manual hours.
-- `combine` recomputes `manual h` from the rates in effect on the machine running it, using the scope and level stored in each export. It multiplies by each exported multiplier. It never recomputes `cocomo h`, so `--rates-file` on `combine` does not change it.
+- `combine` recomputes `manual hours` from the rates in effect on the machine running it, using the scope and level stored in each export. It multiplies by each exported multiplier. It never recomputes `COCOMO hours`, so `--rates-file` on `combine` does not change it.
 - Older exports: v2 or v3 without a level use medium hours and show `no complexity`. v1 has no hours and is left out of the hour figures.
 
 ## 8. Integration points
@@ -273,7 +291,7 @@ The progress bar is not an hours figure. It counts stages: stages done divided b
 ## 9. Testing and verification
 
 - Run `aidlc-stage-credits` and check the "How the hours are worked out" block: the level, points and settings should match what you expect.
-- Check a single stage by hand: `saved h` = `manual h` - `actual h`; `adj manual h` = `manual h` x multiplier.
+- Check a single stage by hand: `saved hours` = `manual hours` - `actual hours`; `adjusted manual hours` = `manual hours` x multiplier.
 - `calibrate` without `--yes` is a safe dry run.
 - Package tests: `cd aidlc-stage-credits && npm test`.
 
@@ -281,7 +299,7 @@ The progress bar is not an hours figure. It counts stages: stages done divided b
 
 - Rate-table hours are starting points, not measurements. Replace them with your team's.
 - Complexity depends on `traceability.json`. Without it you get medium hours.
-- `cocomo h` is unreliable for small line counts, and `calibrate` is unreliable with few intents per scope.
+- `COCOMO hours` is unreliable for small line counts, and `calibrate` is unreliable with few intents per scope.
 - Multipliers come from an assistant's judgment of file names and counts, not content.
 - Figures depend on Kiro's session file format, which is not a documented interface.
 
