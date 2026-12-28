@@ -1,0 +1,44 @@
+# .kiro/bots/design-critique.yaml
+name: design-critique
+description: >
+  Reviews the project's HTML surfaces (dashboard.html, rep.html) with the
+  impeccable skill whenever they change, and reports regressions against
+  the last recorded Design Health Score.
+
+agent: default        # reuses .kiro agents/skills already in this repo; swap for a custom agent if you want a narrower toolset
+
+watch:
+  paths:
+    - dashboard.html
+    - rep.html
+    - aidlc-stage-credits/src/dashboard.mjs
+    - aidlc-stage-credits/src/html.mjs
+  on: file_change      # fires a session when any of these change
+
+schedule:
+  cron: "0 7 * * 1"    # also run weekly (Mon 07:00) to catch drift even with no commits
+  timezone: Europe/Zurich
+
+task: |
+  For each changed target (dashboard.html, rep.html):
+    1. Run `.kiro/skills/impeccable/scripts/impeccable critique --target <file>`.
+    2. Compare the new Design Health Score and P0/P1/P2 counts against the
+       most recent report in .impeccable/critique/ for the same target.
+    3. Flag only regressions: any heuristic score that dropped, or any new
+       P0/P1 finding. Ignore unchanged or improved scores.
+    4. Summarize findings with file:line references from the critique report.
+    5. If there are P0 findings, open a PR comment / annotation; otherwise
+       just log the report path.
+
+permissions:
+  tools:
+    - read_file
+    - run_command: ".kiro/skills/impeccable/scripts/impeccable *"
+  write_paths:
+    - .impeccable/critique/**     # allowed to save new reports
+  can_open_pr: false              # comments/flags only — review stays a PR, no auto-approve/merge
+  requires_approval_for:
+    - anything outside .impeccable/
+
+memory:
+  scope: bot_private   # keeps its own history of past scores separate from your session memory

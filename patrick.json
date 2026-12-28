@@ -1,0 +1,82 @@
+{
+  "format_version": 5,
+  "tool_version": "1.7.0",
+  "person": "patrickrotzetter",
+  "intent": "261206-cocomo-baseline",
+  "scope": "express",
+  "complexity": "medium",
+  "exported_at": "2026-12-06T13:56:37.310Z",
+  "stages": [
+    {
+      "stage": "workspace-scaffold",
+      "credits": 0,
+      "elapsed_hours": 0,
+      "multiplier": 1,
+      "cocomo_hours": null
+    },
+    {
+      "stage": "workspace-detection",
+      "credits": 0,
+      "elapsed_hours": 0,
+      "multiplier": 1,
+      "cocomo_hours": null
+    },
+    {
+      "stage": "state-init",
+      "credits": 0,
+      "elapsed_hours": 0,
+      "multiplier": 1,
+      "cocomo_hours": null
+    },
+    {
+      "stage": "reverse-engineering",
+      "credits": 22.192058896683246,
+      "elapsed_hours": 0.32611111111111113,
+      "multiplier": 1,
+      "cocomo_hours": null
+    },
+    {
+      "stage": "requirements-analysis",
+      "credits": 22.62030139087894,
+      "elapsed_hours": 0.21527777777777776,
+      "multiplier": 1,
+      "cocomo_hours": null
+    },
+    {
+      "stage": "code-generation",
+      "credits": 51.18080120215588,
+      "elapsed_hours": 0.35611111111111116,
+      "multiplier": 1,
+      "cocomo_hours": 523.8057421982165
+    },
+    {
+      "stage": "build-and-test",
+      "credits": 16.82682606650083,
+      "elapsed_hours": 0.05777777777777778,
+      "multiplier": 1,
+      "cocomo_hours": null
+    },
+    {
+      "stage": "deployment-pipeline",
+      "credits": 0,
+      "elapsed_hours": 0.0038888888888888888,
+      "multiplier": 1,
+      "cocomo_hours": null
+    },
+    {
+      "stage": "deployment-execution",
+      "credits": 31.02612544527363,
+      "elapsed_hours": 0.49444444444444446,
+      "multiplier": 1,
+      "cocomo_hours": 60.439124099794206
+    },
+    {
+      "stage": "observability-setup",
+      "credits": 4.638786772968491,
+      "elapsed_hours": 0,
+      "multiplier": 1,
+      "cocomo_hours": null
+    }
+  ],
+  "outside": 839.9538152041458
+}

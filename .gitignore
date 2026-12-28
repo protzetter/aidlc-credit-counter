@@ -56,4 +56,11 @@ aidlc/diagnostics/
 **/.impeccable/live/*.png
 # impeccable-ignore-end
 
+.github/skills/impeccable/
+.github/agents
+.impeccable
+.kiro/skills/impeccable
+
+
 node_modules/
+.github/hooks/impeccable.json

@@ -1,0 +1,2555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage credits report</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1a1a1a;background:#ffffff;margin:0 auto;max-width:72rem;padding:1rem;line-height:1.4}
+h1{font-size:1.5rem;margin:0 0 .75rem}
+h2{font-size:1.15rem;margin:1.5rem 0 .5rem}
+p{margin:.4rem 0}
+.scroll{overflow-x:auto}
+.scroll:focus-visible{outline:2px solid #1a1a1a;outline-offset:2px}
+.tablewrap{max-height:80vh;overflow:auto;background:linear-gradient(to right,#fff,#fff),linear-gradient(to right,rgba(0,0,0,.18),rgba(0,0,0,0)),linear-gradient(to left,#fff,#fff),linear-gradient(to left,rgba(0,0,0,.18),rgba(0,0,0,0));background-repeat:no-repeat;background-size:1.5rem 100%,.6rem 100%,1.5rem 100%,.6rem 100%;background-position:left,left,right,right;background-attachment:local,scroll,local,scroll}
+.tablewrap table{margin:0 0 1rem}
+thead th{position:sticky;top:0;z-index:2;white-space:nowrap}
+tbody th:first-child{position:sticky;left:0;z-index:1;background:#fff}
+thead th:first-child{left:0;z-index:3}
+tr.subtotal th:first-child{background:#f3f3f3}
+tr.total th:first-child{background:#e8e8e8}
+th.cont{font-weight:400;color:#595959}
+td.neg::before{content:"\25BC\00a0"}
+th.ref,td.ref{color:#595959;font-weight:400}
+th.key,td.key{font-weight:700}
+nav.sections{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;margin:.5rem 0 1rem}
+nav.sections a{color:#1a1a1a}
+h2{scroll-margin-top:.5rem}
+thead th button{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+thead th button:focus-visible{outline:2px solid #1a1a1a;outline-offset:2px}
+thead th[aria-sort="ascending"] button::after{content:" \25B2"}
+thead th[aria-sort="descending"] button::after{content:" \25BC"}
+tbody th a{color:inherit}
+table{border-collapse:collapse;margin:.5rem 0 1rem;font-size:.9rem}
+caption{text-align:left;font-weight:600;padding:.25rem 0}
+th,td{border:1px solid #767676;padding:.25rem .6rem;text-align:left;vertical-align:top}
+thead th{background:#e8e8e8}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.subtotal th,tr.subtotal td{font-weight:600;background:#f3f3f3}
+tr.total th,tr.total td{font-weight:700;background:#e8e8e8;border-top:2px solid #1a1a1a}
+.chart{margin:.5rem 0 1.5rem}
+figcaption{font-weight:600;margin:.25rem 0}
+.chart svg{display:block;width:100%;max-width:60rem;height:auto}
+.chart text{font-size:12px;fill:#1a1a1a}
+.chart .ticks line{stroke:#d0d0d0}
+.chart .ticks text{fill:#3a3a3a}
+.chart .zero{stroke:#1a1a1a;stroke-width:1.5}
+.legend{display:flex;flex-wrap:wrap;gap:.4rem;margin:.25rem 0 .4rem}
+.legend-btn{font:inherit;font-size:.85rem;border:1px solid #767676;background:#ffffff;color:#1a1a1a;border-radius:4px;padding:.15rem .55rem;cursor:pointer}
+.legend-btn[aria-pressed="false"]{color:#555555;text-decoration:line-through;background:#f3f3f3}
+.legend-btn:focus-visible{outline:2px solid #1a1a1a;outline-offset:2px}
+.swatch{display:inline-block;width:.8em;height:.8em;margin-right:.4em;vertical-align:-.05em;border:1px solid #1a1a1a}
+.note{font-size:.85rem;color:#3a3a3a}
+details{margin:.5rem 0 1rem}
+summary{font-weight:600;cursor:pointer;margin:.25rem 0}
+.figures{display:flex;flex-wrap:wrap;gap:.5rem 2rem;margin:.5rem 0 1rem}
+.figures div{margin:0}
+.figures dt{font-size:.85rem;color:#595959}
+.figures dd{margin:0;font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.figures small{font-size:.9rem;font-weight:400;color:#595959}
+</style>
+</head>
+<body>
+<main>
+<h1>Stage credits report</h1>
+<p>Estimated hours saved: 1613.61 h (manual 1896.00 h minus actual 282.39 h; an estimate). Adjusted: 1964.66 h saved (manual 2247.05 h).</p>
+<p>Intents: 15   Sessions: 9   Credit records: 297</p>
+<nav class="sections" aria-label="Report sections"><a href="#credits">Credits</a><a href="#hours">Estimated hours</a><a href="#per-intent">Per intent</a><a href="#explanation">How the hours are worked out</a></nav>
+<div class="scroll">
+<dl class="figures">
+<div><dt>Estimated hours saved</dt><dd>1613.61<small> h</small></dd></div>
+<div><dt>Adjusted hours saved</dt><dd>1964.66<small> h</small></dd></div>
+<div><dt>Credits used</dt><dd>1847.374<small> credits</small></dd></div>
+</dl>
+</div>
+<div class="scroll">
+<table data-sortable>
+<caption>Credits and estimated hours per intent</caption>
+<thead>
+<tr>
+<th scope="col">intent</th>
+<th scope="col" class="num">credits</th>
+<th scope="col" class="num">manual h</th>
+<th scope="col" class="num">actual h</th>
+<th scope="col" class="num key">saved h</th>
+<th scope="col" class="num">adj manual h</th>
+<th scope="col" class="num ref">cocomo h</th>
+<th scope="col" class="num key">adj saved h</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row"><a href="#intent-1">261122-stage-credit-counter (small)</a></th>
+<td class="num">61.438</td>
+<td class="num">50.80</td>
+<td class="num">0.68</td>
+<td class="num key">50.12</td>
+<td class="num">38.61</td>
+<td class="num ref">n/a</td>
+<td class="num key">37.93</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-2">261122-credit-counter-industria (medium)</a></th>
+<td class="num">204.531</td>
+<td class="num">124.80</td>
+<td class="num">6.51</td>
+<td class="num key">118.29</td>
+<td class="num">234.36</td>
+<td class="num ref">124.80</td>
+<td class="num key">227.85</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-3">261128-multi-intent-credits (small)</a></th>
+<td class="num">161.559</td>
+<td class="num">122.80</td>
+<td class="num">2.59</td>
+<td class="num key">120.21</td>
+<td class="num">197.08</td>
+<td class="num ref">77.27</td>
+<td class="num key">194.49</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-4">261128-hours-saved-estimates (medium)</a></th>
+<td class="num">64.719</td>
+<td class="num">118.80</td>
+<td class="num">147.35</td>
+<td class="num key neg">-28.55</td>
+<td class="num">177.08</td>
+<td class="num ref">77.16</td>
+<td class="num key">29.72</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-5">261204-complexity-estimate (medium)</a></th>
+<td class="num">111.702</td>
+<td class="num">122.80</td>
+<td class="num">38.34</td>
+<td class="num key">84.46</td>
+<td class="num">100.24</td>
+<td class="num ref">282.51</td>
+<td class="num key">61.90</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-6">261205-content-adjusted-hours (medium)</a></th>
+<td class="num">78.394</td>
+<td class="num">122.80</td>
+<td class="num">4.59</td>
+<td class="num key">118.21</td>
+<td class="num">230.98</td>
+<td class="num ref">123.72</td>
+<td class="num key">226.39</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-7">261206-adjust-option (medium)</a></th>
+<td class="num">85.882</td>
+<td class="num">122.80</td>
+<td class="num">0.89</td>
+<td class="num key">121.91</td>
+<td class="num">158.30</td>
+<td class="num ref">135.19</td>
+<td class="num key">157.41</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-8">261206-cocomo-baseline (medium)</a></th>
+<td class="num">162.743</td>
+<td class="num">122.80</td>
+<td class="num">1.75</td>
+<td class="num key">121.05</td>
+<td class="num">122.80</td>
+<td class="num ref">142.80</td>
+<td class="num key">121.05</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-9">261206-rate-table-update (medium)</a></th>
+<td class="num">80.317</td>
+<td class="num">186.80</td>
+<td class="num">1.86</td>
+<td class="num key">184.94</td>
+<td class="num">186.80</td>
+<td class="num ref">111.46</td>
+<td class="num key">184.94</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-10">261206-remove-cocomo-lines (medium)</a></th>
+<td class="num">93.539</td>
+<td class="num">186.80</td>
+<td class="num">0.86</td>
+<td class="num key">185.94</td>
+<td class="num">186.80</td>
+<td class="num ref">262.14</td>
+<td class="num key">185.94</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-11">261206-html-report (medium)</a></th>
+<td class="num">103.902</td>
+<td class="num">122.80</td>
+<td class="num">20.74</td>
+<td class="num key">102.06</td>
+<td class="num">122.80</td>
+<td class="num ref">90.17</td>
+<td class="num key">102.06</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-12">261212-html-graphs (large)</a></th>
+<td class="num">104.735</td>
+<td class="num">122.80</td>
+<td class="num">22.95</td>
+<td class="num key">99.85</td>
+<td class="num">122.80</td>
+<td class="num ref">104.55</td>
+<td class="num key">99.85</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-13">261213-hours-explanations (large)</a></th>
+<td class="num">98.338</td>
+<td class="num">122.80</td>
+<td class="num">3.78</td>
+<td class="num key">119.02</td>
+<td class="num">122.80</td>
+<td class="num ref">98.82</td>
+<td class="num key">119.02</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-14">261213-cocomo-calibration (medium)</a></th>
+<td class="num">131.913</td>
+<td class="num">122.80</td>
+<td class="num">25.35</td>
+<td class="num key">97.45</td>
+<td class="num">122.80</td>
+<td class="num ref">121.54</td>
+<td class="num key">97.45</td>
+</tr>
+<tr>
+<th scope="row"><a href="#intent-15">261219-react-dashboard (medium)</a></th>
+<td class="num">91.959</td>
+<td class="num">122.80</td>
+<td class="num">4.14</td>
+<td class="num key">118.66</td>
+<td class="num">122.80</td>
+<td class="num ref">271.80</td>
+<td class="num key">118.66</td>
+</tr>
+<tr data-fixed>
+<th scope="row">outside any stage</th>
+<td class="num">211.701</td>
+<td class="num"></td>
+<td class="num"></td>
+<td class="num key"></td>
+<td class="num"></td>
+<td class="num ref"></td>
+<td class="num key"></td>
+</tr>
+<tr class="total">
+<th scope="row">TOTAL</th>
+<td class="num">1847.374</td>
+<td class="num">1896.00</td>
+<td class="num">282.39</td>
+<td class="num key">1613.61</td>
+<td class="num">2247.05</td>
+<td class="num ref">2023.92</td>
+<td class="num key">1964.66</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="scroll">
+<p class="note">▼ marks hours saved below zero: the work took longer than the manual estimate.</p>
+</div>
+<div class="scroll">
+<p class="note">cocomo h is a reference figure, shown in grey. Select a column heading to sort by it.</p>
+</div>
+<div class="scroll">
+<h2 id="credits">Credits</h2>
+</div>
+<div class="scroll">
+<figure class="chart">
+<figcaption>Credits per intent</figcaption>
+<svg id="chart-1" class="bars" viewBox="0 0 800 476.0" role="img" aria-labelledby="chart-1-t chart-1-d" data-x0="280.0" data-pw="456.0" data-y0="8.0" data-y1="448.0">
+<title id="chart-1-t">Credits per intent</title>
+<desc id="chart-1-d">credits for 16 items; the largest value is 211.701 credits.</desc>
+<g class="ticks">
+<line x1="280.0" y1="8.0" x2="280.0" y2="448.0"></line>
+<text x="280.0" y="464.0" text-anchor="middle">0</text>
+<line x1="371.2" y1="8.0" x2="371.2" y2="448.0"></line>
+<text x="371.2" y="464.0" text-anchor="middle">50</text>
+<line x1="462.4" y1="8.0" x2="462.4" y2="448.0"></line>
+<text x="462.4" y="464.0" text-anchor="middle">100</text>
+<line x1="553.6" y1="8.0" x2="553.6" y2="448.0"></line>
+<text x="553.6" y="464.0" text-anchor="middle">150</text>
+<line x1="644.8" y1="8.0" x2="644.8" y2="448.0"></line>
+<text x="644.8" y="464.0" text-anchor="middle">200</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="448.0"></line>
+<text x="736.0" y="464.0" text-anchor="middle">250</text>
+</g>
+<line class="zero" x1="280.0" y1="8.0" x2="280.0" y2="448.0"></line>
+<text class="cat" x="272.0" y="20.0" text-anchor="end">261122-stage-credit-counter (small)</text>
+<g class="bar" data-s="credits" data-v="61.43807158623548" data-dec="3">
+<rect x="280.0" y="8.0" width="112.1" height="16" fill="#0072B2"><title>261122-stage-credit-counter (small): 61.438 credits</title></rect>
+<text class="val" x="396.1" y="20.0">61.438</text>
+</g>
+<text class="cat" x="272.0" y="48.0" text-anchor="end">261122-credit-counter-industria (medium)</text>
+<g class="bar" data-s="credits" data-v="204.53109331840798" data-dec="3">
+<rect x="280.0" y="36.0" width="373.1" height="16" fill="#0072B2"><title>261122-credit-counter-industria (medium): 204.531 credits</title></rect>
+<text class="val" x="657.1" y="48.0">204.531</text>
+</g>
+<text class="cat" x="272.0" y="76.0" text-anchor="end">261128-multi-intent-credits (small)</text>
+<g class="bar" data-s="credits" data-v="161.55928364096187" data-dec="3">
+<rect x="280.0" y="64.0" width="294.7" height="16" fill="#0072B2"><title>261128-multi-intent-credits (small): 161.559 credits</title></rect>
+<text class="val" x="578.7" y="76.0">161.559</text>
+</g>
+<text class="cat" x="272.0" y="104.0" text-anchor="end">261128-hours-saved-estimates (medium)</text>
+<g class="bar" data-s="credits" data-v="64.71929292769485" data-dec="3">
+<rect x="280.0" y="92.0" width="118.0" height="16" fill="#0072B2"><title>261128-hours-saved-estimates (medium): 64.719 credits</title></rect>
+<text class="val" x="402.0" y="104.0">64.719</text>
+</g>
+<text class="cat" x="272.0" y="132.0" text-anchor="end">261204-complexity-estimate (medium)</text>
+<g class="bar" data-s="credits" data-v="111.70229024510779" data-dec="3">
+<rect x="280.0" y="120.0" width="203.7" height="16" fill="#0072B2"><title>261204-complexity-estimate (medium): 111.702 credits</title></rect>
+<text class="val" x="487.7" y="132.0">111.702</text>
+</g>
+<text class="cat" x="272.0" y="160.0" text-anchor="end">261205-content-adjusted-hours (medium)</text>
+<g class="bar" data-s="credits" data-v="78.39432561475954" data-dec="3">
+<rect x="280.0" y="148.0" width="143.0" height="16" fill="#0072B2"><title>261205-content-adjusted-hours (medium): 78.394 credits</title></rect>
+<text class="val" x="427.0" y="160.0">78.394</text>
+</g>
+<text class="cat" x="272.0" y="188.0" text-anchor="end">261206-adjust-option (medium)</text>
+<g class="bar" data-s="credits" data-v="85.88171977164178" data-dec="3">
+<rect x="280.0" y="176.0" width="156.6" height="16" fill="#0072B2"><title>261206-adjust-option (medium): 85.882 credits</title></rect>
+<text class="val" x="440.6" y="188.0">85.882</text>
+</g>
+<text class="cat" x="272.0" y="216.0" text-anchor="end">261206-cocomo-baseline (medium)</text>
+<g class="bar" data-s="credits" data-v="162.74339055920396" data-dec="3">
+<rect x="280.0" y="204.0" width="296.8" height="16" fill="#0072B2"><title>261206-cocomo-baseline (medium): 162.743 credits</title></rect>
+<text class="val" x="580.8" y="216.0">162.743</text>
+</g>
+<text class="cat" x="272.0" y="244.0" text-anchor="end">261206-rate-table-update (medium)</text>
+<g class="bar" data-s="credits" data-v="80.316977920398" data-dec="3">
+<rect x="280.0" y="232.0" width="146.5" height="16" fill="#0072B2"><title>261206-rate-table-update (medium): 80.317 credits</title></rect>
+<text class="val" x="430.5" y="244.0">80.317</text>
+</g>
+<text class="cat" x="272.0" y="272.0" text-anchor="end">261206-remove-cocomo-lines (medium)</text>
+<g class="bar" data-s="credits" data-v="93.53907807976782" data-dec="3">
+<rect x="280.0" y="260.0" width="170.6" height="16" fill="#0072B2"><title>261206-remove-cocomo-lines (medium): 93.539 credits</title></rect>
+<text class="val" x="454.6" y="272.0">93.539</text>
+</g>
+<text class="cat" x="272.0" y="300.0" text-anchor="end">261206-html-report (medium)</text>
+<g class="bar" data-s="credits" data-v="103.90190472305142" data-dec="3">
+<rect x="280.0" y="288.0" width="189.5" height="16" fill="#0072B2"><title>261206-html-report (medium): 103.902 credits</title></rect>
+<text class="val" x="473.5" y="300.0">103.902</text>
+</g>
+<text class="cat" x="272.0" y="328.0" text-anchor="end">261212-html-graphs (large)</text>
+<g class="bar" data-s="credits" data-v="104.73461811210615" data-dec="3">
+<rect x="280.0" y="316.0" width="191.0" height="16" fill="#0072B2"><title>261212-html-graphs (large): 104.735 credits</title></rect>
+<text class="val" x="475.0" y="328.0">104.735</text>
+</g>
+<text class="cat" x="272.0" y="356.0" text-anchor="end">261213-hours-explanations (large)</text>
+<g class="bar" data-s="credits" data-v="98.33788691276948" data-dec="3">
+<rect x="280.0" y="344.0" width="179.4" height="16" fill="#0072B2"><title>261213-hours-explanations (large): 98.338 credits</title></rect>
+<text class="val" x="463.4" y="356.0">98.338</text>
+</g>
+<text class="cat" x="272.0" y="384.0" text-anchor="end">261213-cocomo-calibration (medium)</text>
+<g class="bar" data-s="credits" data-v="131.91301607976783" data-dec="3">
+<rect x="280.0" y="372.0" width="240.6" height="16" fill="#0072B2"><title>261213-cocomo-calibration (medium): 131.913 credits</title></rect>
+<text class="val" x="524.6" y="384.0">131.913</text>
+</g>
+<text class="cat" x="272.0" y="412.0" text-anchor="end">261219-react-dashboard (medium)</text>
+<g class="bar" data-s="credits" data-v="91.95942937363185" data-dec="3">
+<rect x="280.0" y="400.0" width="167.7" height="16" fill="#0072B2"><title>261219-react-dashboard (medium): 91.959 credits</title></rect>
+<text class="val" x="451.7" y="412.0">91.959</text>
+</g>
+<text class="cat" x="272.0" y="440.0" text-anchor="end">outside any stage</text>
+<g class="bar" data-s="credits" data-v="211.7012182832504" data-dec="3">
+<rect x="280.0" y="428.0" width="386.1" height="16" fill="#0072B2"><title>outside any stage: 211.701 credits</title></rect>
+<text class="val" x="670.1" y="440.0">211.701</text>
+</g>
+</svg>
+</figure>
+</div>
+<div class="scroll">
+<h2 id="hours">Estimated hours</h2>
+</div>
+<div class="scroll">
+<figure class="chart">
+<figcaption>Hours per intent: actual and the three manual estimates</figcaption>
+<div class="legend" role="group" aria-label="Series shown">
+<button type="button" class="legend-btn" data-chart="chart-2" data-s="actual" aria-pressed="true"><span class="swatch" style="background:#E69F00"></span>actual h</button>
+<button type="button" class="legend-btn" data-chart="chart-2" data-s="manual" aria-pressed="true"><span class="swatch" style="background:#0072B2"></span>manual h</button>
+<button type="button" class="legend-btn" data-chart="chart-2" data-s="adjManual" aria-pressed="true"><span class="swatch" style="background:#009E73"></span>adj manual h</button>
+<button type="button" class="legend-btn" data-chart="chart-2" data-s="cocomo" aria-pressed="true"><span class="swatch" style="background:#CC79A7"></span>cocomo h</button>
+</div>
+<svg id="chart-2" class="bars" viewBox="0 0 800 1258.0" role="img" aria-labelledby="chart-2-t chart-2-d" data-x0="280.0" data-pw="456.0" data-y0="8.0" data-y1="1230.0">
+<title id="chart-2-t">Hours per intent: actual and the three manual estimates</title>
+<desc id="chart-2-d">actual h, manual h, adj manual h, cocomo h for 15 items; the largest value is 282.51 h.</desc>
+<g class="ticks">
+<line x1="280.0" y1="8.0" x2="280.0" y2="1230.0"></line>
+<text x="280.0" y="1246.0" text-anchor="middle">0</text>
+<line x1="432.0" y1="8.0" x2="432.0" y2="1230.0"></line>
+<text x="432.0" y="1246.0" text-anchor="middle">100</text>
+<line x1="584.0" y1="8.0" x2="584.0" y2="1230.0"></line>
+<text x="584.0" y="1246.0" text-anchor="middle">200</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="1230.0"></line>
+<text x="736.0" y="1246.0" text-anchor="middle">300</text>
+</g>
+<line class="zero" x1="280.0" y1="8.0" x2="280.0" y2="1230.0"></line>
+<text class="cat" x="272.0" y="47.0" text-anchor="end">261122-stage-credit-counter (small)</text>
+<g class="bar" data-s="actual" data-v="0.6752777777777778" data-dec="2">
+<rect x="280.0" y="8.0" width="1.0" height="16" fill="#E69F00"><title>261122-stage-credit-counter (small), actual h: 0.68 h</title></rect>
+<text class="val" x="285.0" y="20.0">0.68</text>
+</g>
+<g class="bar" data-s="manual" data-v="50.8" data-dec="2">
+<rect x="280.0" y="26.0" width="77.2" height="16" fill="#0072B2"><title>261122-stage-credit-counter (small), manual h: 50.80 h</title></rect>
+<text class="val" x="361.2" y="38.0">50.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="38.60999999999999" data-dec="2">
+<rect x="280.0" y="44.0" width="58.7" height="16" fill="#009E73"><title>261122-stage-credit-counter (small), adj manual h: 38.61 h</title></rect>
+<text class="val" x="342.7" y="56.0">38.61</text>
+</g>
+<text class="cat" x="272.0" y="129.0" text-anchor="end">261122-credit-counter-industria (medium)</text>
+<g class="bar" data-s="actual" data-v="6.51388888888889" data-dec="2">
+<rect x="280.0" y="90.0" width="9.9" height="16" fill="#E69F00"><title>261122-credit-counter-industria (medium), actual h: 6.51 h</title></rect>
+<text class="val" x="293.9" y="102.0">6.51</text>
+</g>
+<g class="bar" data-s="manual" data-v="124.8" data-dec="2">
+<rect x="280.0" y="108.0" width="189.7" height="16" fill="#0072B2"><title>261122-credit-counter-industria (medium), manual h: 124.80 h</title></rect>
+<text class="val" x="473.7" y="120.0">124.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="234.35999999999999" data-dec="2">
+<rect x="280.0" y="126.0" width="356.2" height="16" fill="#009E73"><title>261122-credit-counter-industria (medium), adj manual h: 234.36 h</title></rect>
+<text class="val" x="640.2" y="138.0">234.36</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="124.79999998625821" data-dec="2">
+<rect x="280.0" y="144.0" width="189.7" height="16" fill="#CC79A7"><title>261122-credit-counter-industria (medium), cocomo h: 124.80 h</title></rect>
+<text class="val" x="473.7" y="156.0">124.80</text>
+</g>
+<text class="cat" x="272.0" y="211.0" text-anchor="end">261128-multi-intent-credits (small)</text>
+<g class="bar" data-s="actual" data-v="2.588888888888889" data-dec="2">
+<rect x="280.0" y="172.0" width="3.9" height="16" fill="#E69F00"><title>261128-multi-intent-credits (small), actual h: 2.59 h</title></rect>
+<text class="val" x="287.9" y="184.0">2.59</text>
+</g>
+<g class="bar" data-s="manual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="190.0" width="186.7" height="16" fill="#0072B2"><title>261128-multi-intent-credits (small), manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="202.0">122.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="197.07999999999998" data-dec="2">
+<rect x="280.0" y="208.0" width="299.6" height="16" fill="#009E73"><title>261128-multi-intent-credits (small), adj manual h: 197.08 h</title></rect>
+<text class="val" x="583.6" y="220.0">197.08</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="77.27152570405752" data-dec="2">
+<rect x="280.0" y="226.0" width="117.5" height="16" fill="#CC79A7"><title>261128-multi-intent-credits (small), cocomo h: 77.27 h</title></rect>
+<text class="val" x="401.5" y="238.0">77.27</text>
+</g>
+<text class="cat" x="272.0" y="293.0" text-anchor="end">261128-hours-saved-estimates (medium)</text>
+<g class="bar" data-s="actual" data-v="147.35444444444443" data-dec="2">
+<rect x="280.0" y="254.0" width="224.0" height="16" fill="#E69F00"><title>261128-hours-saved-estimates (medium), actual h: 147.35 h</title></rect>
+<text class="val" x="508.0" y="266.0">147.35</text>
+</g>
+<g class="bar" data-s="manual" data-v="118.8" data-dec="2">
+<rect x="280.0" y="272.0" width="180.6" height="16" fill="#0072B2"><title>261128-hours-saved-estimates (medium), manual h: 118.80 h</title></rect>
+<text class="val" x="464.6" y="284.0">118.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="177.076" data-dec="2">
+<rect x="280.0" y="290.0" width="269.2" height="16" fill="#009E73"><title>261128-hours-saved-estimates (medium), adj manual h: 177.08 h</title></rect>
+<text class="val" x="553.2" y="302.0">177.08</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="77.15512886617957" data-dec="2">
+<rect x="280.0" y="308.0" width="117.3" height="16" fill="#CC79A7"><title>261128-hours-saved-estimates (medium), cocomo h: 77.16 h</title></rect>
+<text class="val" x="401.3" y="320.0">77.16</text>
+</g>
+<text class="cat" x="272.0" y="375.0" text-anchor="end">261204-complexity-estimate (medium)</text>
+<g class="bar" data-s="actual" data-v="38.34277777777778" data-dec="2">
+<rect x="280.0" y="336.0" width="58.3" height="16" fill="#E69F00"><title>261204-complexity-estimate (medium), actual h: 38.34 h</title></rect>
+<text class="val" x="342.3" y="348.0">38.34</text>
+</g>
+<g class="bar" data-s="manual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="354.0" width="186.7" height="16" fill="#0072B2"><title>261204-complexity-estimate (medium), manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="366.0">122.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="100.24000000000001" data-dec="2">
+<rect x="280.0" y="372.0" width="152.4" height="16" fill="#009E73"><title>261204-complexity-estimate (medium), adj manual h: 100.24 h</title></rect>
+<text class="val" x="436.4" y="384.0">100.24</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="282.512885421802" data-dec="2">
+<rect x="280.0" y="390.0" width="429.4" height="16" fill="#CC79A7"><title>261204-complexity-estimate (medium), cocomo h: 282.51 h</title></rect>
+<text class="val" x="713.4" y="402.0">282.51</text>
+</g>
+<text class="cat" x="272.0" y="457.0" text-anchor="end">261205-content-adjusted-hours (medium)</text>
+<g class="bar" data-s="actual" data-v="4.586944444444445" data-dec="2">
+<rect x="280.0" y="418.0" width="7.0" height="16" fill="#E69F00"><title>261205-content-adjusted-hours (medium), actual h: 4.59 h</title></rect>
+<text class="val" x="291.0" y="430.0">4.59</text>
+</g>
+<g class="bar" data-s="manual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="436.0" width="186.7" height="16" fill="#0072B2"><title>261205-content-adjusted-hours (medium), manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="448.0">122.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="230.98" data-dec="2">
+<rect x="280.0" y="454.0" width="351.1" height="16" fill="#009E73"><title>261205-content-adjusted-hours (medium), adj manual h: 230.98 h</title></rect>
+<text class="val" x="635.1" y="466.0">230.98</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="123.72241755799311" data-dec="2">
+<rect x="280.0" y="472.0" width="188.1" height="16" fill="#CC79A7"><title>261205-content-adjusted-hours (medium), cocomo h: 123.72 h</title></rect>
+<text class="val" x="472.1" y="484.0">123.72</text>
+</g>
+<text class="cat" x="272.0" y="539.0" text-anchor="end">261206-adjust-option (medium)</text>
+<g class="bar" data-s="actual" data-v="0.8933333333333333" data-dec="2">
+<rect x="280.0" y="500.0" width="1.4" height="16" fill="#E69F00"><title>261206-adjust-option (medium), actual h: 0.89 h</title></rect>
+<text class="val" x="285.4" y="512.0">0.89</text>
+</g>
+<g class="bar" data-s="manual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="518.0" width="186.7" height="16" fill="#0072B2"><title>261206-adjust-option (medium), manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="530.0">122.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="158.29999999999998" data-dec="2">
+<rect x="280.0" y="536.0" width="240.6" height="16" fill="#009E73"><title>261206-adjust-option (medium), adj manual h: 158.30 h</title></rect>
+<text class="val" x="524.6" y="548.0">158.30</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="135.1881509203333" data-dec="2">
+<rect x="280.0" y="554.0" width="205.5" height="16" fill="#CC79A7"><title>261206-adjust-option (medium), cocomo h: 135.19 h</title></rect>
+<text class="val" x="489.5" y="566.0">135.19</text>
+</g>
+<text class="cat" x="272.0" y="621.0" text-anchor="end">261206-cocomo-baseline (medium)</text>
+<g class="bar" data-s="actual" data-v="1.7527777777777782" data-dec="2">
+<rect x="280.0" y="582.0" width="2.7" height="16" fill="#E69F00"><title>261206-cocomo-baseline (medium), actual h: 1.75 h</title></rect>
+<text class="val" x="286.7" y="594.0">1.75</text>
+</g>
+<g class="bar" data-s="manual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="600.0" width="186.7" height="16" fill="#0072B2"><title>261206-cocomo-baseline (medium), manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="612.0">122.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="618.0" width="186.7" height="16" fill="#009E73"><title>261206-cocomo-baseline (medium), adj manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="630.0">122.80</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="142.79970974601636" data-dec="2">
+<rect x="280.0" y="636.0" width="217.1" height="16" fill="#CC79A7"><title>261206-cocomo-baseline (medium), cocomo h: 142.80 h</title></rect>
+<text class="val" x="501.1" y="648.0">142.80</text>
+</g>
+<text class="cat" x="272.0" y="703.0" text-anchor="end">261206-rate-table-update (medium)</text>
+<g class="bar" data-s="actual" data-v="1.863333333333333" data-dec="2">
+<rect x="280.0" y="664.0" width="2.8" height="16" fill="#E69F00"><title>261206-rate-table-update (medium), actual h: 1.86 h</title></rect>
+<text class="val" x="286.8" y="676.0">1.86</text>
+</g>
+<g class="bar" data-s="manual" data-v="186.8" data-dec="2">
+<rect x="280.0" y="682.0" width="283.9" height="16" fill="#0072B2"><title>261206-rate-table-update (medium), manual h: 186.80 h</title></rect>
+<text class="val" x="567.9" y="694.0">186.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="186.8" data-dec="2">
+<rect x="280.0" y="700.0" width="283.9" height="16" fill="#009E73"><title>261206-rate-table-update (medium), adj manual h: 186.80 h</title></rect>
+<text class="val" x="567.9" y="712.0">186.80</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="111.45774889921482" data-dec="2">
+<rect x="280.0" y="718.0" width="169.4" height="16" fill="#CC79A7"><title>261206-rate-table-update (medium), cocomo h: 111.46 h</title></rect>
+<text class="val" x="453.4" y="730.0">111.46</text>
+</g>
+<text class="cat" x="272.0" y="785.0" text-anchor="end">261206-remove-cocomo-lines (medium)</text>
+<g class="bar" data-s="actual" data-v="0.8602777777777777" data-dec="2">
+<rect x="280.0" y="746.0" width="1.3" height="16" fill="#E69F00"><title>261206-remove-cocomo-lines (medium), actual h: 0.86 h</title></rect>
+<text class="val" x="285.3" y="758.0">0.86</text>
+</g>
+<g class="bar" data-s="manual" data-v="186.8" data-dec="2">
+<rect x="280.0" y="764.0" width="283.9" height="16" fill="#0072B2"><title>261206-remove-cocomo-lines (medium), manual h: 186.80 h</title></rect>
+<text class="val" x="567.9" y="776.0">186.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="186.8" data-dec="2">
+<rect x="280.0" y="782.0" width="283.9" height="16" fill="#009E73"><title>261206-remove-cocomo-lines (medium), adj manual h: 186.80 h</title></rect>
+<text class="val" x="567.9" y="794.0">186.80</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="262.1422510929241" data-dec="2">
+<rect x="280.0" y="800.0" width="398.5" height="16" fill="#CC79A7"><title>261206-remove-cocomo-lines (medium), cocomo h: 262.14 h</title></rect>
+<text class="val" x="682.5" y="812.0">262.14</text>
+</g>
+<text class="cat" x="272.0" y="867.0" text-anchor="end">261206-html-report (medium)</text>
+<g class="bar" data-s="actual" data-v="20.736111111111114" data-dec="2">
+<rect x="280.0" y="828.0" width="31.5" height="16" fill="#E69F00"><title>261206-html-report (medium), actual h: 20.74 h</title></rect>
+<text class="val" x="315.5" y="840.0">20.74</text>
+</g>
+<g class="bar" data-s="manual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="846.0" width="186.7" height="16" fill="#0072B2"><title>261206-html-report (medium), manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="858.0">122.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="864.0" width="186.7" height="16" fill="#009E73"><title>261206-html-report (medium), adj manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="876.0">122.80</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="90.16817277740245" data-dec="2">
+<rect x="280.0" y="882.0" width="137.1" height="16" fill="#CC79A7"><title>261206-html-report (medium), cocomo h: 90.17 h</title></rect>
+<text class="val" x="421.1" y="894.0">90.17</text>
+</g>
+<text class="cat" x="272.0" y="949.0" text-anchor="end">261212-html-graphs (large)</text>
+<g class="bar" data-s="actual" data-v="22.94722222222222" data-dec="2">
+<rect x="280.0" y="910.0" width="34.9" height="16" fill="#E69F00"><title>261212-html-graphs (large), actual h: 22.95 h</title></rect>
+<text class="val" x="318.9" y="922.0">22.95</text>
+</g>
+<g class="bar" data-s="manual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="928.0" width="186.7" height="16" fill="#0072B2"><title>261212-html-graphs (large), manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="940.0">122.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="946.0" width="186.7" height="16" fill="#009E73"><title>261212-html-graphs (large), adj manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="958.0">122.80</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="104.5500506363423" data-dec="2">
+<rect x="280.0" y="964.0" width="158.9" height="16" fill="#CC79A7"><title>261212-html-graphs (large), cocomo h: 104.55 h</title></rect>
+<text class="val" x="442.9" y="976.0">104.55</text>
+</g>
+<text class="cat" x="272.0" y="1031.0" text-anchor="end">261213-hours-explanations (large)</text>
+<g class="bar" data-s="actual" data-v="3.7780555555555555" data-dec="2">
+<rect x="280.0" y="992.0" width="5.7" height="16" fill="#E69F00"><title>261213-hours-explanations (large), actual h: 3.78 h</title></rect>
+<text class="val" x="289.7" y="1004.0">3.78</text>
+</g>
+<g class="bar" data-s="manual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="1010.0" width="186.7" height="16" fill="#0072B2"><title>261213-hours-explanations (large), manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="1022.0">122.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="1028.0" width="186.7" height="16" fill="#009E73"><title>261213-hours-explanations (large), adj manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="1040.0">122.80</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="98.82186644372764" data-dec="2">
+<rect x="280.0" y="1046.0" width="150.2" height="16" fill="#CC79A7"><title>261213-hours-explanations (large), cocomo h: 98.82 h</title></rect>
+<text class="val" x="434.2" y="1058.0">98.82</text>
+</g>
+<text class="cat" x="272.0" y="1113.0" text-anchor="end">261213-cocomo-calibration (medium)</text>
+<g class="bar" data-s="actual" data-v="25.349722222222223" data-dec="2">
+<rect x="280.0" y="1074.0" width="38.5" height="16" fill="#E69F00"><title>261213-cocomo-calibration (medium), actual h: 25.35 h</title></rect>
+<text class="val" x="322.5" y="1086.0">25.35</text>
+</g>
+<g class="bar" data-s="manual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="1092.0" width="186.7" height="16" fill="#0072B2"><title>261213-cocomo-calibration (medium), manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="1104.0">122.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="1110.0" width="186.7" height="16" fill="#009E73"><title>261213-cocomo-calibration (medium), adj manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="1122.0">122.80</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="121.53753884435329" data-dec="2">
+<rect x="280.0" y="1128.0" width="184.7" height="16" fill="#CC79A7"><title>261213-cocomo-calibration (medium), cocomo h: 121.54 h</title></rect>
+<text class="val" x="468.7" y="1140.0">121.54</text>
+</g>
+<text class="cat" x="272.0" y="1195.0" text-anchor="end">261219-react-dashboard (medium)</text>
+<g class="bar" data-s="actual" data-v="4.141944444444444" data-dec="2">
+<rect x="280.0" y="1156.0" width="6.3" height="16" fill="#E69F00"><title>261219-react-dashboard (medium), actual h: 4.14 h</title></rect>
+<text class="val" x="290.3" y="1168.0">4.14</text>
+</g>
+<g class="bar" data-s="manual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="1174.0" width="186.7" height="16" fill="#0072B2"><title>261219-react-dashboard (medium), manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="1186.0">122.80</text>
+</g>
+<g class="bar" data-s="adjManual" data-v="122.8" data-dec="2">
+<rect x="280.0" y="1192.0" width="186.7" height="16" fill="#009E73"><title>261219-react-dashboard (medium), adj manual h: 122.80 h</title></rect>
+<text class="val" x="470.7" y="1204.0">122.80</text>
+</g>
+<g class="bar" data-s="cocomo" data-v="271.7959171960769" data-dec="2">
+<rect x="280.0" y="1210.0" width="413.1" height="16" fill="#CC79A7"><title>261219-react-dashboard (medium), cocomo h: 271.80 h</title></rect>
+<text class="val" x="697.1" y="1222.0">271.80</text>
+</g>
+</svg>
+<p class="note">No bar means no figure.</p>
+</figure>
+</div>
+<div class="scroll">
+<figure class="chart">
+<figcaption>Estimated hours saved per intent</figcaption>
+<div class="legend" role="group" aria-label="Series shown">
+<button type="button" class="legend-btn" data-chart="chart-3" data-s="saved" aria-pressed="true"><span class="swatch" style="background:#D55E00"></span>saved h</button>
+<button type="button" class="legend-btn" data-chart="chart-3" data-s="adjSaved" aria-pressed="true"><span class="swatch" style="background:#56B4E9"></span>adj saved h</button>
+</div>
+<svg id="chart-3" class="bars" viewBox="0 0 800 718.0" role="img" aria-labelledby="chart-3-t chart-3-d" data-x0="280.0" data-pw="456.0" data-y0="8.0" data-y1="690.0">
+<title id="chart-3-t">Estimated hours saved per intent</title>
+<desc id="chart-3-d">saved h, adj saved h for 15 items; the largest value is 227.85 h.</desc>
+<g class="ticks">
+<line x1="280.0" y1="8.0" x2="280.0" y2="690.0"></line>
+<text x="280.0" y="706.0" text-anchor="middle">-100</text>
+<line x1="394.0" y1="8.0" x2="394.0" y2="690.0"></line>
+<text x="394.0" y="706.0" text-anchor="middle">0</text>
+<line x1="508.0" y1="8.0" x2="508.0" y2="690.0"></line>
+<text x="508.0" y="706.0" text-anchor="middle">100</text>
+<line x1="622.0" y1="8.0" x2="622.0" y2="690.0"></line>
+<text x="622.0" y="706.0" text-anchor="middle">200</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="690.0"></line>
+<text x="736.0" y="706.0" text-anchor="middle">300</text>
+</g>
+<line class="zero" x1="394.0" y1="8.0" x2="394.0" y2="690.0"></line>
+<text class="cat" x="272.0" y="29.0" text-anchor="end">261122-stage-credit-counter (small)</text>
+<g class="bar" data-s="saved" data-v="50.12472222222222" data-dec="2">
+<rect x="394.0" y="8.0" width="57.1" height="16" fill="#D55E00"><title>261122-stage-credit-counter (small), saved h: 50.12 h</title></rect>
+<text class="val" x="455.1" y="20.0">50.12</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="37.93472222222221" data-dec="2">
+<rect x="394.0" y="26.0" width="43.2" height="16" fill="#56B4E9"><title>261122-stage-credit-counter (small), adj saved h: 37.93 h</title></rect>
+<text class="val" x="441.2" y="38.0">37.93</text>
+</g>
+<text class="cat" x="272.0" y="75.0" text-anchor="end">261122-credit-counter-industria (medium)</text>
+<g class="bar" data-s="saved" data-v="118.28611111111111" data-dec="2">
+<rect x="394.0" y="54.0" width="134.8" height="16" fill="#D55E00"><title>261122-credit-counter-industria (medium), saved h: 118.29 h</title></rect>
+<text class="val" x="532.8" y="66.0">118.29</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="227.84611111111107" data-dec="2">
+<rect x="394.0" y="72.0" width="259.7" height="16" fill="#56B4E9"><title>261122-credit-counter-industria (medium), adj saved h: 227.85 h</title></rect>
+<text class="val" x="657.7" y="84.0">227.85</text>
+</g>
+<text class="cat" x="272.0" y="121.0" text-anchor="end">261128-multi-intent-credits (small)</text>
+<g class="bar" data-s="saved" data-v="120.2111111111111" data-dec="2">
+<rect x="394.0" y="100.0" width="137.0" height="16" fill="#D55E00"><title>261128-multi-intent-credits (small), saved h: 120.21 h</title></rect>
+<text class="val" x="535.0" y="112.0">120.21</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="194.4911111111111" data-dec="2">
+<rect x="394.0" y="118.0" width="221.7" height="16" fill="#56B4E9"><title>261128-multi-intent-credits (small), adj saved h: 194.49 h</title></rect>
+<text class="val" x="619.7" y="130.0">194.49</text>
+</g>
+<text class="cat" x="272.0" y="167.0" text-anchor="end">261128-hours-saved-estimates (medium)</text>
+<g class="bar" data-s="saved" data-v="-28.554444444444442" data-dec="2">
+<rect x="361.4" y="146.0" width="32.6" height="16" fill="#D55E00"><title>261128-hours-saved-estimates (medium), saved h: -28.55 h</title></rect>
+<text class="val" x="398.0" y="158.0">-28.55</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="29.721555555555568" data-dec="2">
+<rect x="394.0" y="164.0" width="33.9" height="16" fill="#56B4E9"><title>261128-hours-saved-estimates (medium), adj saved h: 29.72 h</title></rect>
+<text class="val" x="431.9" y="176.0">29.72</text>
+</g>
+<text class="cat" x="272.0" y="213.0" text-anchor="end">261204-complexity-estimate (medium)</text>
+<g class="bar" data-s="saved" data-v="84.45722222222221" data-dec="2">
+<rect x="394.0" y="192.0" width="96.3" height="16" fill="#D55E00"><title>261204-complexity-estimate (medium), saved h: 84.46 h</title></rect>
+<text class="val" x="494.3" y="204.0">84.46</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="61.89722222222221" data-dec="2">
+<rect x="394.0" y="210.0" width="70.6" height="16" fill="#56B4E9"><title>261204-complexity-estimate (medium), adj saved h: 61.90 h</title></rect>
+<text class="val" x="468.6" y="222.0">61.90</text>
+</g>
+<text class="cat" x="272.0" y="259.0" text-anchor="end">261205-content-adjusted-hours (medium)</text>
+<g class="bar" data-s="saved" data-v="118.21305555555556" data-dec="2">
+<rect x="394.0" y="238.0" width="134.8" height="16" fill="#D55E00"><title>261205-content-adjusted-hours (medium), saved h: 118.21 h</title></rect>
+<text class="val" x="532.8" y="250.0">118.21</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="226.39305555555558" data-dec="2">
+<rect x="394.0" y="256.0" width="258.1" height="16" fill="#56B4E9"><title>261205-content-adjusted-hours (medium), adj saved h: 226.39 h</title></rect>
+<text class="val" x="656.1" y="268.0">226.39</text>
+</g>
+<text class="cat" x="272.0" y="305.0" text-anchor="end">261206-adjust-option (medium)</text>
+<g class="bar" data-s="saved" data-v="121.90666666666667" data-dec="2">
+<rect x="394.0" y="284.0" width="139.0" height="16" fill="#D55E00"><title>261206-adjust-option (medium), saved h: 121.91 h</title></rect>
+<text class="val" x="537.0" y="296.0">121.91</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="157.40666666666664" data-dec="2">
+<rect x="394.0" y="302.0" width="179.4" height="16" fill="#56B4E9"><title>261206-adjust-option (medium), adj saved h: 157.41 h</title></rect>
+<text class="val" x="577.4" y="314.0">157.41</text>
+</g>
+<text class="cat" x="272.0" y="351.0" text-anchor="end">261206-cocomo-baseline (medium)</text>
+<g class="bar" data-s="saved" data-v="121.04722222222223" data-dec="2">
+<rect x="394.0" y="330.0" width="138.0" height="16" fill="#D55E00"><title>261206-cocomo-baseline (medium), saved h: 121.05 h</title></rect>
+<text class="val" x="536.0" y="342.0">121.05</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="121.04722222222223" data-dec="2">
+<rect x="394.0" y="348.0" width="138.0" height="16" fill="#56B4E9"><title>261206-cocomo-baseline (medium), adj saved h: 121.05 h</title></rect>
+<text class="val" x="536.0" y="360.0">121.05</text>
+</g>
+<text class="cat" x="272.0" y="397.0" text-anchor="end">261206-rate-table-update (medium)</text>
+<g class="bar" data-s="saved" data-v="184.93666666666667" data-dec="2">
+<rect x="394.0" y="376.0" width="210.8" height="16" fill="#D55E00"><title>261206-rate-table-update (medium), saved h: 184.94 h</title></rect>
+<text class="val" x="608.8" y="388.0">184.94</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="184.93666666666667" data-dec="2">
+<rect x="394.0" y="394.0" width="210.8" height="16" fill="#56B4E9"><title>261206-rate-table-update (medium), adj saved h: 184.94 h</title></rect>
+<text class="val" x="608.8" y="406.0">184.94</text>
+</g>
+<text class="cat" x="272.0" y="443.0" text-anchor="end">261206-remove-cocomo-lines (medium)</text>
+<g class="bar" data-s="saved" data-v="185.93972222222223" data-dec="2">
+<rect x="394.0" y="422.0" width="212.0" height="16" fill="#D55E00"><title>261206-remove-cocomo-lines (medium), saved h: 185.94 h</title></rect>
+<text class="val" x="610.0" y="434.0">185.94</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="185.93972222222223" data-dec="2">
+<rect x="394.0" y="440.0" width="212.0" height="16" fill="#56B4E9"><title>261206-remove-cocomo-lines (medium), adj saved h: 185.94 h</title></rect>
+<text class="val" x="610.0" y="452.0">185.94</text>
+</g>
+<text class="cat" x="272.0" y="489.0" text-anchor="end">261206-html-report (medium)</text>
+<g class="bar" data-s="saved" data-v="102.06388888888888" data-dec="2">
+<rect x="394.0" y="468.0" width="116.4" height="16" fill="#D55E00"><title>261206-html-report (medium), saved h: 102.06 h</title></rect>
+<text class="val" x="514.4" y="480.0">102.06</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="102.06388888888888" data-dec="2">
+<rect x="394.0" y="486.0" width="116.4" height="16" fill="#56B4E9"><title>261206-html-report (medium), adj saved h: 102.06 h</title></rect>
+<text class="val" x="514.4" y="498.0">102.06</text>
+</g>
+<text class="cat" x="272.0" y="535.0" text-anchor="end">261212-html-graphs (large)</text>
+<g class="bar" data-s="saved" data-v="99.85277777777776" data-dec="2">
+<rect x="394.0" y="514.0" width="113.8" height="16" fill="#D55E00"><title>261212-html-graphs (large), saved h: 99.85 h</title></rect>
+<text class="val" x="511.8" y="526.0">99.85</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="99.85277777777776" data-dec="2">
+<rect x="394.0" y="532.0" width="113.8" height="16" fill="#56B4E9"><title>261212-html-graphs (large), adj saved h: 99.85 h</title></rect>
+<text class="val" x="511.8" y="544.0">99.85</text>
+</g>
+<text class="cat" x="272.0" y="581.0" text-anchor="end">261213-hours-explanations (large)</text>
+<g class="bar" data-s="saved" data-v="119.02194444444443" data-dec="2">
+<rect x="394.0" y="560.0" width="135.7" height="16" fill="#D55E00"><title>261213-hours-explanations (large), saved h: 119.02 h</title></rect>
+<text class="val" x="533.7" y="572.0">119.02</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="119.02194444444443" data-dec="2">
+<rect x="394.0" y="578.0" width="135.7" height="16" fill="#56B4E9"><title>261213-hours-explanations (large), adj saved h: 119.02 h</title></rect>
+<text class="val" x="533.7" y="590.0">119.02</text>
+</g>
+<text class="cat" x="272.0" y="627.0" text-anchor="end">261213-cocomo-calibration (medium)</text>
+<g class="bar" data-s="saved" data-v="97.45027777777776" data-dec="2">
+<rect x="394.0" y="606.0" width="111.1" height="16" fill="#D55E00"><title>261213-cocomo-calibration (medium), saved h: 97.45 h</title></rect>
+<text class="val" x="509.1" y="618.0">97.45</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="97.45027777777776" data-dec="2">
+<rect x="394.0" y="624.0" width="111.1" height="16" fill="#56B4E9"><title>261213-cocomo-calibration (medium), adj saved h: 97.45 h</title></rect>
+<text class="val" x="509.1" y="636.0">97.45</text>
+</g>
+<text class="cat" x="272.0" y="673.0" text-anchor="end">261219-react-dashboard (medium)</text>
+<g class="bar" data-s="saved" data-v="118.65805555555553" data-dec="2">
+<rect x="394.0" y="652.0" width="135.3" height="16" fill="#D55E00"><title>261219-react-dashboard (medium), saved h: 118.66 h</title></rect>
+<text class="val" x="533.3" y="664.0">118.66</text>
+</g>
+<g class="bar" data-s="adjSaved" data-v="118.65805555555553" data-dec="2">
+<rect x="394.0" y="670.0" width="135.3" height="16" fill="#56B4E9"><title>261219-react-dashboard (medium), adj saved h: 118.66 h</title></rect>
+<text class="val" x="533.3" y="682.0">118.66</text>
+</g>
+</svg>
+</figure>
+</div>
+<div class="scroll">
+<h2 id="per-intent">Per intent</h2>
+</div>
+<div class="scroll">
+<details id="intent-1">
+<summary>261122-stage-credit-counter (small)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261122-stage-credit-counter</figcaption>
+<svg id="chart-4" class="bars" viewBox="0 0 800 140.0" role="img" aria-labelledby="chart-4-t chart-4-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="112.0">
+<title id="chart-4-t">Credits per stage: 261122-stage-credit-counter</title>
+<desc id="chart-4-d">credits for 4 items; the largest value is 21.226 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="112.0"></line>
+<text x="155.0" y="128.0" text-anchor="middle">0</text>
+<line x1="271.2" y1="8.0" x2="271.2" y2="112.0"></line>
+<text x="271.2" y="128.0" text-anchor="middle">5</text>
+<line x1="387.4" y1="8.0" x2="387.4" y2="112.0"></line>
+<text x="387.4" y="128.0" text-anchor="middle">10</text>
+<line x1="503.6" y1="8.0" x2="503.6" y2="112.0"></line>
+<text x="503.6" y="128.0" text-anchor="middle">15</text>
+<line x1="619.8" y1="8.0" x2="619.8" y2="112.0"></line>
+<text x="619.8" y="128.0" text-anchor="middle">20</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="112.0"></line>
+<text x="736.0" y="128.0" text-anchor="middle">25</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="112.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">intent-capture</text>
+<g class="bar" data-s="credits" data-v="15.673852784577115" data-dec="3">
+<rect x="155.0" y="8.0" width="364.3" height="16" fill="#0072B2"><title>intent-capture: 15.674 credits</title></rect>
+<text class="val" x="523.3" y="20.0">15.674</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="11.750716996351574" data-dec="3">
+<rect x="155.0" y="36.0" width="273.1" height="16" fill="#0072B2"><title>requirements-analysis: 11.751 credits</title></rect>
+<text class="val" x="432.1" y="48.0">11.751</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="21.225939335986727" data-dec="3">
+<rect x="155.0" y="64.0" width="493.3" height="16" fill="#0072B2"><title>code-generation: 21.226 credits</title></rect>
+<text class="val" x="652.3" y="76.0">21.226</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="12.787562469320065" data-dec="3">
+<rect x="155.0" y="92.0" width="297.2" height="16" fill="#0072B2"><title>build-and-test: 12.788 credits</title></rect>
+<text class="val" x="456.2" y="104.0">12.788</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261122-stage-credit-counter</figcaption>
+<svg id="chart-5" class="timeline" viewBox="0 0 800 198.0" role="img" aria-labelledby="chart-5-t chart-5-d">
+<title id="chart-5-t">Timeline: 261122-stage-credit-counter</title>
+<desc id="chart-5-d">7 stages from 2026-11-22 08:48 to 2026-11-22 09:29 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="166.0"></line>
+<text x="155.0" y="182.0" text-anchor="start">2026-11-22 08:48</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="166.0"></line>
+<text x="310.3" y="182.0" text-anchor="middle">2026-11-22 08:58</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="166.0"></line>
+<text x="465.5" y="182.0" text-anchor="middle">2026-11-22 09:08</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="166.0"></line>
+<text x="620.8" y="182.0" text-anchor="middle">2026-11-22 09:19</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="166.0"></line>
+<text x="776.0" y="182.0" text-anchor="end">2026-11-22 09:29</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-11-22 08:48 to 2026-11-22 08:48 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-11-22 08:48 to 2026-11-22 08:48 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-11-22 08:48 to 2026-11-22 08:48 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">intent-capture</text>
+<rect class="seg" x="155.0" y="74.0" width="88.6" height="16" fill="#0072B2"><title>intent-capture: 2026-11-22 08:48 to 2026-11-22 08:54 UTC, 0.10 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="243.6" y="96.0" width="191.6" height="16" fill="#0072B2"><title>requirements-analysis: 2026-11-22 08:54 to 2026-11-22 09:06 UTC, 0.21 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="435.2" y="118.0" width="224.5" height="16" fill="#0072B2"><title>code-generation: 2026-11-22 09:06 to 2026-11-22 09:21 UTC, 0.24 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="659.8" y="140.0" width="116.2" height="16" fill="#0072B2"><title>build-and-test: 2026-11-22 09:21 to 2026-11-22 09:29 UTC, 0.13 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-2">
+<summary>261122-credit-counter-industria (medium)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261122-credit-counter-industria</figcaption>
+<svg id="chart-6" class="bars" viewBox="0 0 800 224.0" role="img" aria-labelledby="chart-6-t chart-6-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="196.0">
+<title id="chart-6-t">Credits per stage: 261122-credit-counter-industria</title>
+<desc id="chart-6-d">credits for 7 items; the largest value is 49.057 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="196.0"></line>
+<text x="155.0" y="212.0" text-anchor="middle">0</text>
+<line x1="271.2" y1="8.0" x2="271.2" y2="196.0"></line>
+<text x="271.2" y="212.0" text-anchor="middle">10</text>
+<line x1="387.4" y1="8.0" x2="387.4" y2="196.0"></line>
+<text x="387.4" y="212.0" text-anchor="middle">20</text>
+<line x1="503.6" y1="8.0" x2="503.6" y2="196.0"></line>
+<text x="503.6" y="212.0" text-anchor="middle">30</text>
+<line x1="619.8" y1="8.0" x2="619.8" y2="196.0"></line>
+<text x="619.8" y="212.0" text-anchor="middle">40</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="196.0"></line>
+<text x="736.0" y="212.0" text-anchor="middle">50</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="196.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="14.695687279933667" data-dec="3">
+<rect x="155.0" y="8.0" width="170.8" height="16" fill="#0072B2"><title>reverse-engineering: 14.696 credits</title></rect>
+<text class="val" x="329.8" y="20.0">14.696</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="28.1003379787728" data-dec="3">
+<rect x="155.0" y="36.0" width="326.5" height="16" fill="#0072B2"><title>requirements-analysis: 28.100 credits</title></rect>
+<text class="val" x="485.5" y="48.0">28.100</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">functional-design</text>
+<g class="bar" data-s="credits" data-v="39.12486429220564" data-dec="3">
+<rect x="155.0" y="64.0" width="454.6" height="16" fill="#0072B2"><title>functional-design: 39.125 credits</title></rect>
+<text class="val" x="613.6" y="76.0">39.125</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="49.057430428689884" data-dec="3">
+<rect x="155.0" y="92.0" width="570.0" height="16" fill="#0072B2"><title>code-generation: 49.057 credits</title></rect>
+<text class="val" x="729.0" y="104.0">49.057</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="19.253169997180763" data-dec="3">
+<rect x="155.0" y="120.0" width="223.7" height="16" fill="#0072B2"><title>build-and-test: 19.253 credits</title></rect>
+<text class="val" x="382.7" y="132.0">19.253</text>
+</g>
+<text class="cat" x="147.0" y="160.0" text-anchor="end">deployment-pipeline</text>
+<g class="bar" data-s="credits" data-v="20.43411440199005" data-dec="3">
+<rect x="155.0" y="148.0" width="237.4" height="16" fill="#0072B2"><title>deployment-pipeline: 20.434 credits</title></rect>
+<text class="val" x="396.4" y="160.0">20.434</text>
+</g>
+<text class="cat" x="147.0" y="188.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="33.865488939635156" data-dec="3">
+<rect x="155.0" y="176.0" width="393.5" height="16" fill="#0072B2"><title>deployment-execution: 33.865 credits</title></rect>
+<text class="val" x="552.5" y="188.0">33.865</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261122-credit-counter-industria</figcaption>
+<svg id="chart-7" class="timeline" viewBox="0 0 800 264.0" role="img" aria-labelledby="chart-7-t chart-7-d">
+<title id="chart-7-t">Timeline: 261122-credit-counter-industria</title>
+<desc id="chart-7-d">10 stages from 2026-11-22 10:02 to 2026-11-22 16:33 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="232.0"></line>
+<text x="155.0" y="248.0" text-anchor="start">2026-11-22 10:02</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="232.0"></line>
+<text x="310.3" y="248.0" text-anchor="middle">2026-11-22 11:39</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="232.0"></line>
+<text x="465.5" y="248.0" text-anchor="middle">2026-11-22 13:17</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="232.0"></line>
+<text x="620.8" y="248.0" text-anchor="middle">2026-11-22 14:55</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="232.0"></line>
+<text x="776.0" y="248.0" text-anchor="end">2026-11-22 16:33</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-11-22 10:02 to 2026-11-22 10:02 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-11-22 10:02 to 2026-11-22 10:02 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-11-22 10:02 to 2026-11-22 10:02 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="30.4" height="16" fill="#0072B2"><title>reverse-engineering: 2026-11-22 10:02 to 2026-11-22 10:21 UTC, 0.32 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="185.4" y="96.0" width="15.3" height="16" fill="#0072B2"><title>requirements-analysis: 2026-11-22 10:21 to 2026-11-22 10:31 UTC, 0.16 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">functional-design</text>
+<rect class="seg" x="200.7" y="118.0" width="18.5" height="16" fill="#0072B2"><title>functional-design: 2026-11-22 10:31 to 2026-11-22 10:42 UTC, 0.19 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="219.2" y="140.0" width="323.4" height="16" fill="#0072B2"><title>code-generation: 2026-11-22 10:42 to 2026-11-22 14:06 UTC, 3.39 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="542.6" y="162.0" width="204.8" height="16" fill="#0072B2"><title>build-and-test: 2026-11-22 14:06 to 2026-11-22 16:15 UTC, 2.15 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="747.4" y="184.0" width="5.1" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-11-22 16:15 to 2026-11-22 16:18 UTC, 0.05 h</title></rect>
+<text class="cat" x="147.0" y="218.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="752.5" y="206.0" width="23.5" height="16" fill="#0072B2"><title>deployment-execution: 2026-11-22 16:18 to 2026-11-22 16:33 UTC, 0.25 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-3">
+<summary>261128-multi-intent-credits (small)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261128-multi-intent-credits</figcaption>
+<svg id="chart-8" class="bars" viewBox="0 0 800 168.0" role="img" aria-labelledby="chart-8-t chart-8-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="140.0">
+<title id="chart-8-t">Credits per stage: 261128-multi-intent-credits</title>
+<desc id="chart-8-d">credits for 5 items; the largest value is 55.857 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text x="155.0" y="156.0" text-anchor="middle">0</text>
+<line x1="348.7" y1="8.0" x2="348.7" y2="140.0"></line>
+<text x="348.7" y="156.0" text-anchor="middle">20</text>
+<line x1="542.3" y1="8.0" x2="542.3" y2="140.0"></line>
+<text x="542.3" y="156.0" text-anchor="middle">40</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="140.0"></line>
+<text x="736.0" y="156.0" text-anchor="middle">60</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="24.911656557545605" data-dec="3">
+<rect x="155.0" y="8.0" width="241.2" height="16" fill="#0072B2"><title>reverse-engineering: 24.912 credits</title></rect>
+<text class="val" x="400.2" y="20.0">24.912</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="19.595981048258707" data-dec="3">
+<rect x="155.0" y="36.0" width="189.8" height="16" fill="#0072B2"><title>requirements-analysis: 19.596 credits</title></rect>
+<text class="val" x="348.8" y="48.0">19.596</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="44.19824201343283" data-dec="3">
+<rect x="155.0" y="64.0" width="428.0" height="16" fill="#0072B2"><title>code-generation: 44.198 credits</title></rect>
+<text class="val" x="587.0" y="76.0">44.198</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="16.995964475953564" data-dec="3">
+<rect x="155.0" y="92.0" width="164.6" height="16" fill="#0072B2"><title>build-and-test: 16.996 credits</title></rect>
+<text class="val" x="323.6" y="104.0">16.996</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="55.85743954577114" data-dec="3">
+<rect x="155.0" y="120.0" width="540.9" height="16" fill="#0072B2"><title>deployment-execution: 55.857 credits</title></rect>
+<text class="val" x="699.9" y="132.0">55.857</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261128-multi-intent-credits</figcaption>
+<svg id="chart-9" class="timeline" viewBox="0 0 800 264.0" role="img" aria-labelledby="chart-9-t chart-9-d">
+<title id="chart-9-t">Timeline: 261128-multi-intent-credits</title>
+<desc id="chart-9-d">10 stages from 2026-11-28 13:55 to 2026-11-28 15:32 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="232.0"></line>
+<text x="155.0" y="248.0" text-anchor="start">2026-11-28 13:55</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="232.0"></line>
+<text x="310.3" y="248.0" text-anchor="middle">2026-11-28 14:19</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="232.0"></line>
+<text x="465.5" y="248.0" text-anchor="middle">2026-11-28 14:43</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="232.0"></line>
+<text x="620.8" y="248.0" text-anchor="middle">2026-11-28 15:08</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="232.0"></line>
+<text x="776.0" y="248.0" text-anchor="end">2026-11-28 15:32</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-11-28 13:55 to 2026-11-28 13:55 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-11-28 13:55 to 2026-11-28 13:55 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-11-28 13:55 to 2026-11-28 13:55 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="30.3" height="16" fill="#0072B2"><title>reverse-engineering: 2026-11-28 13:55 to 2026-11-28 13:59 UTC, 0.08 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="185.3" y="96.0" width="31.9" height="16" fill="#0072B2"><title>requirements-analysis: 2026-11-28 13:59 to 2026-11-28 14:04 UTC, 0.08 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="217.2" y="118.0" width="38.0" height="16" fill="#0072B2"><title>code-generation: 2026-11-28 14:04 to 2026-11-28 14:10 UTC, 0.10 h</title></rect>
+<rect class="seg" x="321.3" y="118.0" width="103.7" height="16" fill="#0072B2"><title>code-generation: 2026-11-28 14:21 to 2026-11-28 14:37 UTC, 0.27 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="255.2" y="140.0" width="8.9" height="16" fill="#0072B2"><title>build-and-test: 2026-11-28 14:10 to 2026-11-28 14:12 UTC, 0.02 h</title></rect>
+<rect class="seg" x="424.9" y="140.0" width="265.4" height="16" fill="#0072B2"><title>build-and-test: 2026-11-28 14:37 to 2026-11-28 15:19 UTC, 0.69 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="264.1" y="162.0" width="26.5" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-11-28 14:12 to 2026-11-28 14:16 UTC, 0.07 h</title></rect>
+<rect class="seg" x="690.3" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-11-28 15:19 to 2026-11-28 15:19 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="290.6" y="184.0" width="400.6" height="16" fill="#0072B2"><title>deployment-execution: 2026-11-28 14:16 to 2026-11-28 15:19 UTC, 1.05 h</title></rect>
+<rect class="seg" x="691.2" y="184.0" width="83.4" height="16" fill="#0072B2"><title>deployment-execution: 2026-11-28 15:19 to 2026-11-28 15:32 UTC, 0.22 h</title></rect>
+<text class="cat" x="147.0" y="218.0" text-anchor="end">observability-setup</text>
+<rect class="seg" x="774.5" y="206.0" width="2.0" height="16" fill="#0072B2"><title>observability-setup: 2026-11-28 15:32 to 2026-11-28 15:32 UTC, 0.00 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-4">
+<summary>261128-hours-saved-estimates (medium)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261128-hours-saved-estimates</figcaption>
+<svg id="chart-10" class="bars" viewBox="0 0 800 168.0" role="img" aria-labelledby="chart-10-t chart-10-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="140.0">
+<title id="chart-10-t">Credits per stage: 261128-hours-saved-estimates</title>
+<desc id="chart-10-d">credits for 5 items; the largest value is 22.220 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text x="155.0" y="156.0" text-anchor="middle">0</text>
+<line x1="271.2" y1="8.0" x2="271.2" y2="140.0"></line>
+<text x="271.2" y="156.0" text-anchor="middle">5</text>
+<line x1="387.4" y1="8.0" x2="387.4" y2="140.0"></line>
+<text x="387.4" y="156.0" text-anchor="middle">10</text>
+<line x1="503.6" y1="8.0" x2="503.6" y2="140.0"></line>
+<text x="503.6" y="156.0" text-anchor="middle">15</text>
+<line x1="619.8" y1="8.0" x2="619.8" y2="140.0"></line>
+<text x="619.8" y="156.0" text-anchor="middle">20</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="140.0"></line>
+<text x="736.0" y="156.0" text-anchor="middle">25</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="15.951496545107794" data-dec="3">
+<rect x="155.0" y="8.0" width="370.7" height="16" fill="#0072B2"><title>reverse-engineering: 15.951 credits</title></rect>
+<text class="val" x="529.7" y="20.0">15.951</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="8.859676546766169" data-dec="3">
+<rect x="155.0" y="36.0" width="205.9" height="16" fill="#0072B2"><title>requirements-analysis: 8.860 credits</title></rect>
+<text class="val" x="364.9" y="48.0">8.860</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="22.220206078606957" data-dec="3">
+<rect x="155.0" y="64.0" width="516.4" height="16" fill="#0072B2"><title>code-generation: 22.220 credits</title></rect>
+<text class="val" x="675.4" y="76.0">22.220</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="7.049973320066335" data-dec="3">
+<rect x="155.0" y="92.0" width="163.8" height="16" fill="#0072B2"><title>build-and-test: 7.050 credits</title></rect>
+<text class="val" x="322.8" y="104.0">7.050</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="10.637940437147595" data-dec="3">
+<rect x="155.0" y="120.0" width="247.2" height="16" fill="#0072B2"><title>deployment-execution: 10.638 credits</title></rect>
+<text class="val" x="406.2" y="132.0">10.638</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261128-hours-saved-estimates</figcaption>
+<svg id="chart-11" class="timeline" viewBox="0 0 800 242.0" role="img" aria-labelledby="chart-11-t chart-11-d">
+<title id="chart-11-t">Timeline: 261128-hours-saved-estimates</title>
+<desc id="chart-11-d">9 stages from 2026-11-28 15:49 to 2026-12-04 19:11 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="210.0"></line>
+<text x="155.0" y="226.0" text-anchor="start">2026-11-28 15:49</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="210.0"></line>
+<text x="310.3" y="226.0" text-anchor="middle">2026-11-30 04:40</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="210.0"></line>
+<text x="465.5" y="226.0" text-anchor="middle">2026-12-01 17:30</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="210.0"></line>
+<text x="620.8" y="226.0" text-anchor="middle">2026-12-03 06:20</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="210.0"></line>
+<text x="776.0" y="226.0" text-anchor="end">2026-12-04 19:11</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-11-28 15:49 to 2026-11-28 15:49 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-11-28 15:49 to 2026-11-28 15:49 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-11-28 15:49 to 2026-11-28 15:49 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="2.0" height="16" fill="#0072B2"><title>reverse-engineering: 2026-11-28 15:49 to 2026-11-28 15:56 UTC, 0.11 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="155.5" y="96.0" width="2.7" height="16" fill="#0072B2"><title>requirements-analysis: 2026-11-28 15:56 to 2026-11-28 16:34 UTC, 0.63 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="158.1" y="118.0" width="92.8" height="16" fill="#0072B2"><title>code-generation: 2026-11-28 16:34 to 2026-11-29 14:35 UTC, 22.02 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="250.9" y="140.0" width="2.7" height="16" fill="#0072B2"><title>build-and-test: 2026-11-29 14:35 to 2026-11-29 15:13 UTC, 0.63 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="253.6" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-11-29 15:13 to 2026-11-29 15:13 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="253.6" y="184.0" width="522.4" height="16" fill="#0072B2"><title>deployment-execution: 2026-11-29 15:13 to 2026-12-04 19:11 UTC, 123.96 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-5">
+<summary>261204-complexity-estimate (medium)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261204-complexity-estimate</figcaption>
+<svg id="chart-12" class="bars" viewBox="0 0 800 196.0" role="img" aria-labelledby="chart-12-t chart-12-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="168.0">
+<title id="chart-12-t">Credits per stage: 261204-complexity-estimate</title>
+<desc id="chart-12-d">credits for 6 items; the largest value is 64.948 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text x="155.0" y="184.0" text-anchor="middle">0</text>
+<line x1="300.3" y1="8.0" x2="300.3" y2="168.0"></line>
+<text x="300.3" y="184.0" text-anchor="middle">20</text>
+<line x1="445.5" y1="8.0" x2="445.5" y2="168.0"></line>
+<text x="445.5" y="184.0" text-anchor="middle">40</text>
+<line x1="590.8" y1="8.0" x2="590.8" y2="168.0"></line>
+<text x="590.8" y="184.0" text-anchor="middle">60</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="168.0"></line>
+<text x="736.0" y="184.0" text-anchor="middle">80</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="11.274592785903815" data-dec="3">
+<rect x="155.0" y="8.0" width="81.9" height="16" fill="#0072B2"><title>reverse-engineering: 11.275 credits</title></rect>
+<text class="val" x="240.9" y="20.0">11.275</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="5.049457435820895" data-dec="3">
+<rect x="155.0" y="36.0" width="36.7" height="16" fill="#0072B2"><title>requirements-analysis: 5.049 credits</title></rect>
+<text class="val" x="195.7" y="48.0">5.049</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="21.376703120563846" data-dec="3">
+<rect x="155.0" y="64.0" width="155.2" height="16" fill="#0072B2"><title>code-generation: 21.377 credits</title></rect>
+<text class="val" x="314.2" y="76.0">21.377</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="5.075687304477612" data-dec="3">
+<rect x="155.0" y="92.0" width="36.9" height="16" fill="#0072B2"><title>build-and-test: 5.076 credits</title></rect>
+<text class="val" x="195.9" y="104.0">5.076</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="64.94843419701493" data-dec="3">
+<rect x="155.0" y="120.0" width="471.7" height="16" fill="#0072B2"><title>deployment-execution: 64.948 credits</title></rect>
+<text class="val" x="630.7" y="132.0">64.948</text>
+</g>
+<text class="cat" x="147.0" y="160.0" text-anchor="end">observability-setup</text>
+<g class="bar" data-s="credits" data-v="3.9774154013266996" data-dec="3">
+<rect x="155.0" y="148.0" width="28.9" height="16" fill="#0072B2"><title>observability-setup: 3.977 credits</title></rect>
+<text class="val" x="187.9" y="160.0">3.977</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261204-complexity-estimate</figcaption>
+<svg id="chart-13" class="timeline" viewBox="0 0 800 264.0" role="img" aria-labelledby="chart-13-t chart-13-d">
+<title id="chart-13-t">Timeline: 261204-complexity-estimate</title>
+<desc id="chart-13-d">10 stages from 2026-12-04 19:15 to 2026-12-06 09:36 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="232.0"></line>
+<text x="155.0" y="248.0" text-anchor="start">2026-12-04 19:15</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="232.0"></line>
+<text x="310.3" y="248.0" text-anchor="middle">2026-12-05 04:50</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="232.0"></line>
+<text x="465.5" y="248.0" text-anchor="middle">2026-12-05 14:25</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="232.0"></line>
+<text x="620.8" y="248.0" text-anchor="middle">2026-12-06 00:01</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="232.0"></line>
+<text x="776.0" y="248.0" text-anchor="end">2026-12-06 09:36</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-12-04 19:15 to 2026-12-04 19:15 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-12-04 19:15 to 2026-12-04 19:15 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-12-04 19:15 to 2026-12-04 19:15 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="2.0" height="16" fill="#0072B2"><title>reverse-engineering: 2026-12-04 19:15 to 2026-12-04 19:20 UTC, 0.08 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="156.3" y="96.0" width="2.0" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-04 19:20 to 2026-12-04 19:25 UTC, 0.08 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="157.7" y="118.0" width="2.5" height="16" fill="#0072B2"><title>code-generation: 2026-12-04 19:25 to 2026-12-04 19:34 UTC, 0.16 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="160.2" y="140.0" width="175.9" height="16" fill="#0072B2"><title>build-and-test: 2026-12-04 19:34 to 2026-12-05 06:26 UTC, 10.86 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="336.1" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-05 06:26 to 2026-12-05 06:26 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="336.2" y="184.0" width="439.3" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-05 06:26 to 2026-12-06 09:34 UTC, 27.12 h</title></rect>
+<text class="cat" x="147.0" y="218.0" text-anchor="end">observability-setup</text>
+<rect class="seg" x="775.5" y="206.0" width="2.0" height="16" fill="#0072B2"><title>observability-setup: 2026-12-06 09:34 to 2026-12-06 09:36 UTC, 0.03 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-6">
+<summary>261205-content-adjusted-hours (medium)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261205-content-adjusted-hours</figcaption>
+<svg id="chart-14" class="bars" viewBox="0 0 800 168.0" role="img" aria-labelledby="chart-14-t chart-14-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="140.0">
+<title id="chart-14-t">Credits per stage: 261205-content-adjusted-hours</title>
+<desc id="chart-14-d">credits for 5 items; the largest value is 34.923 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text x="155.0" y="156.0" text-anchor="middle">0</text>
+<line x1="300.3" y1="8.0" x2="300.3" y2="140.0"></line>
+<text x="300.3" y="156.0" text-anchor="middle">10</text>
+<line x1="445.5" y1="8.0" x2="445.5" y2="140.0"></line>
+<text x="445.5" y="156.0" text-anchor="middle">20</text>
+<line x1="590.8" y1="8.0" x2="590.8" y2="140.0"></line>
+<text x="590.8" y="156.0" text-anchor="middle">30</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="140.0"></line>
+<text x="736.0" y="156.0" text-anchor="middle">40</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="13.812278901990048" data-dec="3">
+<rect x="155.0" y="8.0" width="200.6" height="16" fill="#0072B2"><title>reverse-engineering: 13.812 credits</title></rect>
+<text class="val" x="359.6" y="20.0">13.812</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="7.405854127197346" data-dec="3">
+<rect x="155.0" y="36.0" width="107.6" height="16" fill="#0072B2"><title>requirements-analysis: 7.406 credits</title></rect>
+<text class="val" x="266.6" y="48.0">7.406</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="34.92288969469321" data-dec="3">
+<rect x="155.0" y="64.0" width="507.3" height="16" fill="#0072B2"><title>code-generation: 34.923 credits</title></rect>
+<text class="val" x="666.3" y="76.0">34.923</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="6.425336200995026" data-dec="3">
+<rect x="155.0" y="92.0" width="93.3" height="16" fill="#0072B2"><title>build-and-test: 6.425 credits</title></rect>
+<text class="val" x="252.3" y="104.0">6.425</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="15.827966689883915" data-dec="3">
+<rect x="155.0" y="120.0" width="229.9" height="16" fill="#0072B2"><title>deployment-execution: 15.828 credits</title></rect>
+<text class="val" x="388.9" y="132.0">15.828</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261205-content-adjusted-hours</figcaption>
+<svg id="chart-15" class="timeline" viewBox="0 0 800 264.0" role="img" aria-labelledby="chart-15-t chart-15-d">
+<title id="chart-15-t">Timeline: 261205-content-adjusted-hours</title>
+<desc id="chart-15-d">10 stages from 2026-12-05 09:09 to 2026-12-05 13:44 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="232.0"></line>
+<text x="155.0" y="248.0" text-anchor="start">2026-12-05 09:09</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="232.0"></line>
+<text x="310.3" y="248.0" text-anchor="middle">2026-12-05 10:18</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="232.0"></line>
+<text x="465.5" y="248.0" text-anchor="middle">2026-12-05 11:26</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="232.0"></line>
+<text x="620.8" y="248.0" text-anchor="middle">2026-12-05 12:35</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="232.0"></line>
+<text x="776.0" y="248.0" text-anchor="end">2026-12-05 13:44</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-12-05 09:09 to 2026-12-05 09:09 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-12-05 09:09 to 2026-12-05 09:09 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-12-05 09:09 to 2026-12-05 09:09 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="18.8" height="16" fill="#0072B2"><title>reverse-engineering: 2026-12-05 09:09 to 2026-12-05 09:17 UTC, 0.14 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="173.8" y="96.0" width="33.6" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-05 09:17 to 2026-12-05 09:32 UTC, 0.25 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="207.4" y="118.0" width="542.4" height="16" fill="#0072B2"><title>code-generation: 2026-12-05 09:32 to 2026-12-05 13:32 UTC, 4.01 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="749.8" y="140.0" width="4.7" height="16" fill="#0072B2"><title>build-and-test: 2026-12-05 13:32 to 2026-12-05 13:35 UTC, 0.03 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="754.5" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-05 13:35 to 2026-12-05 13:35 UTC, 0.01 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="755.4" y="184.0" width="20.1" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-05 13:35 to 2026-12-05 13:44 UTC, 0.15 h</title></rect>
+<text class="cat" x="147.0" y="218.0" text-anchor="end">observability-setup</text>
+<rect class="seg" x="775.5" y="206.0" width="2.0" height="16" fill="#0072B2"><title>observability-setup: 2026-12-05 13:44 to 2026-12-05 13:44 UTC, 0.00 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-7">
+<summary>261206-adjust-option (medium)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261206-adjust-option</figcaption>
+<svg id="chart-16" class="bars" viewBox="0 0 800 196.0" role="img" aria-labelledby="chart-16-t chart-16-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="168.0">
+<title id="chart-16-t">Credits per stage: 261206-adjust-option</title>
+<desc id="chart-16-d">credits for 6 items; the largest value is 39.938 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text x="155.0" y="184.0" text-anchor="middle">0</text>
+<line x1="300.3" y1="8.0" x2="300.3" y2="168.0"></line>
+<text x="300.3" y="184.0" text-anchor="middle">10</text>
+<line x1="445.5" y1="8.0" x2="445.5" y2="168.0"></line>
+<text x="445.5" y="184.0" text-anchor="middle">20</text>
+<line x1="590.8" y1="8.0" x2="590.8" y2="168.0"></line>
+<text x="590.8" y="184.0" text-anchor="middle">30</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="168.0"></line>
+<text x="736.0" y="184.0" text-anchor="middle">40</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="13.712418193366503" data-dec="3">
+<rect x="155.0" y="8.0" width="199.2" height="16" fill="#0072B2"><title>reverse-engineering: 13.712 credits</title></rect>
+<text class="val" x="358.2" y="20.0">13.712</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="8.620132799170813" data-dec="3">
+<rect x="155.0" y="36.0" width="125.2" height="16" fill="#0072B2"><title>requirements-analysis: 8.620 credits</title></rect>
+<text class="val" x="284.2" y="48.0">8.620</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="39.93754777976782" data-dec="3">
+<rect x="155.0" y="64.0" width="580.1" height="16" fill="#0072B2"><title>code-generation: 39.938 credits</title></rect>
+<text class="val" x="739.1" y="76.0">39.938</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="5.481244699170812" data-dec="3">
+<rect x="155.0" y="92.0" width="79.6" height="16" fill="#0072B2"><title>build-and-test: 5.481 credits</title></rect>
+<text class="val" x="238.6" y="104.0">5.481</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="11.594468494527364" data-dec="3">
+<rect x="155.0" y="120.0" width="168.4" height="16" fill="#0072B2"><title>deployment-execution: 11.594 credits</title></rect>
+<text class="val" x="327.4" y="132.0">11.594</text>
+</g>
+<text class="cat" x="147.0" y="160.0" text-anchor="end">observability-setup</text>
+<g class="bar" data-s="credits" data-v="6.535907805638474" data-dec="3">
+<rect x="155.0" y="148.0" width="94.9" height="16" fill="#0072B2"><title>observability-setup: 6.536 credits</title></rect>
+<text class="val" x="253.9" y="160.0">6.536</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261206-adjust-option</figcaption>
+<svg id="chart-17" class="timeline" viewBox="0 0 800 264.0" role="img" aria-labelledby="chart-17-t chart-17-d">
+<title id="chart-17-t">Timeline: 261206-adjust-option</title>
+<desc id="chart-17-d">10 stages from 2026-12-06 09:40 to 2026-12-06 10:33 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="232.0"></line>
+<text x="155.0" y="248.0" text-anchor="start">2026-12-06 09:40</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="232.0"></line>
+<text x="310.3" y="248.0" text-anchor="middle">2026-12-06 09:53</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="232.0"></line>
+<text x="465.5" y="248.0" text-anchor="middle">2026-12-06 10:06</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="232.0"></line>
+<text x="620.8" y="248.0" text-anchor="middle">2026-12-06 10:20</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="232.0"></line>
+<text x="776.0" y="248.0" text-anchor="end">2026-12-06 10:33</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-12-06 09:40 to 2026-12-06 09:40 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-12-06 09:40 to 2026-12-06 09:40 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-12-06 09:40 to 2026-12-06 09:40 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="136.1" height="16" fill="#0072B2"><title>reverse-engineering: 2026-12-06 09:40 to 2026-12-06 09:51 UTC, 0.20 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="291.1" y="96.0" width="55.6" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-06 09:51 to 2026-12-06 09:56 UTC, 0.08 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="346.7" y="118.0" width="296.0" height="16" fill="#0072B2"><title>code-generation: 2026-12-06 09:56 to 2026-12-06 10:22 UTC, 0.43 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="642.8" y="140.0" width="46.9" height="16" fill="#0072B2"><title>build-and-test: 2026-12-06 10:22 to 2026-12-06 10:26 UTC, 0.07 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="689.7" y="162.0" width="2.3" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-06 10:26 to 2026-12-06 10:26 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="692.0" y="184.0" width="63.1" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-06 10:26 to 2026-12-06 10:31 UTC, 0.09 h</title></rect>
+<text class="cat" x="147.0" y="218.0" text-anchor="end">observability-setup</text>
+<rect class="seg" x="755.1" y="206.0" width="20.9" height="16" fill="#0072B2"><title>observability-setup: 2026-12-06 10:31 to 2026-12-06 10:33 UTC, 0.03 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-8">
+<summary>261206-cocomo-baseline (medium)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261206-cocomo-baseline</figcaption>
+<svg id="chart-18" class="bars" viewBox="0 0 800 196.0" role="img" aria-labelledby="chart-18-t chart-18-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="168.0">
+<title id="chart-18-t">Credits per stage: 261206-cocomo-baseline</title>
+<desc id="chart-18-d">credits for 6 items; the largest value is 51.181 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text x="155.0" y="184.0" text-anchor="middle">0</text>
+<line x1="348.7" y1="8.0" x2="348.7" y2="168.0"></line>
+<text x="348.7" y="184.0" text-anchor="middle">20</text>
+<line x1="542.3" y1="8.0" x2="542.3" y2="168.0"></line>
+<text x="542.3" y="184.0" text-anchor="middle">40</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="168.0"></line>
+<text x="736.0" y="184.0" text-anchor="middle">60</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="22.192058896683246" data-dec="3">
+<rect x="155.0" y="8.0" width="214.9" height="16" fill="#0072B2"><title>reverse-engineering: 22.192 credits</title></rect>
+<text class="val" x="373.9" y="20.0">22.192</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="22.62030139087894" data-dec="3">
+<rect x="155.0" y="36.0" width="219.0" height="16" fill="#0072B2"><title>requirements-analysis: 22.620 credits</title></rect>
+<text class="val" x="378.0" y="48.0">22.620</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="51.18080120215588" data-dec="3">
+<rect x="155.0" y="64.0" width="495.6" height="16" fill="#0072B2"><title>code-generation: 51.181 credits</title></rect>
+<text class="val" x="654.6" y="76.0">51.181</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="16.82682606650083" data-dec="3">
+<rect x="155.0" y="92.0" width="162.9" height="16" fill="#0072B2"><title>build-and-test: 16.827 credits</title></rect>
+<text class="val" x="321.9" y="104.0">16.827</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="31.02612544527363" data-dec="3">
+<rect x="155.0" y="120.0" width="300.4" height="16" fill="#0072B2"><title>deployment-execution: 31.026 credits</title></rect>
+<text class="val" x="459.4" y="132.0">31.026</text>
+</g>
+<text class="cat" x="147.0" y="160.0" text-anchor="end">observability-setup</text>
+<g class="bar" data-s="credits" data-v="18.897277557711444" data-dec="3">
+<rect x="155.0" y="148.0" width="183.0" height="16" fill="#0072B2"><title>observability-setup: 18.897 credits</title></rect>
+<text class="val" x="342.0" y="160.0">18.897</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261206-cocomo-baseline</figcaption>
+<svg id="chart-19" class="timeline" viewBox="0 0 800 264.0" role="img" aria-labelledby="chart-19-t chart-19-d">
+<title id="chart-19-t">Timeline: 261206-cocomo-baseline</title>
+<desc id="chart-19-d">10 stages from 2026-12-06 12:38 to 2026-12-06 14:12 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="232.0"></line>
+<text x="155.0" y="248.0" text-anchor="start">2026-12-06 12:38</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="232.0"></line>
+<text x="310.3" y="248.0" text-anchor="middle">2026-12-06 13:01</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="232.0"></line>
+<text x="465.5" y="248.0" text-anchor="middle">2026-12-06 13:25</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="232.0"></line>
+<text x="620.8" y="248.0" text-anchor="middle">2026-12-06 13:48</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="232.0"></line>
+<text x="776.0" y="248.0" text-anchor="end">2026-12-06 14:12</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-12-06 12:38 to 2026-12-06 12:38 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-12-06 12:38 to 2026-12-06 12:38 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-12-06 12:38 to 2026-12-06 12:38 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="129.3" height="16" fill="#0072B2"><title>reverse-engineering: 2026-12-06 12:38 to 2026-12-06 12:57 UTC, 0.33 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="284.3" y="96.0" width="74.9" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-06 12:57 to 2026-12-06 13:08 UTC, 0.19 h</title></rect>
+<rect class="seg" x="500.0" y="96.0" width="10.5" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-06 13:30 to 2026-12-06 13:31 UTC, 0.03 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="359.1" y="118.0" width="94.7" height="16" fill="#0072B2"><title>code-generation: 2026-12-06 13:08 to 2026-12-06 13:23 UTC, 0.24 h</title></rect>
+<rect class="seg" x="510.4" y="118.0" width="46.5" height="16" fill="#0072B2"><title>code-generation: 2026-12-06 13:31 to 2026-12-06 13:38 UTC, 0.12 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="453.8" y="140.0" width="6.9" height="16" fill="#0072B2"><title>build-and-test: 2026-12-06 13:23 to 2026-12-06 13:24 UTC, 0.02 h</title></rect>
+<rect class="seg" x="556.9" y="140.0" width="16.0" height="16" fill="#0072B2"><title>build-and-test: 2026-12-06 13:38 to 2026-12-06 13:41 UTC, 0.04 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="460.8" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-06 13:24 to 2026-12-06 13:24 UTC, 0.00 h</title></rect>
+<rect class="seg" x="572.9" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-06 13:41 to 2026-12-06 13:41 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="461.4" y="184.0" width="112.3" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-06 13:24 to 2026-12-06 13:41 UTC, 0.28 h</title></rect>
+<rect class="seg" x="573.7" y="184.0" width="83.7" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-06 13:41 to 2026-12-06 13:54 UTC, 0.21 h</title></rect>
+<text class="cat" x="147.0" y="218.0" text-anchor="end">observability-setup</text>
+<rect class="seg" x="657.4" y="206.0" width="118.6" height="16" fill="#0072B2"><title>observability-setup: 2026-12-06 13:54 to 2026-12-06 14:12 UTC, 0.30 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-9">
+<summary>261206-rate-table-update (medium)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261206-rate-table-update</figcaption>
+<svg id="chart-20" class="bars" viewBox="0 0 800 168.0" role="img" aria-labelledby="chart-20-t chart-20-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="140.0">
+<title id="chart-20-t">Credits per stage: 261206-rate-table-update</title>
+<desc id="chart-20-d">credits for 5 items; the largest value is 28.415 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text x="155.0" y="156.0" text-anchor="middle">0</text>
+<line x1="348.7" y1="8.0" x2="348.7" y2="140.0"></line>
+<text x="348.7" y="156.0" text-anchor="middle">10</text>
+<line x1="542.3" y1="8.0" x2="542.3" y2="140.0"></line>
+<text x="542.3" y="156.0" text-anchor="middle">20</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="140.0"></line>
+<text x="736.0" y="156.0" text-anchor="middle">30</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="6.625915533333333" data-dec="3">
+<rect x="155.0" y="8.0" width="128.3" height="16" fill="#0072B2"><title>reverse-engineering: 6.626 credits</title></rect>
+<text class="val" x="287.3" y="20.0">6.626</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="13.848405233830842" data-dec="3">
+<rect x="155.0" y="36.0" width="268.2" height="16" fill="#0072B2"><title>requirements-analysis: 13.848 credits</title></rect>
+<text class="val" x="427.2" y="48.0">13.848</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="28.415193767164173" data-dec="3">
+<rect x="155.0" y="64.0" width="550.3" height="16" fill="#0072B2"><title>code-generation: 28.415 credits</title></rect>
+<text class="val" x="709.3" y="76.0">28.415</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="9.887496045107794" data-dec="3">
+<rect x="155.0" y="92.0" width="191.5" height="16" fill="#0072B2"><title>build-and-test: 9.887 credits</title></rect>
+<text class="val" x="350.5" y="104.0">9.887</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="21.53996734096186" data-dec="3">
+<rect x="155.0" y="120.0" width="417.2" height="16" fill="#0072B2"><title>deployment-execution: 21.540 credits</title></rect>
+<text class="val" x="576.2" y="132.0">21.540</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261206-rate-table-update</figcaption>
+<svg id="chart-21" class="timeline" viewBox="0 0 800 242.0" role="img" aria-labelledby="chart-21-t chart-21-d">
+<title id="chart-21-t">Timeline: 261206-rate-table-update</title>
+<desc id="chart-21-d">9 stages from 2026-12-06 14:13 to 2026-12-06 16:05 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="210.0"></line>
+<text x="155.0" y="226.0" text-anchor="start">2026-12-06 14:13</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="210.0"></line>
+<text x="310.3" y="226.0" text-anchor="middle">2026-12-06 14:41</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="210.0"></line>
+<text x="465.5" y="226.0" text-anchor="middle">2026-12-06 15:09</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="210.0"></line>
+<text x="620.8" y="226.0" text-anchor="middle">2026-12-06 15:37</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="210.0"></line>
+<text x="776.0" y="226.0" text-anchor="end">2026-12-06 16:05</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-12-06 14:13 to 2026-12-06 14:13 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-12-06 14:13 to 2026-12-06 14:13 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-12-06 14:13 to 2026-12-06 14:13 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="5.5" height="16" fill="#0072B2"><title>reverse-engineering: 2026-12-06 14:13 to 2026-12-06 14:14 UTC, 0.02 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="160.5" y="96.0" width="11.9" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-06 14:14 to 2026-12-06 14:16 UTC, 0.04 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="172.4" y="118.0" width="42.6" height="16" fill="#0072B2"><title>code-generation: 2026-12-06 14:16 to 2026-12-06 14:24 UTC, 0.13 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="215.0" y="140.0" width="540.5" height="16" fill="#0072B2"><title>build-and-test: 2026-12-06 14:24 to 2026-12-06 16:01 UTC, 1.62 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="755.4" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-06 16:01 to 2026-12-06 16:01 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="756.2" y="184.0" width="19.8" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-06 16:01 to 2026-12-06 16:05 UTC, 0.06 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-10">
+<summary>261206-remove-cocomo-lines (medium)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261206-remove-cocomo-lines</figcaption>
+<svg id="chart-22" class="bars" viewBox="0 0 800 168.0" role="img" aria-labelledby="chart-22-t chart-22-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="140.0">
+<title id="chart-22-t">Credits per stage: 261206-remove-cocomo-lines</title>
+<desc id="chart-22-d">credits for 5 items; the largest value is 40.694 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text x="155.0" y="156.0" text-anchor="middle">0</text>
+<line x1="271.2" y1="8.0" x2="271.2" y2="140.0"></line>
+<text x="271.2" y="156.0" text-anchor="middle">10</text>
+<line x1="387.4" y1="8.0" x2="387.4" y2="140.0"></line>
+<text x="387.4" y="156.0" text-anchor="middle">20</text>
+<line x1="503.6" y1="8.0" x2="503.6" y2="140.0"></line>
+<text x="503.6" y="156.0" text-anchor="middle">30</text>
+<line x1="619.8" y1="8.0" x2="619.8" y2="140.0"></line>
+<text x="619.8" y="156.0" text-anchor="middle">40</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="140.0"></line>
+<text x="736.0" y="156.0" text-anchor="middle">50</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="7.474781556550581" data-dec="3">
+<rect x="155.0" y="8.0" width="86.9" height="16" fill="#0072B2"><title>reverse-engineering: 7.475 credits</title></rect>
+<text class="val" x="245.9" y="20.0">7.475</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="14.1029554747927" data-dec="3">
+<rect x="155.0" y="36.0" width="163.9" height="16" fill="#0072B2"><title>requirements-analysis: 14.103 credits</title></rect>
+<text class="val" x="322.9" y="48.0">14.103</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="40.69417397794361" data-dec="3">
+<rect x="155.0" y="64.0" width="472.9" height="16" fill="#0072B2"><title>code-generation: 40.694 credits</title></rect>
+<text class="val" x="631.9" y="76.0">40.694</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="7.384360783084576" data-dec="3">
+<rect x="155.0" y="92.0" width="85.8" height="16" fill="#0072B2"><title>build-and-test: 7.384 credits</title></rect>
+<text class="val" x="244.8" y="104.0">7.384</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="23.882806287396345" data-dec="3">
+<rect x="155.0" y="120.0" width="277.5" height="16" fill="#0072B2"><title>deployment-execution: 23.883 credits</title></rect>
+<text class="val" x="436.5" y="132.0">23.883</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261206-remove-cocomo-lines</figcaption>
+<svg id="chart-23" class="timeline" viewBox="0 0 800 242.0" role="img" aria-labelledby="chart-23-t chart-23-d">
+<title id="chart-23-t">Timeline: 261206-remove-cocomo-lines</title>
+<desc id="chart-23-d">9 stages from 2026-12-06 16:11 to 2026-12-06 17:02 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="210.0"></line>
+<text x="155.0" y="226.0" text-anchor="start">2026-12-06 16:11</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="210.0"></line>
+<text x="310.3" y="226.0" text-anchor="middle">2026-12-06 16:23</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="210.0"></line>
+<text x="465.5" y="226.0" text-anchor="middle">2026-12-06 16:36</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="210.0"></line>
+<text x="620.8" y="226.0" text-anchor="middle">2026-12-06 16:49</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="210.0"></line>
+<text x="776.0" y="226.0" text-anchor="end">2026-12-06 17:02</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-12-06 16:11 to 2026-12-06 16:11 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-12-06 16:11 to 2026-12-06 16:11 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-12-06 16:11 to 2026-12-06 16:11 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="18.4" height="16" fill="#0072B2"><title>reverse-engineering: 2026-12-06 16:11 to 2026-12-06 16:12 UTC, 0.03 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="173.4" y="96.0" width="27.5" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-06 16:12 to 2026-12-06 16:14 UTC, 0.04 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="200.9" y="118.0" width="109.3" height="16" fill="#0072B2"><title>code-generation: 2026-12-06 16:14 to 2026-12-06 16:23 UTC, 0.15 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="310.2" y="140.0" width="383.8" height="16" fill="#0072B2"><title>build-and-test: 2026-12-06 16:23 to 2026-12-06 16:55 UTC, 0.53 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="694.0" y="162.0" width="2.4" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-06 16:55 to 2026-12-06 16:56 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="696.4" y="184.0" width="79.6" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-06 16:56 to 2026-12-06 17:02 UTC, 0.11 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-11">
+<summary>261206-html-report (medium)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261206-html-report</figcaption>
+<svg id="chart-24" class="bars" viewBox="0 0 800 196.0" role="img" aria-labelledby="chart-24-t chart-24-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="168.0">
+<title id="chart-24-t">Credits per stage: 261206-html-report</title>
+<desc id="chart-24-d">credits for 6 items; the largest value is 32.760 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text x="155.0" y="184.0" text-anchor="middle">0</text>
+<line x1="300.3" y1="8.0" x2="300.3" y2="168.0"></line>
+<text x="300.3" y="184.0" text-anchor="middle">10</text>
+<line x1="445.5" y1="8.0" x2="445.5" y2="168.0"></line>
+<text x="445.5" y="184.0" text-anchor="middle">20</text>
+<line x1="590.8" y1="8.0" x2="590.8" y2="168.0"></line>
+<text x="590.8" y="184.0" text-anchor="middle">30</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="168.0"></line>
+<text x="736.0" y="184.0" text-anchor="middle">40</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="5.877023425041459" data-dec="3">
+<rect x="155.0" y="8.0" width="85.4" height="16" fill="#0072B2"><title>reverse-engineering: 5.877 credits</title></rect>
+<text class="val" x="244.4" y="20.0">5.877</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="18.227415007794363" data-dec="3">
+<rect x="155.0" y="36.0" width="264.8" height="16" fill="#0072B2"><title>requirements-analysis: 18.227 credits</title></rect>
+<text class="val" x="423.8" y="48.0">18.227</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="32.75986976003316" data-dec="3">
+<rect x="155.0" y="64.0" width="475.8" height="16" fill="#0072B2"><title>code-generation: 32.760 credits</title></rect>
+<text class="val" x="634.8" y="76.0">32.760</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="10.12373535854063" data-dec="3">
+<rect x="155.0" y="92.0" width="147.0" height="16" fill="#0072B2"><title>build-and-test: 10.124 credits</title></rect>
+<text class="val" x="306.0" y="104.0">10.124</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="21.37794064809287" data-dec="3">
+<rect x="155.0" y="120.0" width="310.5" height="16" fill="#0072B2"><title>deployment-execution: 21.378 credits</title></rect>
+<text class="val" x="469.5" y="132.0">21.378</text>
+</g>
+<text class="cat" x="147.0" y="160.0" text-anchor="end">observability-setup</text>
+<g class="bar" data-s="credits" data-v="15.535920523548919" data-dec="3">
+<rect x="155.0" y="148.0" width="225.7" height="16" fill="#0072B2"><title>observability-setup: 15.536 credits</title></rect>
+<text class="val" x="384.7" y="160.0">15.536</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261206-html-report</figcaption>
+<svg id="chart-25" class="timeline" viewBox="0 0 800 264.0" role="img" aria-labelledby="chart-25-t chart-25-d">
+<title id="chart-25-t">Timeline: 261206-html-report</title>
+<desc id="chart-25-d">10 stages from 2026-12-06 17:06 to 2026-12-07 13:50 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="232.0"></line>
+<text x="155.0" y="248.0" text-anchor="start">2026-12-06 17:06</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="232.0"></line>
+<text x="310.3" y="248.0" text-anchor="middle">2026-12-06 22:17</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="232.0"></line>
+<text x="465.5" y="248.0" text-anchor="middle">2026-12-07 03:28</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="232.0"></line>
+<text x="620.8" y="248.0" text-anchor="middle">2026-12-07 08:39</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="232.0"></line>
+<text x="776.0" y="248.0" text-anchor="end">2026-12-07 13:50</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-12-06 17:06 to 2026-12-06 17:06 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-12-06 17:06 to 2026-12-06 17:06 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-12-06 17:06 to 2026-12-06 17:06 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="2.0" height="16" fill="#0072B2"><title>reverse-engineering: 2026-12-06 17:06 to 2026-12-06 17:07 UTC, 0.01 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="155.4" y="96.0" width="441.2" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-06 17:07 to 2026-12-07 07:51 UTC, 14.73 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="596.6" y="118.0" width="44.3" height="16" fill="#0072B2"><title>code-generation: 2026-12-07 07:51 to 2026-12-07 09:20 UTC, 1.48 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="640.9" y="140.0" width="69.6" height="16" fill="#0072B2"><title>build-and-test: 2026-12-07 09:20 to 2026-12-07 11:39 UTC, 2.32 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="710.5" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-07 11:39 to 2026-12-07 11:40 UTC, 0.02 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="711.1" y="184.0" width="19.0" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-07 11:40 to 2026-12-07 12:18 UTC, 0.64 h</title></rect>
+<text class="cat" x="147.0" y="218.0" text-anchor="end">observability-setup</text>
+<rect class="seg" x="730.1" y="206.0" width="45.9" height="16" fill="#0072B2"><title>observability-setup: 2026-12-07 12:18 to 2026-12-07 13:50 UTC, 1.53 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-12">
+<summary>261212-html-graphs (large)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261212-html-graphs</figcaption>
+<svg id="chart-26" class="bars" viewBox="0 0 800 196.0" role="img" aria-labelledby="chart-26-t chart-26-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="168.0">
+<title id="chart-26-t">Credits per stage: 261212-html-graphs</title>
+<desc id="chart-26-d">credits for 6 items; the largest value is 59.249 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text x="155.0" y="184.0" text-anchor="middle">0</text>
+<line x1="348.7" y1="8.0" x2="348.7" y2="168.0"></line>
+<text x="348.7" y="184.0" text-anchor="middle">20</text>
+<line x1="542.3" y1="8.0" x2="542.3" y2="168.0"></line>
+<text x="542.3" y="184.0" text-anchor="middle">40</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="168.0"></line>
+<text x="736.0" y="184.0" text-anchor="middle">60</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="8.668979581094527" data-dec="3">
+<rect x="155.0" y="8.0" width="83.9" height="16" fill="#0072B2"><title>reverse-engineering: 8.669 credits</title></rect>
+<text class="val" x="242.9" y="20.0">8.669</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="17.541291025870645" data-dec="3">
+<rect x="155.0" y="36.0" width="169.9" height="16" fill="#0072B2"><title>requirements-analysis: 17.541 credits</title></rect>
+<text class="val" x="328.9" y="48.0">17.541</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="59.249144297014944" data-dec="3">
+<rect x="155.0" y="64.0" width="573.7" height="16" fill="#0072B2"><title>code-generation: 59.249 credits</title></rect>
+<text class="val" x="732.7" y="76.0">59.249</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="6.322430147595357" data-dec="3">
+<rect x="155.0" y="92.0" width="61.2" height="16" fill="#0072B2"><title>build-and-test: 6.322 credits</title></rect>
+<text class="val" x="220.2" y="104.0">6.322</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="8.563942335323382" data-dec="3">
+<rect x="155.0" y="120.0" width="82.9" height="16" fill="#0072B2"><title>deployment-execution: 8.564 credits</title></rect>
+<text class="val" x="241.9" y="132.0">8.564</text>
+</g>
+<text class="cat" x="147.0" y="160.0" text-anchor="end">observability-setup</text>
+<g class="bar" data-s="credits" data-v="4.388830725207297" data-dec="3">
+<rect x="155.0" y="148.0" width="42.5" height="16" fill="#0072B2"><title>observability-setup: 4.389 credits</title></rect>
+<text class="val" x="201.5" y="160.0">4.389</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261212-html-graphs</figcaption>
+<svg id="chart-27" class="timeline" viewBox="0 0 800 264.0" role="img" aria-labelledby="chart-27-t chart-27-d">
+<title id="chart-27-t">Timeline: 261212-html-graphs</title>
+<desc id="chart-27-d">10 stages from 2026-12-12 11:39 to 2026-12-13 10:36 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="232.0"></line>
+<text x="155.0" y="248.0" text-anchor="start">2026-12-12 11:39</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="232.0"></line>
+<text x="310.3" y="248.0" text-anchor="middle">2026-12-12 17:23</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="232.0"></line>
+<text x="465.5" y="248.0" text-anchor="middle">2026-12-12 23:07</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="232.0"></line>
+<text x="620.8" y="248.0" text-anchor="middle">2026-12-13 04:51</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="232.0"></line>
+<text x="776.0" y="248.0" text-anchor="end">2026-12-13 10:36</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-12-12 11:39 to 2026-12-12 11:39 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-12-12 11:39 to 2026-12-12 11:39 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-12-12 11:39 to 2026-12-12 11:39 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="143.6" height="16" fill="#0072B2"><title>reverse-engineering: 2026-12-12 11:39 to 2026-12-12 16:57 UTC, 5.30 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="298.6" y="96.0" width="2.5" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-12 16:57 to 2026-12-12 17:03 UTC, 0.09 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="301.1" y="118.0" width="461.5" height="16" fill="#0072B2"><title>code-generation: 2026-12-12 17:03 to 2026-12-13 10:06 UTC, 17.05 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="762.6" y="140.0" width="3.3" height="16" fill="#0072B2"><title>build-and-test: 2026-12-13 10:06 to 2026-12-13 10:13 UTC, 0.12 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="765.9" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-13 10:13 to 2026-12-13 10:13 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="766.0" y="184.0" width="2.4" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-13 10:13 to 2026-12-13 10:19 UTC, 0.09 h</title></rect>
+<text class="cat" x="147.0" y="218.0" text-anchor="end">observability-setup</text>
+<rect class="seg" x="768.4" y="206.0" width="7.6" height="16" fill="#0072B2"><title>observability-setup: 2026-12-13 10:19 to 2026-12-13 10:36 UTC, 0.28 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-13">
+<summary>261213-hours-explanations (large)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261213-hours-explanations</figcaption>
+<svg id="chart-28" class="bars" viewBox="0 0 800 196.0" role="img" aria-labelledby="chart-28-t chart-28-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="168.0">
+<title id="chart-28-t">Credits per stage: 261213-hours-explanations</title>
+<desc id="chart-28-d">credits for 6 items; the largest value is 39.653 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text x="155.0" y="184.0" text-anchor="middle">0</text>
+<line x1="300.3" y1="8.0" x2="300.3" y2="168.0"></line>
+<text x="300.3" y="184.0" text-anchor="middle">10</text>
+<line x1="445.5" y1="8.0" x2="445.5" y2="168.0"></line>
+<text x="445.5" y="184.0" text-anchor="middle">20</text>
+<line x1="590.8" y1="8.0" x2="590.8" y2="168.0"></line>
+<text x="590.8" y="184.0" text-anchor="middle">30</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="168.0"></line>
+<text x="736.0" y="184.0" text-anchor="middle">40</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="18.765446347263683" data-dec="3">
+<rect x="155.0" y="8.0" width="272.6" height="16" fill="#0072B2"><title>reverse-engineering: 18.765 credits</title></rect>
+<text class="val" x="431.6" y="20.0">18.765</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="8.185639404809287" data-dec="3">
+<rect x="155.0" y="36.0" width="118.9" height="16" fill="#0072B2"><title>requirements-analysis: 8.186 credits</title></rect>
+<text class="val" x="277.9" y="48.0">8.186</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="39.652748892703144" data-dec="3">
+<rect x="155.0" y="64.0" width="576.0" height="16" fill="#0072B2"><title>code-generation: 39.653 credits</title></rect>
+<text class="val" x="735.0" y="76.0">39.653</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="5.799840021227197" data-dec="3">
+<rect x="155.0" y="92.0" width="84.2" height="16" fill="#0072B2"><title>build-and-test: 5.800 credits</title></rect>
+<text class="val" x="243.2" y="104.0">5.800</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="19.305667197512438" data-dec="3">
+<rect x="155.0" y="120.0" width="280.4" height="16" fill="#0072B2"><title>deployment-execution: 19.306 credits</title></rect>
+<text class="val" x="439.4" y="132.0">19.306</text>
+</g>
+<text class="cat" x="147.0" y="160.0" text-anchor="end">observability-setup</text>
+<g class="bar" data-s="credits" data-v="6.628545049253731" data-dec="3">
+<rect x="155.0" y="148.0" width="96.3" height="16" fill="#0072B2"><title>observability-setup: 6.629 credits</title></rect>
+<text class="val" x="255.3" y="160.0">6.629</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261213-hours-explanations</figcaption>
+<svg id="chart-29" class="timeline" viewBox="0 0 800 264.0" role="img" aria-labelledby="chart-29-t chart-29-d">
+<title id="chart-29-t">Timeline: 261213-hours-explanations</title>
+<desc id="chart-29-d">10 stages from 2026-12-13 10:40 to 2026-12-13 14:27 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="232.0"></line>
+<text x="155.0" y="248.0" text-anchor="start">2026-12-13 10:40</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="232.0"></line>
+<text x="310.3" y="248.0" text-anchor="middle">2026-12-13 11:37</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="232.0"></line>
+<text x="465.5" y="248.0" text-anchor="middle">2026-12-13 12:34</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="232.0"></line>
+<text x="620.8" y="248.0" text-anchor="middle">2026-12-13 13:30</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="232.0"></line>
+<text x="776.0" y="248.0" text-anchor="end">2026-12-13 14:27</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-12-13 10:40 to 2026-12-13 10:40 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-12-13 10:40 to 2026-12-13 10:40 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-12-13 10:40 to 2026-12-13 10:40 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="17.9" height="16" fill="#0072B2"><title>reverse-engineering: 2026-12-13 10:40 to 2026-12-13 10:47 UTC, 0.11 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="172.9" y="96.0" width="445.9" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-13 10:47 to 2026-12-13 13:30 UTC, 2.71 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="618.8" y="118.0" width="105.8" height="16" fill="#0072B2"><title>code-generation: 2026-12-13 13:30 to 2026-12-13 14:08 UTC, 0.64 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="724.7" y="140.0" width="8.8" height="16" fill="#0072B2"><title>build-and-test: 2026-12-13 14:08 to 2026-12-13 14:11 UTC, 0.05 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="733.5" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-13 14:11 to 2026-12-13 14:12 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="734.0" y="184.0" width="28.4" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-13 14:12 to 2026-12-13 14:22 UTC, 0.17 h</title></rect>
+<text class="cat" x="147.0" y="218.0" text-anchor="end">observability-setup</text>
+<rect class="seg" x="762.3" y="206.0" width="13.7" height="16" fill="#0072B2"><title>observability-setup: 2026-12-13 14:22 to 2026-12-13 14:27 UTC, 0.08 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-14">
+<summary>261213-cocomo-calibration (medium)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261213-cocomo-calibration</figcaption>
+<svg id="chart-30" class="bars" viewBox="0 0 800 196.0" role="img" aria-labelledby="chart-30-t chart-30-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="168.0">
+<title id="chart-30-t">Credits per stage: 261213-cocomo-calibration</title>
+<desc id="chart-30-d">credits for 6 items; the largest value is 37.601 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text x="155.0" y="184.0" text-anchor="middle">0</text>
+<line x1="300.3" y1="8.0" x2="300.3" y2="168.0"></line>
+<text x="300.3" y="184.0" text-anchor="middle">10</text>
+<line x1="445.5" y1="8.0" x2="445.5" y2="168.0"></line>
+<text x="445.5" y="184.0" text-anchor="middle">20</text>
+<line x1="590.8" y1="8.0" x2="590.8" y2="168.0"></line>
+<text x="590.8" y="184.0" text-anchor="middle">30</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="168.0"></line>
+<text x="736.0" y="184.0" text-anchor="middle">40</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="168.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="26.006659910116085" data-dec="3">
+<rect x="155.0" y="8.0" width="377.7" height="16" fill="#0072B2"><title>reverse-engineering: 26.007 credits</title></rect>
+<text class="val" x="536.7" y="20.0">26.007</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="14.848474882421225" data-dec="3">
+<rect x="155.0" y="36.0" width="215.7" height="16" fill="#0072B2"><title>requirements-analysis: 14.848 credits</title></rect>
+<text class="val" x="374.7" y="48.0">14.848</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="37.60142577097844" data-dec="3">
+<rect x="155.0" y="64.0" width="546.2" height="16" fill="#0072B2"><title>code-generation: 37.601 credits</title></rect>
+<text class="val" x="705.2" y="76.0">37.601</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="9.040609574295193" data-dec="3">
+<rect x="155.0" y="92.0" width="131.3" height="16" fill="#0072B2"><title>build-and-test: 9.041 credits</title></rect>
+<text class="val" x="290.3" y="104.0">9.041</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="35.10320649751244" data-dec="3">
+<rect x="155.0" y="120.0" width="509.9" height="16" fill="#0072B2"><title>deployment-execution: 35.103 credits</title></rect>
+<text class="val" x="668.9" y="132.0">35.103</text>
+</g>
+<text class="cat" x="147.0" y="160.0" text-anchor="end">observability-setup</text>
+<g class="bar" data-s="credits" data-v="9.312639444444445" data-dec="3">
+<rect x="155.0" y="148.0" width="135.3" height="16" fill="#0072B2"><title>observability-setup: 9.313 credits</title></rect>
+<text class="val" x="294.3" y="160.0">9.313</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261213-cocomo-calibration</figcaption>
+<svg id="chart-31" class="timeline" viewBox="0 0 800 264.0" role="img" aria-labelledby="chart-31-t chart-31-d">
+<title id="chart-31-t">Timeline: 261213-cocomo-calibration</title>
+<desc id="chart-31-d">10 stages from 2026-12-13 14:50 to 2026-12-14 16:11 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="232.0"></line>
+<text x="155.0" y="248.0" text-anchor="start">2026-12-13 14:50</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="232.0"></line>
+<text x="310.3" y="248.0" text-anchor="middle">2026-12-13 21:11</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="232.0"></line>
+<text x="465.5" y="248.0" text-anchor="middle">2026-12-14 03:31</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="232.0"></line>
+<text x="620.8" y="248.0" text-anchor="middle">2026-12-14 09:51</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="232.0"></line>
+<text x="776.0" y="248.0" text-anchor="end">2026-12-14 16:11</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-12-13 14:50 to 2026-12-13 14:50 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-12-13 14:50 to 2026-12-13 14:50 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-12-13 14:50 to 2026-12-13 14:50 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="23.4" height="16" fill="#0072B2"><title>reverse-engineering: 2026-12-13 14:50 to 2026-12-13 15:48 UTC, 0.96 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="178.4" y="96.0" width="4.6" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-13 15:48 to 2026-12-13 15:59 UTC, 0.19 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="183.0" y="118.0" width="4.6" height="16" fill="#0072B2"><title>code-generation: 2026-12-13 15:59 to 2026-12-13 16:10 UTC, 0.19 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="187.6" y="140.0" width="2.0" height="16" fill="#0072B2"><title>build-and-test: 2026-12-13 16:10 to 2026-12-13 16:13 UTC, 0.05 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="188.8" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-13 16:13 to 2026-12-13 16:13 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="188.8" y="184.0" width="529.3" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-13 16:13 to 2026-12-14 13:50 UTC, 21.61 h</title></rect>
+<text class="cat" x="147.0" y="218.0" text-anchor="end">observability-setup</text>
+<rect class="seg" x="718.2" y="206.0" width="57.8" height="16" fill="#0072B2"><title>observability-setup: 2026-12-14 13:50 to 2026-12-14 16:11 UTC, 2.36 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<details id="intent-15">
+<summary>261219-react-dashboard (medium)</summary>
+<figure class="chart">
+<figcaption>Credits per stage: 261219-react-dashboard</figcaption>
+<svg id="chart-32" class="bars" viewBox="0 0 800 168.0" role="img" aria-labelledby="chart-32-t chart-32-d" data-x0="155.0" data-pw="581.0" data-y0="8.0" data-y1="140.0">
+<title id="chart-32-t">Credits per stage: 261219-react-dashboard</title>
+<desc id="chart-32-d">credits for 5 items; the largest value is 39.576 credits.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text x="155.0" y="156.0" text-anchor="middle">0</text>
+<line x1="300.3" y1="8.0" x2="300.3" y2="140.0"></line>
+<text x="300.3" y="156.0" text-anchor="middle">10</text>
+<line x1="445.5" y1="8.0" x2="445.5" y2="140.0"></line>
+<text x="445.5" y="156.0" text-anchor="middle">20</text>
+<line x1="590.8" y1="8.0" x2="590.8" y2="140.0"></line>
+<text x="590.8" y="156.0" text-anchor="middle">30</text>
+<line x1="736.0" y1="8.0" x2="736.0" y2="140.0"></line>
+<text x="736.0" y="156.0" text-anchor="middle">40</text>
+</g>
+<line class="zero" x1="155.0" y1="8.0" x2="155.0" y2="140.0"></line>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">reverse-engineering</text>
+<g class="bar" data-s="credits" data-v="14.984741493366503" data-dec="3">
+<rect x="155.0" y="8.0" width="217.7" height="16" fill="#0072B2"><title>reverse-engineering: 14.985 credits</title></rect>
+<text class="val" x="376.7" y="20.0">14.985</text>
+</g>
+<text class="cat" x="147.0" y="48.0" text-anchor="end">requirements-analysis</text>
+<g class="bar" data-s="credits" data-v="7.380868031177446" data-dec="3">
+<rect x="155.0" y="36.0" width="107.2" height="16" fill="#0072B2"><title>requirements-analysis: 7.381 credits</title></rect>
+<text class="val" x="266.2" y="48.0">7.381</text>
+</g>
+<text class="cat" x="147.0" y="76.0" text-anchor="end">code-generation</text>
+<g class="bar" data-s="credits" data-v="39.57583559519071" data-dec="3">
+<rect x="155.0" y="64.0" width="574.8" height="16" fill="#0072B2"><title>code-generation: 39.576 credits</title></rect>
+<text class="val" x="733.8" y="76.0">39.576</text>
+</g>
+<text class="cat" x="147.0" y="104.0" text-anchor="end">build-and-test</text>
+<g class="bar" data-s="credits" data-v="7.032399473466002" data-dec="3">
+<rect x="155.0" y="92.0" width="102.1" height="16" fill="#0072B2"><title>build-and-test: 7.032 credits</title></rect>
+<text class="val" x="261.1" y="104.0">7.032</text>
+</g>
+<text class="cat" x="147.0" y="132.0" text-anchor="end">deployment-execution</text>
+<g class="bar" data-s="credits" data-v="22.98558478043118" data-dec="3">
+<rect x="155.0" y="120.0" width="333.9" height="16" fill="#0072B2"><title>deployment-execution: 22.986 credits</title></rect>
+<text class="val" x="492.9" y="132.0">22.986</text>
+</g>
+</svg>
+</figure>
+<figure class="chart">
+<figcaption>Timeline: 261219-react-dashboard</figcaption>
+<svg id="chart-33" class="timeline" viewBox="0 0 800 264.0" role="img" aria-labelledby="chart-33-t chart-33-d">
+<title id="chart-33-t">Timeline: 261219-react-dashboard</title>
+<desc id="chart-33-d">10 stages from 2026-12-19 10:49 to 2026-12-19 14:57 UTC.</desc>
+<g class="ticks">
+<line x1="155.0" y1="8.0" x2="155.0" y2="232.0"></line>
+<text x="155.0" y="248.0" text-anchor="start">2026-12-19 10:49</text>
+<line x1="310.3" y1="8.0" x2="310.3" y2="232.0"></line>
+<text x="310.3" y="248.0" text-anchor="middle">2026-12-19 11:51</text>
+<line x1="465.5" y1="8.0" x2="465.5" y2="232.0"></line>
+<text x="465.5" y="248.0" text-anchor="middle">2026-12-19 12:53</text>
+<line x1="620.8" y1="8.0" x2="620.8" y2="232.0"></line>
+<text x="620.8" y="248.0" text-anchor="middle">2026-12-19 13:55</text>
+<line x1="776.0" y1="8.0" x2="776.0" y2="232.0"></line>
+<text x="776.0" y="248.0" text-anchor="end">2026-12-19 14:57</text>
+</g>
+<text class="cat" x="147.0" y="20.0" text-anchor="end">workspace-scaffold</text>
+<rect class="seg" x="155.0" y="8.0" width="2.0" height="16" fill="#0072B2"><title>workspace-scaffold: 2026-12-19 10:49 to 2026-12-19 10:49 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="42.0" text-anchor="end">workspace-detection</text>
+<rect class="seg" x="155.0" y="30.0" width="2.0" height="16" fill="#0072B2"><title>workspace-detection: 2026-12-19 10:49 to 2026-12-19 10:49 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="64.0" text-anchor="end">state-init</text>
+<rect class="seg" x="155.0" y="52.0" width="2.0" height="16" fill="#0072B2"><title>state-init: 2026-12-19 10:49 to 2026-12-19 10:49 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="86.0" text-anchor="end">reverse-engineering</text>
+<rect class="seg" x="155.0" y="74.0" width="12.5" height="16" fill="#0072B2"><title>reverse-engineering: 2026-12-19 10:49 to 2026-12-19 10:54 UTC, 0.08 h</title></rect>
+<text class="cat" x="147.0" y="108.0" text-anchor="end">requirements-analysis</text>
+<rect class="seg" x="167.5" y="96.0" width="12.2" height="16" fill="#0072B2"><title>requirements-analysis: 2026-12-19 10:54 to 2026-12-19 10:59 UTC, 0.08 h</title></rect>
+<text class="cat" x="147.0" y="130.0" text-anchor="end">code-generation</text>
+<rect class="seg" x="179.7" y="118.0" width="411.5" height="16" fill="#0072B2"><title>code-generation: 2026-12-19 10:59 to 2026-12-19 13:43 UTC, 2.74 h</title></rect>
+<text class="cat" x="147.0" y="152.0" text-anchor="end">build-and-test</text>
+<rect class="seg" x="591.2" y="140.0" width="13.1" height="16" fill="#0072B2"><title>build-and-test: 2026-12-19 13:43 to 2026-12-19 13:49 UTC, 0.09 h</title></rect>
+<text class="cat" x="147.0" y="174.0" text-anchor="end">deployment-pipeline</text>
+<rect class="seg" x="604.2" y="162.0" width="2.0" height="16" fill="#0072B2"><title>deployment-pipeline: 2026-12-19 13:49 to 2026-12-19 13:49 UTC, 0.00 h</title></rect>
+<text class="cat" x="147.0" y="196.0" text-anchor="end">deployment-execution</text>
+<rect class="seg" x="604.8" y="184.0" width="170.7" height="16" fill="#0072B2"><title>deployment-execution: 2026-12-19 13:49 to 2026-12-19 14:57 UTC, 1.14 h</title></rect>
+<text class="cat" x="147.0" y="218.0" text-anchor="end">observability-setup</text>
+<rect class="seg" x="775.5" y="206.0" width="2.0" height="16" fill="#0072B2"><title>observability-setup: 2026-12-19 14:57 to 2026-12-19 14:57 UTC, 0.00 h</title></rect>
+</svg>
+<p class="note">Times in UTC, from the audit trail. Hover a bar for its start, end and hours.</p>
+</figure>
+</details>
+</div>
+<div class="scroll">
+<span id="explanation"></span>
+</div>
+<div class="scroll">
+<h2>How the hours are worked out</h2>
+<h3>Definitions</h3>
+<ul>
+<li>manual h: the hours the stage would take done by hand, from the hours table for the intent&#39;s scope and complexity level. A stage with no figure there counts 0 and is marked no rate.</li>
+<li>Complexity level: small, medium or large, from the intent&#39;s points: its distinct stages with a time window (not the 3 bootstrap stages) plus its requirement IDs. no complexity: the intent has no requirements traceability, so the unscaled medium hours are used.</li>
+<li>actual h: the elapsed time of the stage&#39;s windows in the audit log. saved h = manual h minus actual h; an estimate that may be negative.</li>
+<li>adj manual h: manual h times the stage&#39;s multiplier (1 with no adjustments file or with --no-llm-adjust), limited to 0.25 to 4.0; the * marks a limited one. adj saved h = adj manual h minus actual h.</li>
+<li>cocomo h: a COCOMO II estimate for the lines written to the project during the intent (file writes in the Kiro sessions, not aidlc/, .kiro/ or .git/; tests and docs count): PM = A x KLOC^B x EM and hours = PM x hours per person-month. It is worked out once per intent from all its lines and shared over its stages by their lines, so the subtotal holds the intent figure. cocomo h is multiplied by the scope&#39;s calibration factor (see the settings below).</li>
+<li>cocomo h is a reference only, not part of saved h, adj saved h or the headline; it is rough below about 2,000 lines. n/a: the stage (or intent) has no lines written.</li>
+</ul>
+<h3>Settings in effect</h3>
+<ul>
+<li>Hours table: the project&#39;s rates file.</li>
+<li>Complexity limits: small up to 20 points, medium up to 45, large above.</li>
+<li>COCOMO: A 2.94, exponent B 1.0997 (scale-factor sum 18.97), effort multipliers product 1.00, 152 hours per person-month, lines counted gross.</li>
+<li>All scale factors and effort multipliers are nominal.</li>
+<li>Calibration factors: bugfix 6.580, express 0.244, refactor 0.154; every other scope factor 1 (not calibrated).</li>
+<li>Adjustments: multipliers from an adjustments file.</li>
+</ul>
+<h3>Inputs per intent</h3>
+<table>
+<caption>Inputs per intent</caption>
+<thead>
+<tr>
+<th scope="col">intent</th>
+<th scope="col" class="num">points</th>
+<th scope="col" class="num">stages</th>
+<th scope="col" class="num">requirement IDs</th>
+<th scope="col">level</th>
+<th scope="col" class="num">lines</th>
+<th scope="col" class="num">cocomo h</th>
+<th scope="col" class="num">factor</th>
+<th scope="col" class="num">lines/h</th>
+<th scope="col" class="num">stages without a rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">261122-stage-credit-counter</th>
+<td class="num">11</td>
+<td class="num">4</td>
+<td class="num">7</td>
+<td>small</td>
+<td class="num">none</td>
+<td class="num">n/a</td>
+<td class="num">1.000</td>
+<td class="num"></td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261122-credit-counter-industria</th>
+<td class="num">27</td>
+<td class="num">7</td>
+<td class="num">20</td>
+<td>medium</td>
+<td class="num">1723</td>
+<td class="num">124.80</td>
+<td class="num">0.154</td>
+<td class="num">13.8</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261128-multi-intent-credits</th>
+<td class="num">20</td>
+<td class="num">7</td>
+<td class="num">13</td>
+<td>small</td>
+<td class="num">730</td>
+<td class="num">77.27</td>
+<td class="num">0.244</td>
+<td class="num">9.4</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261128-hours-saved-estimates</th>
+<td class="num">41</td>
+<td class="num">6</td>
+<td class="num">35</td>
+<td>medium</td>
+<td class="num">729</td>
+<td class="num">77.16</td>
+<td class="num">0.244</td>
+<td class="num">9.4</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261204-complexity-estimate</th>
+<td class="num">40</td>
+<td class="num">7</td>
+<td class="num">33</td>
+<td>medium</td>
+<td class="num">2373</td>
+<td class="num">282.51</td>
+<td class="num">0.244</td>
+<td class="num">8.4</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261205-content-adjusted-hours</th>
+<td class="num">43</td>
+<td class="num">7</td>
+<td class="num">36</td>
+<td>medium</td>
+<td class="num">1120</td>
+<td class="num">123.72</td>
+<td class="num">0.244</td>
+<td class="num">9.1</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261206-adjust-option</th>
+<td class="num">42</td>
+<td class="num">7</td>
+<td class="num">35</td>
+<td>medium</td>
+<td class="num">1214</td>
+<td class="num">135.19</td>
+<td class="num">0.244</td>
+<td class="num">9.0</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261206-cocomo-baseline</th>
+<td class="num">45</td>
+<td class="num">7</td>
+<td class="num">38</td>
+<td>medium</td>
+<td class="num">1276</td>
+<td class="num">142.80</td>
+<td class="num">0.244</td>
+<td class="num">8.9</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261206-rate-table-update</th>
+<td class="num">21</td>
+<td class="num">6</td>
+<td class="num">15</td>
+<td>medium</td>
+<td class="num">51</td>
+<td class="num">111.46</td>
+<td class="num">6.580</td>
+<td class="num">0.5</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261206-remove-cocomo-lines</th>
+<td class="num">23</td>
+<td class="num">6</td>
+<td class="num">17</td>
+<td>medium</td>
+<td class="num">111</td>
+<td class="num">262.14</td>
+<td class="num">6.580</td>
+<td class="num">0.4</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261206-html-report</th>
+<td class="num">37</td>
+<td class="num">7</td>
+<td class="num">30</td>
+<td>medium</td>
+<td class="num">840</td>
+<td class="num">90.17</td>
+<td class="num">0.244</td>
+<td class="num">9.3</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261212-html-graphs</th>
+<td class="num">47</td>
+<td class="num">7</td>
+<td class="num">40</td>
+<td>large</td>
+<td class="num">961</td>
+<td class="num">104.55</td>
+<td class="num">0.244</td>
+<td class="num">9.2</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261213-hours-explanations</th>
+<td class="num">46</td>
+<td class="num">7</td>
+<td class="num">39</td>
+<td>large</td>
+<td class="num">913</td>
+<td class="num">98.82</td>
+<td class="num">0.244</td>
+<td class="num">9.2</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261213-cocomo-calibration</th>
+<td class="num">40</td>
+<td class="num">7</td>
+<td class="num">33</td>
+<td>medium</td>
+<td class="num">1102</td>
+<td class="num">121.54</td>
+<td class="num">0.244</td>
+<td class="num">9.1</td>
+<td class="num"></td>
+</tr>
+<tr>
+<th scope="row">261219-react-dashboard</th>
+<td class="num">33</td>
+<td class="num">7</td>
+<td class="num">26</td>
+<td>medium</td>
+<td class="num">2291</td>
+<td class="num">271.80</td>
+<td class="num">0.244</td>
+<td class="num">8.4</td>
+<td class="num"></td>
+</tr>
+</tbody>
+</table>
+</div>
+</main>
+<script>
+(function () {
+  var niceTicks = function niceTicks(min, max) {
+  var lo = Math.min(0, min);
+  var hi = Math.max(0, max);
+  if (!(hi - lo > 0)) hi = lo + 1;
+  var raw = (hi - lo) / 5;
+  var p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+  var f = raw / p;
+  var step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  var a = Math.floor(lo / step + 1e-9) * step;
+  var b = Math.ceil(hi / step - 1e-9) * step;
+  var decimals = Math.max(0, -Math.floor(Math.log(step) / Math.LN10 + 1e-9));
+  var ticks = [];
+  for (var i = 0; i <= 60; i++) {
+    var v = a + i * step;
+    if (v > b + step / 2) break;
+    ticks.push(Number(v.toFixed(decimals)));
+  }
+  return { lo: a, hi: b, step: step, decimals: decimals, ticks: ticks };
+};
+  function redraw(svg) {
+    var hidden = {};
+    var btns = document.querySelectorAll('button.legend-btn');
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].getAttribute('data-chart') === svg.id && btns[i].getAttribute('aria-pressed') !== 'true') hidden[btns[i].getAttribute('data-s')] = true;
+    }
+    var bars = svg.querySelectorAll('g.bar');
+    var lo = 0, hi = 0;
+    for (var j = 0; j < bars.length; j++) {
+      var shown = !hidden[bars[j].getAttribute('data-s')];
+      bars[j].style.display = shown ? '' : 'none';
+      var v = Number(bars[j].getAttribute('data-v'));
+      if (shown) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    }
+    var sc = niceTicks(lo, hi);
+    var x0 = Number(svg.getAttribute('data-x0')), pw = Number(svg.getAttribute('data-pw'));
+    var y0 = Number(svg.getAttribute('data-y0')), y1 = Number(svg.getAttribute('data-y1'));
+    function x(val) { return x0 + (val - sc.lo) / (sc.hi - sc.lo) * pw; }
+    for (var k = 0; k < bars.length; k++) {
+      var bv = Number(bars[k].getAttribute('data-v'));
+      var rect = bars[k].querySelector('rect');
+      var a = x(Math.min(0, bv)), e = x(Math.max(0, bv));
+      rect.setAttribute('x', a.toFixed(1));
+      rect.setAttribute('width', Math.max(e - a, bv === 0 ? 0 : 1).toFixed(1));
+      bars[k].querySelector('text').setAttribute('x', (Math.max(x(bv), x(0)) + 4).toFixed(1));
+    }
+    var zero = svg.querySelector('line.zero');
+    zero.setAttribute('x1', x(0).toFixed(1)); zero.setAttribute('x2', x(0).toFixed(1));
+    var tg = svg.querySelector('g.ticks');
+    while (tg.firstChild) tg.removeChild(tg.firstChild);
+    var ns = svg.namespaceURI;
+    for (var t = 0; t < sc.ticks.length; t++) {
+      var tx = x(sc.ticks[t]).toFixed(1);
+      var line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', tx); line.setAttribute('x2', tx);
+      line.setAttribute('y1', y0.toFixed(1)); line.setAttribute('y2', y1.toFixed(1));
+      var label = document.createElementNS(ns, 'text');
+      label.setAttribute('x', tx); label.setAttribute('y', (y1 + 16).toFixed(1));
+      label.setAttribute('text-anchor', 'middle');
+      label.textContent = sc.ticks[t].toFixed(sc.decimals);
+      tg.appendChild(line); tg.appendChild(label);
+    }
+  }
+  var buttons = document.querySelectorAll('button.legend-btn');
+  for (var b = 0; b < buttons.length; b++) {
+    buttons[b].addEventListener('click', function () {
+      var on = this.getAttribute('aria-pressed') !== 'true';
+      this.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var svg = document.getElementById(this.getAttribute('data-chart'));
+      if (svg) redraw(svg);
+    });
+  }
+})();
+(function () {
+  var t = document.querySelector("table[data-sortable]");
+  if (t && t.tBodies.length) {
+    var body = t.tBodies[0];
+    var ths = Array.prototype.slice.call(t.tHead.rows[0].cells);
+    var rows = Array.prototype.slice.call(body.rows);
+    rows.forEach(function (r, i) { r.setAttribute("data-i", String(i)); });
+    var movable = function () { return Array.prototype.slice.call(body.rows).filter(function (r) { return !r.hasAttribute("data-fixed") && r.className.indexOf("total") < 0; }); };
+    var anchor = function () { return Array.prototype.slice.call(body.rows).filter(function (r) { return r.hasAttribute("data-fixed") || r.className.indexOf("total") >= 0; })[0] || null; };
+    var val = function (r, i, num) { var c = r.cells[i]; var x = c ? c.textContent.trim() : ""; if (!num) return x.toLowerCase(); var v = parseFloat(x); return isNaN(v) ? null : v; };
+    ths.forEach(function (th, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = th.textContent;
+      th.textContent = "";
+      th.appendChild(b);
+      b.addEventListener("click", function () {
+        var cur = th.getAttribute("aria-sort");
+        var dir = cur === "ascending" ? "descending" : cur === "descending" ? "none" : "ascending";
+        ths.forEach(function (o) { o.removeAttribute("aria-sort"); });
+        if (dir !== "none") th.setAttribute("aria-sort", dir);
+        var num = th.className.indexOf("num") >= 0;
+        var list = movable();
+        list.sort(function (a, c) {
+          if (dir === "none") return Number(a.getAttribute("data-i")) - Number(c.getAttribute("data-i"));
+          var x = val(a, i, num), y = val(c, i, num);
+          if (x === null && y === null) return 0;
+          if (x === null) return 1;
+          if (y === null) return -1;
+          var d = x < y ? -1 : x > y ? 1 : 0;
+          return dir === "ascending" ? d : -d;
+        });
+        var end = anchor();
+        list.forEach(function (r) { body.insertBefore(r, end); });
+      });
+    });
+  }
+  var openTarget = function () {
+    var id = decodeURIComponent(location.hash.slice(1));
+    var el = id ? document.getElementById(id) : null;
+    if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView(); }
+  };
+  window.addEventListener("hashchange", openTarget);
+  openTarget();
+})();
+</script>
+</body>
+</html>

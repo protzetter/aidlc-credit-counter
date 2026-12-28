@@ -150,5 +150,12 @@
       "performance-validation": 8,
       "feedback-optimization": 4
     }
+  },
+  "cocomo": {
+    "factors": {
+      "bugfix": 6.579674758,
+      "express": 0.2444175687,
+      "refactor": 0.1535255802
+    }
   }
 }
