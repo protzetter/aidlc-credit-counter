@@ -64,3 +64,4 @@ aidlc/diagnostics/
 
 node_modules/
 .github/hooks/impeccable.json
+dashboard.html
