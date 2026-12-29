@@ -15,6 +15,16 @@ function Stat({ id, label, value, unit, note, tone }) {
   );
 }
 
+// "2026-12-28 10:24 UTC": the date and the time stay whole, so a break falls between them.
+function SnapshotTime({ text }) {
+  const at = text.indexOf(' ');
+  if (at < 0) return text;
+  return (
+    <>
+      <span className="nowrap">{text.slice(0, at)}</span> <span className="nowrap">{text.slice(at + 1)}</span>
+    </>
+  );
+}
 const count = (n, word) => `${formatNumber(n, 0)} ${word}${n === 1 ? '' : 's'}`;
 
 export default function Header({ data, theme, onToggleTheme }) {
@@ -68,7 +78,7 @@ export default function Header({ data, theme, onToggleTheme }) {
         />
         <Stat id="credits" label="Kiro credits" value={fmtCredits(t.credits)} note={t.outside > 0 ? `${fmtCredits(t.outside)} not attributed to a stage` : null} />
         <Stat id="intents" label="Intents" value={String(t.intents)} note={read.length > 0 ? `read from ${read.join(' and ')}` : null} />
-        <Stat id="snapshot" label="Data as of" value={data.snapshot ? formatUtc(data.snapshot) : 'n/a'} note="newest audit time" />
+        <Stat id="snapshot" label="Data as of" value={data.snapshot ? <SnapshotTime text={formatUtc(data.snapshot)} /> : 'n/a'} note="newest audit time" />
       </dl>
       <p className="estimate-note" data-testid="estimate-note">
         {ESTIMATE_NOTE}

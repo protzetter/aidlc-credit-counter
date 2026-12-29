@@ -94,6 +94,7 @@ node aidlc-stage-credits/bin/aidlc-stage-credits.mjs
 See the [package README](aidlc-stage-credits/README.md) for options, export format, exit codes and known limits. For how every hour figure is calculated, and how `adjust` and `calibrate` change them, read the [estimation user manual](docs/estimation_user_manual.md).
 
 Since 1.10.0 the text of `report` and `combine`, and the `--html` pages, end with a block "How the hours are worked out". Since 1.14.0 the block has five parts: what each figure means (a definition, a formula and a worked example from your own first intent for `manual hours`, `actual hours`, `saved hours`, `adjusted manual hours`, `adjusted saved hours`, `COCOMO hours` and the complexity level, plus what `no rate`, `no complexity`, `*` and `n/a` mean), the settings in effect (each with how to change it), the hours table in effect for every scope in the run (one table per scope with the stage rows and the small, medium and large hours, the levels in use marked), how to change the hours table (the file `aidlc/stage-credits-rates.json` or `--rates-file`, the rules and a JSON example), and the inputs per intent. Every figure says "hours" in words. `export` does not print the block; in `combine` the table is computed from the rates of the machine running it.
+Since 1.15.0 `actual hours` leaves out the time spent waiting for you: the wait at an approval gate, any pause of 15 minutes or more before a message of yours, and any stretch of 3 hours or more with no audit event.
 
 ## HTML page with graphs (`--html`)
 
@@ -108,7 +109,7 @@ aidlc-stage-credits combine ana.json bo.json --html team.html --force
 
 `aidlc-stage-credits dashboard <file.html> [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust] [--force]` writes one self-contained HTML page, built with React, that you open from disk. It reads what `report` reads, so the figures are the same.
 
-- A header with the credits used, the estimated hours saved, the number of intents and the time of the newest audit entry.
+- A title ("AI-DLC Project Dashboard"), a short project description taken from the "Product Purpose" section of `PRODUCT.md` (left out when the file or section is missing), and a row of boxes (since 1.15.0): estimated hours saved, the value of those hours, the Kiro credit cost, the credits used, the number of intents and the time of the newest audit entry. The value box is the hours saved times `money.hourly_rate` and reads "not set" until you set one; the credit cost box is the credits times `money.credit_cost` (default 0.02 US dollars, the Kiro Power plan rate). See "Money" below.
 - A strip of filter buttons above the cards (all, complete, in progress, negative hours). The default order is "needs attention first": intents in progress, then those with negative hours, then the rest by name.
 - One card per intent with its scope, complexity level, credits and estimated hours saved. A finished intent is a single line ("Complete · 7 of 7 stages"); an unfinished one also shows a progress bar, a row of small marks (one per planned stage) and the stage that is running now. You can search, and order by name, progress, credits or hours saved.
 - A click on a card opens that intent: figures per stage (state, credits, actual, manual, saved, adjusted and COCOMO hours, with the `no rate` and `limited` marks), a timeline of the stage windows in UTC, and the same "How the hours are worked out" block as `report`.
@@ -140,6 +141,13 @@ aidlc-stage-credits adjust --assistant 'kiro-cli chat --no-interactive' --yes
 ```
 
 The assistant must read a prompt on standard input and answer once on standard output, so use its non-interactive flag. Options, reply format and exit codes are in the [package README](aidlc-stage-credits/README.md#the-adjust-command).
+
+## Money (`money`)
+The optional `money` entry of the rates file (a reserved key, not a scope) sets the amounts behind the two money boxes of the dashboard (since 1.15.0):
+```
+{ "money": { "hourly_rate": 100, "credit_cost": 0.02, "currency": "USD" } }
+```
+`hourly_rate` is the cost of one hour of manual work; without it the value box reads "not set". `credit_cost` is the cost of one Kiro credit and defaults to 0.02 (Kiro Power plan: 200 US dollars for 10,000 credits); use 0.04 if you pay the overage price. `currency` is a three-letter code, default `USD`. These are assumptions, not your invoice.
 
 ## Rate table (calibrate it to your own team)
 

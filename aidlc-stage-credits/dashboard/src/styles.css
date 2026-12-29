@@ -1275,3 +1275,7 @@ details > summary:hover {
   font-size: var(--fs-md, 1rem);
   line-height: 1.55;
 }
+
+.nowrap {
+  white-space: nowrap;
+}
