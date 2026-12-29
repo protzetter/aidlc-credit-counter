@@ -222,16 +222,19 @@ h1 {
 }
 
 .stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: 0.875rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
 }
 
 .stat {
+  /* At least as wide as its figure (the figure never wraps); the boxes share the row. */
+  flex: 1 1 8rem;
+  max-width: 24rem;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  padding: 1rem 1.125rem;
+  padding: 0.875rem 0.875rem;
   box-shadow: var(--shadow);
 }
 
@@ -246,12 +249,13 @@ h1 {
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .stat[data-testid='stat-snapshot'] .stat__value {
   font-size: var(--fs-md);
   line-height: 1.5;
+  white-space: normal;
 }
 
 .stat__unit {
@@ -1147,8 +1151,8 @@ details > summary:hover {
 
 /* Tablet: four tiles read as a 2 by 2 block, not three and an orphan. */
 @media (max-width: 56rem) {
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .stat {
+    flex-basis: 40%;
   }
 }
 
@@ -1161,10 +1165,10 @@ details > summary:hover {
     gap: 0.625rem;
   }
   .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
   }
   .stat {
+    flex-basis: 40%;
     padding: 0.625rem 0.75rem;
   }
   .stat__note {
@@ -1263,4 +1267,11 @@ details > summary:hover {
   .stat {
     break-inside: avoid;
   }
+}
+.masthead__description {
+  max-width: 70ch;
+  margin: 0.5rem 0 1rem;
+  color: var(--muted);
+  font-size: var(--fs-md, 1rem);
+  line-height: 1.55;
 }

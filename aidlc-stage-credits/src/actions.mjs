@@ -13,7 +13,7 @@ import {
   serializeAdjustments,
 } from './adjust.mjs';
 import { DEFAULT_TIMEOUT_SECONDS, buildPrompt, runAssistant, splitCommand } from './assistant.mjs';
-import { OUTSIDE, attribute, formatReport, parseStageWindows } from './lib.mjs';
+import { OUTSIDE, attribute, formatReport, parseStageWindows, stageIdleMs } from './lib.mjs';
 import { DEFAULT_SCOPE, PROJECT_RATES_FILE, loadRates, resolveHours } from './rates.mjs';
 import { factorFor } from './cocomo.mjs';
 import { complexityPoints, levelFor } from './complexity.mjs';
@@ -50,6 +50,7 @@ import {
   readGitHistory,
   readIntentAudits,
   readIntentScopes,
+  readProjectDescription,
   readRequirementIdCount,
   stageArtifactFiles,
   writeAdjustments,
@@ -140,7 +141,7 @@ function collectRun({ startDir, sessionsRoot, now, ratesFile, adjustFile, noAdju
     level,
     hours: adjusted.hours,
     warnings: adjusted.warnings,
-    elapsed: stageElapsedHours(parseStageWindows(audit.text)),
+    elapsed: stageElapsedHours(parseStageWindows(audit.text), stageIdleMs(audit.text)),
     sessionCount: sessions.length,
     recordCount: records.length,
     totals: attribute(windows, records),
@@ -237,6 +238,8 @@ export function runDashboard({ startDir, sessionsRoot, file, intents = [], rates
     headline,
     summary,
     explanation: explainHtml(explanation),
+    description: readProjectDescription(root),
+    money: run.loaded.money ?? null,
     toolVersion,
     sessions: run.sessions.length,
     creditRecords: run.records.length,

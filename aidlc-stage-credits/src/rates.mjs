@@ -142,8 +142,15 @@ export function parseRates(text, label) {
   let limits;
   let assistant;
   let cocomo;
+  let money;
   for (const scope of Object.keys(obj)) {
     const entry = obj[scope];
+    if (scope === 'money') {
+      const m = parseMoney(entry, label);
+      if (m.error) return m;
+      money = m.money;
+      continue;
+    }
     if (scope === 'cocomo') {
       const c = parseCocomo(entry, label);
       if (c.error) return c;
@@ -188,9 +195,30 @@ export function parseRates(text, label) {
   const result = limits ? { rates, limits } : { rates };
   if (assistant !== undefined) result.assistant = assistant;
   if (cocomo !== undefined) result.cocomo = cocomo;
+  if (money !== undefined) result.money = money;
   return result;
 }
 
+/** Kiro Power plan: 200 US dollars for 10,000 credits a month, so 0.02 US dollars per credit. */
+export const DEFAULT_CREDIT_COST = 0.02;
+// Check the optional `money` entry: the cost of one hour of manual work (`hourly_rate`) and of one Kiro
+// credit (`credit_cost`, default the Kiro Power plan rate), in one currency.
+function parseMoney(m, label) {
+  if (!isObject(m)) return { error: `Rates file ${label}: money must be an object with hourly_rate, credit_cost and currency.` };
+  for (const k of Object.keys(m)) {
+    if (!['hourly_rate', 'credit_cost', 'currency'].includes(k)) return { error: `Rates file ${label}: money has unknown field "${k}".` };
+  }
+  for (const k of ['hourly_rate', 'credit_cost']) {
+    if (m[k] !== undefined && (typeof m[k] !== 'number' || !Number.isFinite(m[k]) || m[k] <= 0)) {
+      return { error: `Rates file ${label}: money.${k} must be a number above zero.` };
+    }
+  }
+  const currency = m.currency === undefined ? 'USD' : m.currency;
+  if (typeof currency !== 'string' || !/^[A-Za-z]{3}$/.test(currency)) {
+    return { error: `Rates file ${label}: money.currency must be a three-letter currency code such as USD or EUR.` };
+  }
+  return { money: { hourlyRate: m.hourly_rate ?? null, creditCost: m.credit_cost ?? DEFAULT_CREDIT_COST, currency: currency.toUpperCase() } };
+}
 // Check the optional `assistant` entry: a non-empty text, or a non-empty list of non-empty text.
 function parseAssistant(a, label) {
   const ok = (s) => typeof s === 'string' && s.trim() !== '';
@@ -213,12 +241,13 @@ function readRatesFile(path, label) {
 // that holds only those sets them and nothing else, so the built-in rates stay in effect. `cocomo` is
 // always present: the file's block, else the published defaults.
 const withAssistant = (loaded, parsed, kind) => {
-  const hasOptional = parsed.assistant !== undefined || parsed.cocomo !== undefined;
+  const hasOptional = parsed.assistant !== undefined || parsed.cocomo !== undefined || parsed.money !== undefined;
   const onlyOptional = hasOptional && Object.keys(parsed.rates).length === 0 && parsed.limits === undefined;
   const out = {
     ...loaded,
     ...(onlyOptional ? { rates: BUILT_IN_RATES } : {}),
     cocomo: parsed.cocomo ?? DEFAULT_COCOMO,
+    money: parsed.money ?? null,
     kind,
     builtInHours: onlyOptional,
   };

@@ -35,6 +35,46 @@ export function parseStageWindows(auditText, now) {
   return windows.sort((a, b) => a.start - b.start);
 }
 
+/** A pause of this many minutes or more before a person's message counts as waiting for the person. */
+export const IDLE_GAP_MINUTES = 15;
+/** A stretch of this many hours with no audit event at all counts as waiting, whatever ended it. */
+export const IDLE_SILENCE_HOURS = 3;
+/**
+ * Milliseconds each stage spent waiting for the person: inside a stage window, the time from the
+ * agent's last audit event to the person's next message (HUMAN_TURN), when that last event was
+ * STAGE_AWAITING_APPROVAL or the pause was at least `IDLE_GAP_MINUTES`; and any stretch of
+ * `IDLE_SILENCE_HOURS` or more with no audit event. Shorter gaps are agent work.
+ * @param {string} auditText
+ * @param {number} [now] end of a still-open stage, as for `parseStageWindows`
+ * @returns {Map<string,number>}
+ */
+export function stageIdleMs(auditText, now) {
+  const re = /\*\*Timestamp\*\*:\s*(\S+)\s*\n\*\*Event\*\*:\s*([A-Z_]+)/g;
+  const events = [];
+  let m;
+  while ((m = re.exec(auditText)) !== null) {
+    const t = Date.parse(m[1]);
+    if (!Number.isNaN(t)) events.push({ t, event: m[2] });
+  }
+  events.sort((a, b) => a.t - b.t);
+  const limit = IDLE_GAP_MINUTES * 60000;
+  const silence = IDLE_SILENCE_HOURS * 3600000;
+  const out = new Map();
+  for (const w of parseStageWindows(auditText, now)) {
+    const inside = events.filter((e) => e.t >= w.start && e.t <= w.end);
+    let idle = 0;
+    for (let i = 1; i < inside.length; i++) {
+      const gap = inside[i].t - inside[i - 1].t;
+      const waitingForPerson = inside[i].event === 'HUMAN_TURN' && (inside[i - 1].event === 'STAGE_AWAITING_APPROVAL' || gap >= limit);
+      if (waitingForPerson || gap >= silence) idle += gap;
+    }
+    const last = inside[inside.length - 1];
+    if (last && last.event === 'STAGE_AWAITING_APPROVAL') idle += w.end - last.t;
+    out.set(w.stage, (out.get(w.stage) ?? 0) + idle);
+  }
+  return out;
+}
+
 /**
  * Read usage_summary records from a messages.jsonl text.
  * credits = sum of promptTurnSummaries[].usage where unit is "credit".

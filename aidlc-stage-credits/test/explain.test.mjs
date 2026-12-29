@@ -61,7 +61,7 @@ test('FR2/FR3: the text starts with an empty line and the title, and holds every
   assert.match(t, /complexity level: Small, medium or large.*\(not the 3 bootstrap stages\) \+ requirement IDs/s);
   assert.equal(BOOTSTRAP_STAGES.length, 3);
   assert.match(t, /no complexity: the intent has no requirements traceability/);
-  assert.match(t, /- actual hours: The elapsed time/);
+  assert.match(t, /- actual hours: The time the stage ran/);
   assert.match(t, /Formula: saved hours = manual hours - actual hours\./);
   assert.match(t, /adjusted manual hours: manual hours times the stage's multiplier, which is 1 .*--no-llm-adjust/s);
   assert.match(t, /limited to 0\.25 to 4\.0; a \* marks a limited one/);
@@ -215,7 +215,7 @@ test('FR3 regression: each figure has a sentence of at most 30 words, a formula 
   const t = flat(text);
   assert.match(t, /Worked example: i-1, stage code-generation \(scope poc, level medium\)\./);
   assert.match(t, /Example: the hours table gives 44\.80 hours, so manual hours = 44\.80 hours\./);
-  assert.match(t, /Example: the windows add up to 6\.00 hours, so actual hours = 6\.00 hours\./);
+  assert.match(t, /Example: the stage ran 6\.00 hours without waiting, so actual hours = 6\.00 hours\./);
   assert.match(t, /Example: 44\.80 - 6\.00 = 38\.80 hours\./);
   assert.match(t, /Example: 44\.80 x 1\.50 = 67\.20 hours\./);
   assert.match(t, /Example: 67\.20 - 6\.00 = 61\.20 hours\./);

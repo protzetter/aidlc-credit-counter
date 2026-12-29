@@ -17,6 +17,16 @@ export const fmt2 = (n) => formatNumber(n, 2);
 export const fmt3 = (n) => formatNumber(n, 3);
 /** Hours in cards and tiles: one decimal. */
 export const fmtHours = fmt1;
+/** An amount of money in a currency (en-US layout, so the same text on every machine); whole units from 1,000. */
+export function fmtMoney(n, currency, minDigits) {
+  if (!isNum(n)) return NA;
+  const digits = minDigits ?? (Math.abs(n) >= 1000 ? 0 : 2);
+  try {
+    return n.toLocaleString('en-US', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits });
+  } catch {
+    return `${formatNumber(n, digits)} ${currency}`;
+  }
+}
 /** Credits in cards and tiles: whole numbers from 1,000, one decimal from 100, else two. Detail tables use `fmt3`. */
 export function fmtCredits(n) {
   if (!isNum(n)) return NA;

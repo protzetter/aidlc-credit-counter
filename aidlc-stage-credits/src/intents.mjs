@@ -1,5 +1,5 @@
 // Pure logic for the all-intents report. No file access: the audit texts and the credit records come in.
-import { parseStageWindows } from './lib.mjs';
+import { parseStageWindows, stageIdleMs } from './lib.mjs';
 import { DEFAULT_SCOPE, resolveHours } from './rates.mjs';
 import { applyAdjustments } from './adjust.mjs';
 import { LABELS, hoursText } from './labels.mjs';
@@ -52,10 +52,15 @@ export function attributeIntents(audits, records) {
 
 const HOUR_MS = 3600000;
 
-/** Elapsed hours per stage: the sum of its stage windows. @returns {Map<string,number>} */
-export function stageElapsedHours(windows) {
+/**
+ * Actual hours per stage: the sum of its stage windows, less the time spent waiting for the person
+ * (`idle`, milliseconds per stage from `stageIdleMs`). Never below 0.
+ * @returns {Map<string,number>}
+ */
+export function stageElapsedHours(windows, idle) {
   const out = new Map();
   for (const w of windows) out.set(w.stage, (out.get(w.stage) ?? 0) + (w.end - w.start) / HOUR_MS);
+  if (idle) for (const [stage, ms] of idle) if (out.has(stage)) out.set(stage, Math.max(0, out.get(stage) - ms / HOUR_MS));
   return out;
 }
 
@@ -106,7 +111,7 @@ export function computeHours(audits, scopes, rates, complexity, cocomo) {
     const lv = complexity instanceof Map ? complexity.get(a.intent) : complexity ? complexity[a.intent] : undefined;
     const level = lv || null;
     if (!level) noComplexity.add(a.intent);
-    for (const [stage, actual] of stageElapsedHours(parseStageWindows(a.text))) {
+    for (const [stage, actual] of stageElapsedHours(parseStageWindows(a.text), stageIdleMs(a.text))) {
       const { hours, noRate } = resolveHours(rates, scope, stage, level);
       rows.push({ intent: a.intent, scope, level, stage, manual: hours, actual, saved: hours - actual, noRate, cocomo: null });
     }

@@ -1,4 +1,4 @@
-import { fmtCredits, fmtHours, formatUtc, formatNumber, themeToggleLabel } from './model.js';
+import { fmtCredits, fmtHours, fmtMoney, formatUtc, formatNumber, themeToggleLabel } from './model.js';
 
 export const ESTIMATE_NOTE = 'Estimates, not measurements. This is a personal research project, not an official Kiro or AI-DLC product.';
 
@@ -19,6 +19,7 @@ const count = (n, word) => `${formatNumber(n, 0)} ${word}${n === 1 ? '' : 's'}`;
 
 export default function Header({ data, theme, onToggleTheme }) {
   const t = data.totals;
+  const m = data.money ?? { currency: 'USD', hourlyRate: null, creditCost: 0.02, creditCostIsDefault: true, saved: null, creditsCost: t.credits * 0.02 };
   const adjusted = Math.abs(t.adjSaved - t.saved) > 0.005;
   const read = [typeof t.sessions === 'number' ? count(t.sessions, 'Kiro session') : null, typeof t.creditRecords === 'number' ? count(t.creditRecords, 'credit record') : null].filter(Boolean);
   return (
@@ -28,15 +29,18 @@ export default function Header({ data, theme, onToggleTheme }) {
       </a>
       <div className="masthead__bar">
         <div className="masthead__title">
-          <p className="eyebrow">AI-DLC</p>
-          <h1>Stage credits</h1>
+          <h1>AI-DLC Project Dashboard</h1>
         </div>
         <button type="button" className="btn btn--theme" onClick={onToggleTheme} data-testid="theme-toggle">
           {themeToggleLabel(theme)}
         </button>
       </div>
+      {data.description ? (
+        <p className="masthead__description" data-testid="project-description">
+          {data.description}
+        </p>
+      ) : null}
       <dl className="stats">
-        <Stat id="credits" label="Kiro credits" value={fmtCredits(t.credits)} note={t.outside > 0 ? `${fmtCredits(t.outside)} not attributed to a stage` : null} />
         <Stat
           id="saved"
           label="Estimated hours saved"
@@ -45,6 +49,24 @@ export default function Header({ data, theme, onToggleTheme }) {
           tone={t.saved < 0 ? 'negative' : 'accent'}
           note={adjusted ? `${fmtHours(t.adjSaved)} hours adjusted` : `about ${fmtHours(t.manual)} hours by hand, ${fmtHours(t.actual)} hours actual`}
         />
+        <Stat
+          id="money"
+          label="Value of hours saved"
+          value={m.saved === null ? 'not set' : fmtMoney(m.saved, m.currency)}
+          tone={m.saved === null ? undefined : m.saved < 0 ? 'negative' : 'accent'}
+          note={
+            m.saved === null
+              ? 'add "money": {"hourly_rate": 100} to the rates file'
+              : `${fmtHours(t.saved)} hours at ${fmtMoney(m.hourlyRate, m.currency)} an hour, ${fmtMoney(m.saved - m.creditsCost, m.currency)} after Kiro credits`
+          }
+        />
+        <Stat
+          id="credit-cost"
+          label="Kiro credit cost"
+          value={fmtMoney(m.creditsCost, m.currency)}
+          note={`${fmtCredits(t.credits)} credits at ${fmtMoney(m.creditCost, m.currency, 3)} each${m.creditCostIsDefault ? ' (Kiro Power plan: $200 for 10,000 credits)' : ''}`}
+        />
+        <Stat id="credits" label="Kiro credits" value={fmtCredits(t.credits)} note={t.outside > 0 ? `${fmtCredits(t.outside)} not attributed to a stage` : null} />
         <Stat id="intents" label="Intents" value={String(t.intents)} note={read.length > 0 ? `read from ${read.join(' and ')}` : null} />
         <Stat id="snapshot" label="Data as of" value={data.snapshot ? formatUtc(data.snapshot) : 'n/a'} note="newest audit time" />
       </dl>

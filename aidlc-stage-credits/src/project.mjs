@@ -393,3 +393,30 @@ export function readGitHistory(projectDir) {
 export function folderExists(p) {
   return existsSync(p);
 }
+
+/**
+ * The project description for the dashboard: the "Product Purpose" section of `PRODUCT.md` at the
+ * project root, as plain text (markdown code marks and links removed) without its "Success:" sentence.
+ * Returns '' when the file or the section is missing or empty.
+ * @param {string} projectRoot
+ * @returns {string}
+ */
+export function readProjectDescription(projectRoot) {
+  let text;
+  try {
+    text = readFileSync(join(projectRoot, 'PRODUCT.md'), 'utf8');
+  } catch {
+    return '';
+  }
+  const m = /^##\s+Product Purpose\s*\r?\n([\s\S]*?)(?=^#{1,2}\s|(?![\s\S]))/m.exec(text);
+  if (!m) return '';
+  const paragraph = m[1].replace(/<!--[\s\S]*?-->/g, '').trim().split(/\r?\n\s*\r?\n/)[0] ?? '';
+  return paragraph
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[`*_]/g, '')
+    .replace(/\s+/g, ' ')
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !/^Success:/i.test(sentence))
+    .join(' ')
+    .trim();
+}

@@ -91,9 +91,9 @@ function figureItems(model) {
     },
     {
       name: LABELS.actual,
-      sentence: "The elapsed time of the stage's windows in the audit log" + (combine ? ', as written in the export.' : '.'),
-      formula: `Formula: ${LABELS.actual} = the sum of the stage's time windows, in hours.`,
-      example: ex && exampleLine(`the windows add up to ${hoursText(ex.actual)}, so ${LABELS.actual} = ${hoursText(ex.actual)}.`),
+      sentence: "The time the stage ran, from the audit log, without the time spent waiting for you to answer or approve" + (combine ? ', as written in the export.' : '.'),
+      formula: `Formula: ${LABELS.actual} = the sum of the stage's time windows, in hours, minus the waiting time (a pause of 15 minutes or more before your message, the wait at an approval gate, or 3 hours with no activity).`,
+      example: ex && exampleLine(`the stage ran ${hoursText(ex.actual)} without waiting, so ${LABELS.actual} = ${hoursText(ex.actual)}.`),
     },
     {
       name: LABELS.saved,

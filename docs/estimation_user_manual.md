@@ -1,6 +1,6 @@
 # User manual: estimates, adjustments and calibration
 
-This manual explains how `aidlc-stage-credits` (version 1.14.0) works out the hour figures in its report: `manual hours`, `actual hours`, `saved hours`, `adjusted manual hours`, `adjusted saved hours` and `COCOMO hours`. It also covers the commands that change them: `adjust` and `calibrate`.
+This manual explains how `aidlc-stage-credits` (version 1.15.0) works out the hour figures in its report: `manual hours`, `actual hours`, `saved hours`, `adjusted manual hours`, `adjusted saved hours` and `COCOMO hours`. It also covers the commands that change them: `adjust` and `calibrate`.
 
 All figures are estimates. They are indicative only, not a measurement.
 
@@ -12,12 +12,14 @@ Credits are measured exactly (read from Kiro's session records). Hours are not. 
 
 | Column | Meaning | Source | Changes the headline? |
 |---|---|---|---|
-| `actual hours` | Real elapsed hours of the stage | Audit log stage windows (wall clock) | Yes (subtracted) |
+| `actual hours` | Hours the stage ran, without waiting for you | Audit log stage windows, minus waiting (see below) | Yes (subtracted) |
 | `manual hours` | Hours a person would need by hand | Rate table, by scope, complexity level and stage | Yes |
 | `saved hours` | `manual hours` minus `actual hours` | Computed | Yes (it is the headline) |
 | `adjusted manual hours` | `manual hours` times a per-stage multiplier | Adjustments file (0.25 to 4.0) | No, shown as `Adjusted:` on the headline |
 | `adjusted saved hours` | `adjusted manual hours` minus `actual hours` | Computed | No |
 | `COCOMO hours` | COCOMO II effort for the lines Kiro wrote | Lines in Kiro's file writes | No, reference only |
+
+**Waiting is not counted.** The time between the agent stopping and your next message is removed from `actual hours`: the wait at an approval gate, any pause of 15 minutes or more before a message of yours, and any stretch of 3 hours or more with no audit event (for example overnight). Shorter pauses count as work.
 
 Rule of thumb: `manual hours` is the main estimate. `adjusted manual hours` refines it using what the stage actually produced. `COCOMO hours` is a cross-check you can compare against.
 
@@ -304,3 +306,17 @@ The progress bar is not an hours figure. It counts stages: stages done divided b
 - Figures depend on Kiro's session file format, which is not a documented interface.
 
 See also the [package README](../aidlc-stage-credits/README.md) for the full option list, export format and exit codes.
+
+## Value of the saved hours and credit cost (dashboard)
+
+The dashboard shows two money boxes next to the hours saved. Set the amounts in the rates file (`aidlc/stage-credits-rates.json`):
+
+```json
+{ "money": { "hourly_rate": 100, "credit_cost": 0.02, "currency": "USD" } }
+```
+
+- **Value of hours saved** is the estimated hours saved times `hourly_rate`, the cost of one hour of manual work. Its note also shows the value after the Kiro credit cost. Without an `hourly_rate` the box reads "not set".
+- **Kiro credit cost** is the Kiro credits used times `credit_cost`. The default is `0.02` US dollars, the Kiro Power plan rate (200 US dollars for 10,000 credits a month). Extra credits beyond a plan's allowance cost 0.04 US dollars each, so set `credit_cost` to `0.04` if you pay overage. Check [kiro.dev/pricing](https://kiro.dev/pricing/) for current prices.
+- `currency` is a three-letter code and defaults to `USD`. The credit cost default assumes US dollars.
+
+The credit cost is an assumption: it spreads the plan price over its credits and does not read your invoice. A file that holds only `money` keeps the built-in hours table in effect.

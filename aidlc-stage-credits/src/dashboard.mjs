@@ -3,8 +3,9 @@
 // and the page has no date or time of its own, so the same input gives the same bytes (NFR7).
 import { readFileSync } from 'node:fs';
 import { parseStageWindows } from './lib.mjs';
+import { DEFAULT_CREDIT_COST } from './rates.mjs';
 
-export const PAGE_TITLE = 'AI-DLC stage credits dashboard';
+export const PAGE_TITLE = 'AI-DLC Project Dashboard';
 
 const sum = (rows, f) => rows.reduce((s, r) => s + f(r), 0);
 const isoOf = (ms) => new Date(ms).toISOString();
@@ -47,9 +48,9 @@ const stageFigures = (r) => ({
  *
  * @param {{totals:object, hours:object, audits:{intent:string,text:string}[], scopes:Map<string,string>,
  *   levels:Map<string,string|null>, progress:Map<string,object>, headline:string, summary:string,
- *   explanation?:string, toolVersion:string, sessions?:number|null, creditRecords?:number|null}} input
+ *   explanation?:string, description?:string, money?:{hourlyRate:number,currency:string}|null, toolVersion:string, sessions?:number|null, creditRecords?:number|null}} input
  */
-export function buildDashboardData({ totals, hours, audits, scopes, levels, progress, headline, summary, explanation = '', toolVersion, sessions = null, creditRecords = null }) {
+export function buildDashboardData({ totals, hours, audits, scopes, levels, progress, headline, summary, explanation = '', description = '', money = null, toolVersion, sessions = null, creditRecords = null }) {
   let newest = 0;
   const intents = audits.map((a) => {
     const windows = parseStageWindows(a.text);
@@ -94,6 +95,15 @@ export function buildDashboardData({ totals, hours, audits, scopes, levels, prog
     version: 1,
     tool: { name: 'aidlc-stage-credits', version: toolVersion },
     snapshot: newest > 0 ? isoOf(newest) : null,
+    description,
+    money: {
+      currency: money?.currency ?? 'USD',
+      hourlyRate: money?.hourlyRate ?? null,
+      creditCost: money?.creditCost ?? DEFAULT_CREDIT_COST,
+      creditCostIsDefault: money?.creditCost === undefined || money.creditCost === DEFAULT_CREDIT_COST,
+      saved: money?.hourlyRate ? hours.total.saved * money.hourlyRate : null,
+      creditsCost: totals.total * (money?.creditCost ?? DEFAULT_CREDIT_COST),
+    },
     headline,
     summary,
     totals: {
