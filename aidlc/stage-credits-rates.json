@@ -153,9 +153,14 @@
   },
   "cocomo": {
     "factors": {
-      "bugfix": 6.579674758,
       "express": 0.2444175687,
       "refactor": 0.1535255802
-    }
+    },
+    "lines": "net"
+  },
+  "money": {
+    "hourly_rate": 100,
+    "credit_cost": 0.02,
+    "currency": "USD"
   }
 }
