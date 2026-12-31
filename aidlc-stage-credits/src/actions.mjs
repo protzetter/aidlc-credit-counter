@@ -13,8 +13,11 @@ import {
   serializeAdjustments,
 } from './adjust.mjs';
 import { DEFAULT_TIMEOUT_SECONDS, buildPrompt, runAssistant, splitCommand } from './assistant.mjs';
-import { OUTSIDE, attribute, formatReport, parseStageWindows, stageIdleMs } from './lib.mjs';
-import { DEFAULT_SCOPE, PROJECT_RATES_FILE, loadRates, resolveHours } from './rates.mjs';
+import { OUTSIDE, attribute, parseStageWindows, stageIdleMs } from './lib.mjs';
+import { DEFAULT_CREDIT_COST, DEFAULT_SCOPE, PROJECT_RATES_FILE, loadRates, resolveHours } from './rates.mjs';
+import { PRICES_AS_OF, PRICE_ORIGIN, formatDollars, kiroPico } from './prices.mjs';
+import { cacheReadShare, freshTokens } from './claude.mjs';
+import { collectUsage } from './usage.mjs';
 import { factorFor } from './cocomo.mjs';
 import { complexityPoints, levelFor } from './complexity.mjs';
 import { buildExport, parseExport, serializeExport } from './exportfile.mjs';
@@ -25,8 +28,12 @@ import { CHART_CSS, CHART_SCRIPT, PALETTE, SERIES_COLOURS, barChart } from './ch
 import {
   attributeIntents,
   computeHours,
+  costLine,
+  DOLLAR_NOTE,
   formatIntentsReport,
+  formatStageUsage,
   hoursHeadline,
+  partialNotes,
   reportHtml,
   reportModel,
   stageElapsedHours,
@@ -38,14 +45,12 @@ import { changedFilesInWindows, commitsBetween, locateChanges } from './changes.
 import {
   findProjectRoot,
   findSessions,
-  folderExists,
   intentsDir,
   listIntents,
   loadAdjustments,
   readActiveIntent,
   readActiveSpace,
   readAudit,
-  readCreditRecords,
   readFileWrites,
   readGitHistory,
   readIntentAudits,
@@ -108,24 +113,22 @@ function reportExplainRow(root, space, audit, level, sizes, rows, cocomoSettings
  * @returns {{error:string}|{intent:string,sessionCount:number,recordCount:number,
  *            totals:{stages:{stage:string,credits:number}[],outside:number,total:number}}}
  */
-function collectRun({ startDir, sessionsRoot, now, ratesFile, adjustFile, noAdjust }) {
+function collectRun({ startDir, sessionsRoot, claudeRoot, now, ratesFile, adjustFile, noAdjust }) {
   const root = findProjectRoot(startDir);
   if (root === null) return { error: `No AI-DLC project found at or above ${startDir}.` };
-  if (!folderExists(sessionsRoot)) return { error: `No Kiro data found: ${sessionsRoot} does not exist.` };
   const space = readActiveSpace(root);
   const { intent, file } = readActiveIntent(root, space);
   if (intent === '') return { error: `No active AI-DLC intent found at ${file}.` };
   const audit = readAudit(root, space, intent);
   if (audit.files.length === 0) return { error: `No audit file found in ${audit.dir}.` };
-  const sessions = findSessions(sessionsRoot, root);
-  if (sessions.length === 0) return { error: `No Kiro sessions found for ${root} in ${sessionsRoot}.` };
-  const records = readCreditRecords(sessions);
+  const usage = collectUsage({ sessionsRoot, claudeRoot, projectRoot: root });
+  if (usage.error) return { error: usage.error };
   const windows = parseStageWindows(audit.text, now);
   const loaded = loadRates({ projectDir: root, ratesFile });
   if (loaded.error) return { error: loaded.error };
   const scope = readIntentScopes(root, space).get(intent) ?? DEFAULT_SCOPE;
   const level = levelOfIntent(root, space, intent, audit.text, loaded.limits);
-  const sizes = stageSizes([{ intent, text: audit.text }], readFileWrites(sessions), root, loaded.cocomo.lines);
+  const sizes = stageSizes([{ intent, text: audit.text }], [...usage.kiro.writes, ...usage.claude.writes], root, loaded.cocomo.lines);
   const hours = computeHours(
     [{ intent, text: audit.text }],
     new Map([[intent, scope]]),
@@ -135,24 +138,45 @@ function collectRun({ startDir, sessionsRoot, now, ratesFile, adjustFile, noAdju
   );
   const adjusted = adjustHours(root, space, hours, { adjustFile, noAdjust });
   if (adjusted.error) return { error: adjusted.error };
+  const claude = usage.claude.present ? { records: usage.claude.records, prices: loaded.prices } : null;
+  const totals = attribute(windows, usage.kiro.records, claude);
+  if (claude) totals.tools = { kiro: usage.kiro.present, claude: true };
   return {
     intent,
     scope,
     level,
     hours: adjusted.hours,
     warnings: adjusted.warnings,
+    usageWarning: usage.warning,
     elapsed: stageElapsedHours(parseStageWindows(audit.text), stageIdleMs(audit.text)),
-    sessionCount: sessions.length,
-    recordCount: records.length,
-    totals: attribute(windows, records),
+    sessionCount: usage.kiro.sessions.length,
+    recordCount: usage.kiro.records.length,
+    claudeCount: usage.claude.records.length,
+    creditCost: loaded.money?.creditCost ?? DEFAULT_CREDIT_COST,
+    pricesAsOf: PRICES_AS_OF,
+    totals,
   };
 }
 
+/** `   Claude Code tokens: 1,188,779,182 (96.8% cache read)` for the counts line, or '' when there is none. */
+function tokenNote(totals) {
+  const fig = totals.claude && totals.claude.total.records > 0 ? totals.claude.total : null;
+  if (!fig) return '';
+  const share = cacheReadShare(fig);
+  const cache = fig.tokens.cacheRead;
+  return `   Claude Code tokens: ${freshTokens(fig).toLocaleString('en-US')} without cache reads` + (cache > 0 ? ` (plus ${cache.toLocaleString('en-US')} cache reads${share === null ? '' : `, ${share}% of all tokens`}: context re-read from the prompt cache)` : '');
+}
+
 function reportText(run) {
+  const counts = [
+    ...(run.totals.tools?.kiro === false ? [] : [`Sessions: ${run.sessionCount}   Credit records: ${run.recordCount}`]),
+    ...(run.claudeCount > 0 ? [`Claude Code records: ${run.claudeCount}`] : []),
+  ].join('   ');
   return (
     `${hoursHeadline(run.hours.total)}\n` +
-    `Intent: ${run.intent} (${run.level ?? 'no complexity'})   Sessions: ${run.sessionCount}   Credit records: ${run.recordCount}\n` +
-    formatReport(run.totals) +
+    `${costLine(run.totals, run.creditCost)}\n` +
+    `Intent: ${run.intent} (${run.level ?? 'no complexity'})   ${counts}\n` +
+    formatStageUsage(run.totals, { creditCost: run.creditCost }) +
     `\nHours (estimate): manual ${run.hours.total.manual.toFixed(2)}, actual ${run.hours.total.actual.toFixed(2)}, saved ${run.hours.total.saved.toFixed(2)}; ` +
     `adjusted manual ${run.hours.total.adjManual.toFixed(2)}, adjusted saved ${run.hours.total.adjSaved.toFixed(2)}`
   );
@@ -165,10 +189,9 @@ function reportText(run) {
  *   loaded:object, sessions:object[], records:object[], totals:object, levels:Map, sizes:Map, hours:object,
  *   warnings:string, adjustState:string, explanation:object, headline:string, summary:string}}
  */
-function collectReportRun({ startDir, sessionsRoot, intents = [], ratesFile, adjustFile, noAdjust = false }) {
+function collectReportRun({ startDir, sessionsRoot, claudeRoot, intents = [], ratesFile, adjustFile, noAdjust = false }) {
   const root = findProjectRoot(startDir);
   if (root === null) return { error: `No AI-DLC project found at or above ${startDir}.` };
-  if (!folderExists(sessionsRoot)) return { error: `No Kiro data found: ${sessionsRoot} does not exist.` };
   const space = readActiveSpace(root);
   const existing = listIntents(root, space);
   if (existing.length === 0) return { error: `No AI-DLC intents found in ${intentsDir(root, space)}.` };
@@ -183,12 +206,15 @@ function collectReportRun({ startDir, sessionsRoot, intents = [], ratesFile, adj
   }
   const loaded = loadRates({ projectDir: root, ratesFile });
   if (loaded.error) return { error: loaded.error };
-  const sessions = findSessions(sessionsRoot, root);
-  if (sessions.length === 0) return { error: `No Kiro sessions found for ${root} in ${sessionsRoot}.` };
-  const records = readCreditRecords(sessions);
-  const totals = attributeIntents(audits, records);
+  const usage = collectUsage({ sessionsRoot, claudeRoot, projectRoot: root });
+  if (usage.error) return { error: usage.error };
+  const sessions = usage.kiro.sessions;
+  const records = usage.kiro.records;
+  const claude = usage.claude.present ? { records: usage.claude.records, prices: loaded.prices } : null;
+  const tools = { kiro: usage.kiro.present, claude: usage.claude.present };
+  const totals = attributeIntents(audits, records, claude, tools);
   const levels = new Map(audits.map((a) => [a.intent, levelOfIntent(root, space, a.intent, a.text, loaded.limits)]));
-  const sizes = stageSizes(audits, readFileWrites(sessions), root, loaded.cocomo.lines);
+  const sizes = stageSizes(audits, [...usage.kiro.writes, ...usage.claude.writes], root, loaded.cocomo.lines);
   const scopes = readIntentScopes(root, space);
   const computed = computeHours(audits, scopes, loaded.rates, levels, {
     settings: loaded.cocomo,
@@ -200,9 +226,16 @@ function collectReportRun({ startDir, sessionsRoot, intents = [], ratesFile, adj
   const warnings = [
     ...missing.map((n) => `Warning: intent ${n} has no audit file and is left out.`),
     ...adjusted.warnings,
+    ...(usage.warning ? [usage.warning] : []),
   ].join('\n');
+  const creditCost = loaded.money?.creditCost ?? DEFAULT_CREDIT_COST;
   const headline = hoursHeadline(hours.total);
-  const summary = `Intents: ${audits.length}   Sessions: ${sessions.length}   Credit records: ${records.length}`;
+  const costText = costLine(totals, creditCost);
+  const summary =
+    `Intents: ${audits.length}` +
+    (tools.kiro ? `   Sessions: ${sessions.length}   Credit records: ${records.length}` : '') +
+    (tools.claude ? `   Claude Code records: ${usage.claude.records.length}` : '') +
+    tokenNote(totals);
   const explanation = explainModel({
     kind: 'report',
     hoursSource: { kind: loaded.kind, builtInHours: loaded.builtInHours },
@@ -212,8 +245,19 @@ function collectReportRun({ startDir, sessionsRoot, intents = [], ratesFile, adj
     rows: audits.map((a) => reportExplainRow(root, space, a, levels.get(a.intent), sizes.get(a.intent), hours.rows, loaded.cocomo, scopes)),
     rates: loaded.rates,
     stageRows: hours.rows,
+    claude: tools.claude ? { ...claudeExplain(loaded, creditCost), kiro: tools.kiro } : null,
   });
-  return { root, space, audits, missing, loaded, sessions, records, totals, levels, sizes, hours, warnings, adjustState: adjusted.state, explanation, headline, summary };
+  return { root, space, audits, missing, loaded, sessions, records, claudeRecords: usage.claude.records, tools, creditCost, totals, levels, sizes, hours, warnings, adjustState: adjusted.state, explanation, headline, costText, summary };
+}
+
+/** The Claude Code part of the explanation model: which price table is in effect, and the credit cost. */
+function claudeExplain(loaded, creditCost) {
+  return {
+    origin: loaded.pricesFromFile ? 'built-in and rates file' : 'built-in',
+    asOf: PRICE_ORIGIN.asOf,
+    source: PRICE_ORIGIN.source,
+    creditCost,
+  };
 }
 
 /**
@@ -222,12 +266,12 @@ function collectReportRun({ startDir, sessionsRoot, intents = [], ratesFile, adj
  * written is the one the person names; an existing file is kept without `force`.
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runDashboard({ startDir, sessionsRoot, file, intents = [], ratesFile, adjustFile, noAdjust = false, force = false, toolVersion }) {
-  const run = collectReportRun({ startDir, sessionsRoot, intents, ratesFile, adjustFile, noAdjust });
+export function runDashboard({ startDir, sessionsRoot, claudeRoot, file, intents = [], ratesFile, adjustFile, noAdjust = false, force = false, toolVersion }) {
+  const run = collectReportRun({ startDir, sessionsRoot, claudeRoot, intents, ratesFile, adjustFile, noAdjust });
   if (run.error) return fail(run.error);
   const bundle = readBundle();
   if (bundle.error) return fail(bundle.error);
-  const { root, space, audits, totals, hours, levels, warnings, headline, summary, explanation } = run;
+  const { root, space, audits, totals, hours, levels, warnings, headline, costText, summary, explanation } = run;
   const data = buildDashboardData({
     totals,
     hours,
@@ -236,6 +280,7 @@ export function runDashboard({ startDir, sessionsRoot, file, intents = [], rates
     levels,
     progress: new Map(audits.map((a) => [a.intent, readIntentProgress(root, space, a.intent)])),
     headline,
+    costLine: costText,
     summary,
     explanation: explainHtml(explanation),
     description: readProjectDescription(root),
@@ -243,6 +288,8 @@ export function runDashboard({ startDir, sessionsRoot, file, intents = [], rates
     toolVersion,
     sessions: run.sessions.length,
     creditRecords: run.records.length,
+    claudeRecords: run.claudeRecords.length,
+    tools: run.tools,
   });
   const written = writeHtmlFile(resolve(startDir, file), file, force, () => dashboardPage(data, bundle));
   if (written.error) return { stdout: '', stderr: [warnings, written.error].filter(Boolean).join('\n'), exitCode: 1 };
@@ -256,15 +303,16 @@ export function runDashboard({ startDir, sessionsRoot, file, intents = [], rates
  * @param {{startDir:string, sessionsRoot:string, intents?:string[], now?:number}} opts
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runReport({ startDir, sessionsRoot, intents = [], ratesFile, adjustFile, noAdjust = false, html, force: htmlForce = false }) {
-  const run = collectReportRun({ startDir, sessionsRoot, intents, ratesFile, adjustFile, noAdjust });
+export function runReport({ startDir, sessionsRoot, claudeRoot, intents = [], ratesFile, adjustFile, noAdjust = false, html, force: htmlForce = false }) {
+  const run = collectReportRun({ startDir, sessionsRoot, claudeRoot, intents, ratesFile, adjustFile, noAdjust });
   if (run.error) return fail(run.error);
-  const { audits, totals, hours, warnings, headline, summary, explanation } = run;
-  const stdout = `${headline}\n${summary}\n${formatIntentsReport(totals, hours)}\n${explainText(explanation)}`;
+  const { audits, totals, hours, warnings, headline, costText, summary, explanation, creditCost } = run;
+  const stdout = `${headline}\n${costText}\n${summary}\n${formatIntentsReport(totals, hours, { creditCost })}\n${explainText(explanation)}`;
   if (html === undefined) return { stdout, stderr: warnings, exitCode: 0 };
   const written = writeHtmlFile(resolve(startDir, html), html, htmlForce, () =>
-    reportHtml(reportModel(totals, hours), {
+    reportHtml(reportModel(totals, hours, { creditCost }), {
       headline,
+      cost: costText,
       summary,
       windows: new Map(audits.map((a) => [a.intent, parseStageWindows(a.text)])),
       explanation: explainHtml(explanation),
@@ -283,10 +331,9 @@ const f3 = (n) => n.toFixed(3);
  * @param {{startDir:string, sessionsRoot:string, ratesFile?:string, yes?:boolean}} opts
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runCalibrate({ startDir, sessionsRoot, ratesFile, yes = false }) {
+export function runCalibrate({ startDir, sessionsRoot, claudeRoot, ratesFile, yes = false }) {
   const root = findProjectRoot(startDir);
   if (root === null) return fail(`No AI-DLC project found at or above ${startDir}.`);
-  if (!folderExists(sessionsRoot)) return fail(`No Kiro data found: ${sessionsRoot} does not exist.`);
   const space = readActiveSpace(root);
   const existing = listIntents(root, space);
   if (existing.length === 0) return fail(`No AI-DLC intents found in ${intentsDir(root, space)}.`);
@@ -294,10 +341,11 @@ export function runCalibrate({ startDir, sessionsRoot, ratesFile, yes = false })
   if (audits.length === 0) return fail(`No audit file found for any intent in ${intentsDir(root, space)}.`);
   const loaded = loadRates({ projectDir: root, ratesFile });
   if (loaded.error) return fail(loaded.error);
-  const sessions = findSessions(sessionsRoot, root);
-  if (sessions.length === 0) return fail(`No Kiro sessions found for ${root} in ${sessionsRoot}.`);
+  const usage = collectUsage({ sessionsRoot, claudeRoot, projectRoot: root });
+  if (usage.error) return fail(usage.error);
   const levels = new Map(audits.map((a) => [a.intent, levelOfIntent(root, space, a.intent, a.text, loaded.limits)]));
-  const sizes = stageSizes(audits, readFileWrites(sessions), root, loaded.cocomo.lines);
+  // COCOMO lines count the file writes of both tools; tokens and dollars play no part here (BR3.7).
+  const sizes = stageSizes(audits, [...usage.kiro.writes, ...usage.claude.writes], root, loaded.cocomo.lines);
   // Uncalibrated: no factor and no factors, whatever the file holds.
   const { factor: _factor, factors: _factors, ...plain } = loaded.cocomo;
   const computed = computeHours(audits, readIntentScopes(root, space), loaded.rates, levels, {
@@ -413,6 +461,7 @@ function osUserName() {
 export function runExport({
   startDir,
   sessionsRoot,
+  claudeRoot,
   file,
   person,
   force = false,
@@ -423,7 +472,7 @@ export function runExport({
   adjustFile,
   noAdjust = false,
 }) {
-  const run = collectRun({ startDir, sessionsRoot, now, ratesFile, adjustFile, noAdjust });
+  const run = collectRun({ startDir, sessionsRoot, claudeRoot, now, ratesFile, adjustFile, noAdjust });
   if ('error' in run) return fail(run.error);
   const lower = String(file).toLowerCase();
   const format = lower.endsWith('.json') ? 'json' : lower.endsWith('.csv') ? 'csv' : null;
@@ -443,6 +492,8 @@ export function runExport({
     cocomo: new Map(run.hours.rows.map((r) => [r.stage, r.cocomo])),
     exportedAt: new Date(now).toISOString(),
     totals: run.totals,
+    creditCost: run.creditCost,
+    pricesAsOf: run.pricesAsOf,
   });
   try {
     writeFileSync(target, serializeExport(exp, format), { flag: force ? 'w' : 'wx' });
@@ -450,7 +501,7 @@ export function runExport({
     if (err && err.code === 'EEXIST') return fail(`${file} exists; use --force to replace it.`);
     return fail(`Cannot write ${file}: ${err && err.message ? err.message : err}`);
   }
-  return { stdout: `${reportText(run)}\n\nExport written to ${file}`, stderr: run.warnings.join('\n'), exitCode: 0 };
+  return { stdout: `${reportText(run)}\n\nExport written to ${file}`, stderr: [...run.warnings, run.usageWarning].filter(Boolean).join('\n'), exitCode: 0 };
 }
 
 const h2 = (n) => n.toFixed(2);
@@ -545,30 +596,35 @@ function combineHours(byIntent, rates, noAdjust = false) {
 }
 
 /** The text of the hours block of the combined report, from `combineHours`. */
-function combineHoursText({ headline, head, rows, total, note }) {
+function combineHoursText({ headline, head, rows, total, note, costText, usageNotes = [] }) {
   const all = [head, ...rows, total];
   const w = head.map((_, i) => Math.max(...all.map((r) => r[i].length)));
   const line = (r) => r.map((c, i) => (i < 4 ? c.padEnd(w[i]) : c.padStart(w[i]))).join('  ');
   const rule = line(w.map((n) => '-'.repeat(n)));
-  const out = [headline, line(head), rule, ...rows.map(line), rule, line(total)];
+  const out = [headline, ...(costText ? [costText] : []), line(head), rule, ...rows.map(line), rule, line(total)];
   if (note) out.push(note);
+  out.push(...usageNotes);
   return out.join('\n');
 }
 
 /** The text of one intent's credits section of the combined report. */
 function combineSectionText(s) {
-  const w1 = Math.max('stage'.length, ...s.rows.map((r) => r[0].length));
-  const w2 = Math.max('person'.length, ...s.people.map((p) => p.length));
-  const line = (a, b, c) => `${a.padEnd(w1)}  ${b.padEnd(w2)}  ${c.padStart(10)}`;
-  return [
-    `Intent: ${s.intent}`,
-    line('stage', 'person', 'credits'),
-    line('-'.repeat(w1), '-'.repeat(w2), '-'.repeat(10)),
-    ...s.rows.map((r) => line(r[0], r[1], r[2])),
-    line('-'.repeat(w1), '-'.repeat(w2), '-'.repeat(10)),
-    line('TEAM TOTAL', '', s.teamTotal),
-  ].join('\n');
+  const widths = s.head.map((h, i) => Math.max(i >= 2 ? 10 : 0, h.length, ...s.rows.map((r) => r[i].length), s.total[i].length));
+  const line = (r) => r.map((c, i) => (i < 2 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join('  ').trimEnd();
+  const rule = line(widths.map((n) => '-'.repeat(n)));
+  return [`Intent: ${s.intent}`, line(s.head), rule, ...s.rows.map(line), rule, line(s.total)].join('\n');
 }
+
+/** Claude Code dollars of an exported figure: the dollars with the partial counts, `no price` when nothing was priced, `n/a` without data. */
+function exportDollarsText(c) {
+  if (!c) return 'n/a';
+  const pico = BigInt(c.pico_dollars);
+  if (c.unpriced_records > 0 && pico === 0n) return `${LABELS.noPrice} (${c.unpriced_records} record${c.unpriced_records === 1 ? '' : 's'})`;
+  const notes = partialNotes({ unpriced: c.unpriced_records, incomplete: c.incomplete_records });
+  return formatDollars(pico) + (notes.length > 0 ? ` ${LABELS.partial} (${notes.join(', ')})` : '');
+}
+
+const exportPartial = (c) => Boolean(c) && (c.unpriced_records > 0 || c.incomplete_records > 0);
 
 /**
  * The HTML page of the combined report (FR1.2, FR3): the headline, a small summary table (the hours
@@ -591,6 +647,23 @@ function combineHtml({ sections, hours, ignored, credits, elapsed, explanation =
     }),
     '<h2>Credits</h2>',
   ];
+  if (hours.hasClaude) {
+    parts.splice(
+      1,
+      0,
+      renderTable({
+        caption: 'Usage and estimated cost per intent (team total)',
+        head: ['intent', LABELS.kiroCredits, LABELS.claudeTokens, LABELS.claudeDollars, LABELS.totalDollars],
+        rows: [
+          ...sections.map((s) => ({ cells: [s.intent, s.total[2], s.total[3], s.total[4], s.total[5]] })),
+        ],
+        numeric: [false, true, true, true, true],
+        rowHeaders: 1,
+      }),
+      ...(hours.costText ? [`<p>${escapeHtml(hours.costText)}</p>`] : []),
+      ...hours.usageNotes.map((t) => `<p class="note">${escapeHtml(t)}</p>`),
+    );
+  }
   const intents = sections.map((s) => s.intent);
   const people = [...new Set(sections.flatMap((s) => s.people))].sort(byText);
   parts.push(
@@ -609,6 +682,19 @@ function combineHtml({ sections, hours, ignored, credits, elapsed, explanation =
       missingNote: people.length > 1,
     }),
   );
+  if (hours.hasClaude) {
+    parts.push(
+      barChart({
+        id: id(),
+        title: 'Claude Code tokens per intent (team total)',
+        categories: sections.map((s) => s.intent),
+        series: [{ key: 'tokens', label: 'tokens', colour: C.tokens, values: sections.map((s) => s.claudeTokens) }],
+        unit: 'tokens',
+        decimals: 0,
+        missingNote: true,
+      }),
+    );
+  }
   if (hours.data.length > 0) {
     const cats = hours.data.map((r) => `${r.intent} / ${r.person}`);
     parts.push(
@@ -740,6 +826,30 @@ export function runCombine({ startDir, files, ratesFile, noAdjust = false, html,
     byIntent.get(u.exp.intent).push(u.exp);
   }
   const sections = [];
+  const localCost = loaded.money?.creditCost ?? DEFAULT_CREDIT_COST;
+  // An export before version 6 has no credit cost: this machine's credit cost stands in for it (R-06).
+  const costOf = (e) => (e.format_version >= 6 ? e.credit_cost : localCost);
+  const claudeAt = (e, stage) => (e.format_version < 6 ? null : stage === OUTSIDE ? e.outside_claude : (e.stages.find((s) => s.stage === stage)?.claude ?? null));
+  const hasClaude = [...byIntent.values()].some((exps) => exps.some((e) => e.format_version >= 6 && (e.outside_claude || e.stages.some((s) => s.claude))));
+  const asOfDates = [...new Set([...byIntent.values()].flatMap((exps) => exps.filter((e) => e.format_version >= 6).map((e) => e.prices_as_of)))];
+  const usageNotes = [];
+  if (asOfDates.length > 1) usageNotes.push(`Note: the exports carry different price table dates (${asOfDates.sort().join(', ')}); each export's own prices were used.`);
+  if (hasClaude && [...byIntent.values()].some((exps) => exps.some((e) => e.format_version < 6))) {
+    usageNotes.push('Note: exports made before version 6 have no Claude Code figures (n/a); their Kiro credits use the credit cost of this machine.');
+  }
+  if (hasClaude) {
+    let cacheReads = 0;
+    for (const exps of byIntent.values()) {
+      for (const e of exps) {
+        if (e.format_version < 6) continue;
+        for (const s of e.stages) cacheReads += s.claude?.cache_read_tokens ?? 0;
+        cacheReads += e.outside_claude?.cache_read_tokens ?? 0;
+      }
+    }
+    if (cacheReads > 0) usageNotes.push(`Note: Claude Code tokens leave out ${cacheReads.toLocaleString('en-US')} cache reads (context re-read from the prompt cache); the dollars include them.`);
+  }
+  let teamPico = 0n;
+  let teamPartial = false;
   for (const intent of [...byIntent.keys()].sort(byText)) {
     const exps = byIntent.get(intent).sort((x, y) => byText(x.person, y.person));
     const people = exps.map((e) => e.person);
@@ -748,13 +858,52 @@ export function runCombine({ startDir, files, ratesFile, noAdjust = false, html,
     order.push(OUTSIDE);
     const credits = (e, stage) =>
       stage === OUTSIDE ? e.outside : (e.stages.find((s) => s.stage === stage)?.credits ?? 0);
+    const head = ['stage', 'person', hasClaude ? LABELS.kiroCredits : 'credits', ...(hasClaude ? [LABELS.claudeTokens, LABELS.claudeDollars, LABELS.totalDollars] : [])];
     const rows = [];
-    for (const stage of order) for (const e of exps) rows.push([stage, e.person, credits(e, stage).toFixed(3)]);
+    let sectionPico = 0n;
+    let sectionPartial = false;
+    for (const stage of order) {
+      for (const e of exps) {
+        const cr = credits(e, stage);
+        const c = claudeAt(e, stage);
+        const rowPico = kiroPico(cr, costOf(e)) + (c ? BigInt(c.pico_dollars) : 0n);
+        rows.push([
+          stage,
+          e.person,
+          cr.toFixed(3),
+          ...(hasClaude ? [c ? c.tokens.toLocaleString('en-US') : 'n/a', exportDollarsText(c), formatDollars(rowPico) + (exportPartial(c) ? ` ${LABELS.partial}` : '')] : []),
+        ]);
+        sectionPico += rowPico;
+        if (exportPartial(c)) sectionPartial = true;
+      }
+    }
     let teamTotal = 0;
-    for (const e of exps) teamTotal += e.stages.reduce((a, s) => a + s.credits, 0) + e.outside;
-    sections.push({ intent, people, rows, teamTotal: teamTotal.toFixed(3) });
+    let claudePico = 0n;
+    let claudeTokens = 0;
+    let claudeAny = false;
+    for (const e of exps) {
+      teamTotal += e.stages.reduce((a, s) => a + s.credits, 0) + e.outside;
+      for (const stage of order) {
+        const c = claudeAt(e, stage);
+        if (c) {
+          claudeAny = true;
+          claudePico += BigInt(c.pico_dollars);
+          claudeTokens += c.tokens;
+        }
+      }
+    }
+    const total = ['TEAM TOTAL', '', teamTotal.toFixed(3), ...(hasClaude ? [claudeAny ? claudeTokens.toLocaleString('en-US') : 'n/a', claudeAny ? formatDollars(claudePico) : 'n/a', formatDollars(sectionPico) + (sectionPartial ? ` ${LABELS.partial}` : '')] : [])];
+    teamPico += sectionPico;
+    if (sectionPartial) teamPartial = true;
+    sections.push({ intent, people, head, rows, total, teamTotal: teamTotal.toFixed(3), sectionPico, claudeTokens: claudeAny ? claudeTokens : null, sectionPartial });
   }
+  const costText = hasClaude
+    ? `Estimated cost: ${formatDollars(teamPico)} dollars (an estimate${teamPartial ? `, ${LABELS.partial}` : ''}; Kiro credits at each export's credit cost plus Claude Code dollars).`
+    : null;
   const hours = combineHours(byIntent, loaded.rates, noAdjust);
+  hours.costText = costText;
+  hours.usageNotes = hasClaude ? [...usageNotes, DOLLAR_NOTE] : [];
+  hours.hasClaude = hasClaude;
   // The explanation goes with the hours table, so a run with "not available" has none (FR1.2).
   const explanation =
     hours.data.length === 0
@@ -767,6 +916,7 @@ export function runCombine({ startDir, files, ratesFile, noAdjust = false, html,
           rows: hours.data.map((r) => ({ intent: r.intent, person: r.person, scope: r.scope, level: r.level, cocomo: r.cocomo })),
           rates: loaded.rates,
           stageRows: hours.stageRows,
+          claude: hasClaude ? { origin: 'export', asOf: asOfDates.sort().join(', '), source: PRICE_ORIGIN.source, creditCost: localCost, asOfMixed: asOfDates.length > 1 } : null,
         });
   const parts = [sections.map(combineSectionText).join('\n\n'), combineHoursText(hours)];
   const ignoredLines = ignored.map((i) => ({ file: i.file, newer: finalFile(i.lostTo) }));

@@ -1,0 +1,31 @@
+## Review
+
+**Verdict:** READY
+**Reviewer:** aidlc-architecture-reviewer-agent
+**Date:** 2026-12-30T10:38:42Z
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Major | aidlc/spaces/default/intents/261229-claude-code-usage/construction/functional-design/rules.md > BR1.5 (repeated record); functional-spec.md > Assumptions, third bullet | BR1.5 keeps the first line for a repeated session id and message id. The spec says no repeat was seen. On this machine's Claude Code files the opposite holds: of 4238 assistant message ids with usage, 2795 appear more than once, and 196 of those have different output token counts across the repeats (streamed partial lines). Keeping the first line undercounts output tokens, and this breaks the requirement that token counts match exactly (NFR1). The assumption is therefore wrong as written. In the files checked, every repeat stayed inside one session file, so the (session id, message id) key is enough there. | Correct the assumption to say repeats are common and their counts can differ. Decide in BR1.5 which repeat wins (for example the last, or the highest count per kind) and make the rule say so. Add a fixture with differing repeats. State whether a resumed session copied into a second file must count once. | New |
+| R-02 | Major | aidlc/spaces/default/intents/261229-claude-code-usage/construction/functional-design/rules.md > BR2.1 and BR2.2; entities.md > ModelPrice | Prices may have up to 6 decimals per million tokens. Tokens times price divided by 1,000,000 then needs 12 decimal places, but BR2.2 works in whole nano-dollars (9 places). With 4 or more decimals in a price the arithmetic is no longer exact, so "exact" and "nothing is rounded until shown" cannot both hold. Whole nano-dollars also pass 2^53 at about 9 million dollars, so plain JavaScript numbers are unsafe for a summed team total. The conversion of Kiro credits times credit cost into the same unit is not specified. | Either limit price decimals to 3, or use a finer unit (pico-dollars) with BigInt sums. State the unit in which the Kiro dollar part is converted and added to the grand total. | New |
+| R-03 | Minor | aidlc/spaces/default/intents/261229-claude-code-usage/construction/functional-design/rules.md > BR2.3, BR3.9 | This machine's files hold assistant lines with the model `<synthetic>` and all token counts 0 (31 lines). Under BR2.3 these have no price, so they add to `unpriced_records` and mark every figure `partial` for no real reason. | Add a rule that a record with all known token counts 0 is ignored, or that `<synthetic>` is not counted as unpriced. Add it to the fixtures. | New |
+| R-04 | Minor | aidlc/spaces/default/intents/261229-claude-code-usage/construction/functional-design/rules.md > BR1.6; functional-spec.md > State machines | A record with an unknown token kind is priced from the known kinds only, so its dollars are a lower bound. Only the `partial` label for unpriced records reaches totals, and the incomplete count is not tied to any label on dollar figures or in export version 6. | Say how incomplete records show beside dollar figures and whether they set `partial`. Carry the count into the export if it does. | New |
+| R-05 | Minor | aidlc/spaces/default/intents/261229-claude-code-usage/construction/functional-design/rules.md > BR1.2 | "Confirm each kept session by the working folder in its records" does not say whether one record or all records must be inside the project, and a session can change folder. Subagent files below a session folder are not mentioned for the listing. The requirement assumption about symlinks and two spellings of one project has no rule. | Say whether the first record or every record decides, whether subfolders are read, and that the project root and the recorded folder are compared in the same normalised form. | New |
+| R-06 | Minor | aidlc/spaces/default/intents/261229-claude-code-usage/construction/functional-design/rules.md > BR4.3, BR3.3 | A combine input of version 1 to 5 has no recorded credit cost (version 6 adds it at the top), so the cost to use for the grand total and for the dollar sum is undefined. Exports built with different price table dates are summed with no note. | Name the fallback credit cost for older exports, and say whether differing as-of dates show a note in `combine`. | New |
+| R-07 | Minor | aidlc/spaces/default/intents/261229-claude-code-usage/construction/functional-design/rules.md > BR3.7; functional-spec.md > WF1 | FR3.7 asks `calibrate` to use both sources, but no rule or workflow says what `calibrate` does with Claude Code data (the hours calibration reads only time and writes). | State that `calibrate` only uses the shared collection step and the no-data stop, or say what else changes. | New |
+| R-08 | Minor | aidlc/spaces/default/intents/261229-claude-code-usage/construction/functional-design/rules.md > BR6.1 | Tool calls count as writes even if their result was an error, and "lines of the new text" for an edit counts the replacement text, not the net change. The assumption is flagged as unverified, which is honest. | When fixtures exist, say whether failed calls count and whether Edit counts gross or net lines. | New |
+
+### Validation Tool Results
+
+| Tool | Result | Interpretation |
+|---|---|---|
+| traceability coverage (manual check) | All 28 FR leaf IDs (FR1.1 to FR6.2) are in `upstream_ids` and `coverage`, and every target (BR1.1 to BR6.1, including BR3.8 and BR3.9) exists in rules.md. BR7.1 is listed as reverse N/A for NFR6. | Complete and consistent. |
+| Field check on local Claude Code files | Confirmed `message.usage`, message id, timestamp and `<synthetic>` lines. Repeated message ids are common and their output counts differ. | Contradicts the third assumption in the spec (see first finding). |
+
+### Summary
+
+The design is complete against the requirements, fits the existing no-dependency layout, and the export version 6 and older-version handling is compatible. Two points should be settled before approval: the assumption that repeated messages do not occur is wrong on this machine, and "keep the first" would undercount tokens. The nano-dollar unit also cannot hold 6-decimal prices exactly. The other findings are small clarifications.

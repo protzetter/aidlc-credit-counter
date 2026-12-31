@@ -22,6 +22,8 @@ export const SERIES_COLOURS = {
   adjSaved: '#56B4E9',
   elapsed: '#E69F00',
   timeline: '#0072B2',
+  tokens: '#009E73',
+  dollars: '#E69F00',
 };
 
 /**

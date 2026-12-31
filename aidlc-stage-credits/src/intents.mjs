@@ -1,10 +1,12 @@
 // Pure logic for the all-intents report. No file access: the audit texts and the credit records come in.
 import { parseStageWindows, stageIdleMs } from './lib.mjs';
-import { DEFAULT_SCOPE, resolveHours } from './rates.mjs';
+import { DEFAULT_SCOPE, DEFAULT_CREDIT_COST, resolveHours } from './rates.mjs';
 import { applyAdjustments } from './adjust.mjs';
 import { LABELS, hoursText } from './labels.mjs';
 import { allocateCocomo, factorFor } from './cocomo.mjs';
 import { stageCodeLines, stageCodeLinesNet } from './changes.mjs';
+import { addRecord, freshTokens, isPartial, mergeFigures, newFigures } from './claude.mjs';
+import { formatDollars, kiroPico, picoToDollars } from './prices.mjs';
 import { SORT_SCRIPT, escapeHtml, renderPage, renderTable } from './html.mjs';
 import { CHART_CSS, CHART_SCRIPT, SERIES_COLOURS, barChart, timelineChart } from './charts.mjs';
 
@@ -18,10 +20,13 @@ const SUBTOTAL = 'subtotal';
  * intents (the latest-starting one when several match, the later intent when starts are equal),
  * otherwise to "outside any stage" once for the whole project.
  * @param {{intent:string,text:string}[]} audits intents in the order to show
- * @param {{timestamp:number,credits:number}[]} records
- * @returns {{rows:{intent:string,stage:string,credits:number}[],outside:number,total:number}}
+ * @param {{timestamp:number,credits:number}[]} records Kiro credit records
+ * @param {{records:object[], prices:object}|null} [claude] Claude Code records (from `readClaudeUsage`) and the price table; when given,
+ *   each row gets `claude` figures (null when no record falls in it) and the result gets `claude:{outside,total}` and `tools`
+ * @param {{kiro:boolean, claude:boolean}|null} [tools] which tools have data (default: Kiro yes, Claude Code when it has records)
+ * @returns {{rows:{intent:string,stage:string,credits:number,claude?:object|null}[],outside:number,total:number}}
  */
-export function attributeIntents(audits, records) {
+export function attributeIntents(audits, records, claude = null, tools = null) {
   const rows = [];
   const rowOf = new Map();
   const windows = [];
@@ -30,6 +35,7 @@ export function attributeIntents(audits, records) {
       const key = JSON.stringify([a.intent, w.stage]);
       if (!rowOf.has(key)) {
         const row = { intent: a.intent, stage: w.stage, credits: 0 };
+        if (claude) row.claude = null;
         rowOf.set(key, row);
         rows.push(row);
       }
@@ -47,7 +53,31 @@ export function attributeIntents(audits, records) {
     if (hit) hit.row.credits += r.credits;
     else outside += r.credits;
   }
-  return { rows, outside, total };
+  if (!claude) return { rows, outside, total };
+  // Claude Code records go to the same windows by the same rule, independently of Kiro (BR1.4).
+  let outsideFig = null;
+  const all = newFigures();
+  for (const r of claude.records) {
+    let hit = null;
+    for (const w of windows) {
+      if (r.time >= w.start && r.time < w.end && (!hit || w.start >= hit.start)) hit = w;
+    }
+    addRecord(all, r, claude.prices);
+    if (hit) {
+      hit.row.claude ??= newFigures();
+      addRecord(hit.row.claude, r, claude.prices);
+    } else {
+      outsideFig ??= newFigures();
+      addRecord(outsideFig, r, claude.prices);
+    }
+  }
+  return {
+    rows,
+    outside,
+    total,
+    claude: { outside: outsideFig, total: all },
+    tools: tools ?? { kiro: true, claude: claude.records.length > 0 },
+  };
 }
 
 const HOUR_MS = 3600000;
@@ -153,6 +183,81 @@ export function computeHours(audits, scopes, rates, complexity, cocomo) {
 
 const h2 = (n) => n.toFixed(2);
 
+const plainCount = (n, word) => `${n} ${word}`;
+
+/** The said-once note under every table with dollar figures (BR2.4). */
+export const DOLLAR_NOTE = 'Dollar figures are estimates, rounded to the cent when shown; shown parts may not add exactly to a shown total.';
+
+/** Claude Code tokens of a figure without the cache reads, with thousands separators, or `n/a` when the tool has no record there (BR3.5). */
+export function tokensText(fig) {
+  return fig ? freshTokens(fig).toLocaleString('en-US') : 'n/a';
+}
+
+/** The count words that go beside a partial dollar figure. */
+export function partialNotes(fig) {
+  const parts = [];
+  if (fig.unpriced > 0) parts.push(plainCount(fig.unpriced, fig.unpriced === 1 ? 'record without a price' : 'records without a price'));
+  if (fig.incomplete > 0) parts.push(plainCount(fig.incomplete, 'incomplete'));
+  return parts;
+}
+
+/**
+ * Claude Code dollars of a figure: `n/a` with no record, `no price` when every record lacks a price,
+ * else the dollars, with `partial` and the counts when some records are left out (BR2.3, BR3.5, BR3.9).
+ */
+export function dollarsText(fig) {
+  if (!fig) return 'n/a';
+  if (fig.records > 0 && fig.unpriced === fig.records) return `${LABELS.noPrice} (${fig.unpriced} record${fig.unpriced === 1 ? '' : 's'})`;
+  const notes = partialNotes(fig);
+  return formatDollars(fig.pico) + (notes.length > 0 ? ` ${LABELS.partial} (${notes.join(', ')})` : '');
+}
+
+/** Total dollars of Kiro credits and a Claude Code figure; marked partial when the Claude Code part is. */
+export function totalDollarsText(credits, fig, creditCost) {
+  return formatDollars(kiroPico(credits, creditCost) + (fig ? fig.pico : 0n)) + (isPartial(fig) ? ` ${LABELS.partial}` : '');
+}
+
+/**
+ * The line under the hours headline: the estimated cost and its two parts (BR3.3). `kiro` and `claude`
+ * say which tools have data; `claudeFigure` is the whole project's Claude Code figures (or null).
+ */
+export function costLine(totals, creditCost = DEFAULT_CREDIT_COST) {
+  const tools = totals.tools ?? { kiro: true, claude: false };
+  const fig = totals.claude && totals.claude.total.records > 0 ? totals.claude.total : null;
+  const total = kiroPico(totals.total, creditCost) + (fig ? fig.pico : 0n);
+  const parts = [];
+  if (tools.kiro) parts.push(`Kiro ${totals.total.toFixed(3)} credits at ${creditCost} each = ${formatDollars(kiroPico(totals.total, creditCost))}`);
+  if (tools.claude && fig) parts.push(`Claude Code ${formatDollars(fig.pico)}${isPartial(fig) ? ` ${LABELS.partial} (${partialNotes(fig).join(', ')})` : ''}`);
+  return `Estimated cost: ${formatDollars(total)} dollars (an estimate${isPartial(fig) ? `, ${LABELS.partial}` : ''}; ${parts.join(' plus ')}).`;
+}
+
+/** Plain dollars number of pico-dollars, for chart values. */
+export const dollarsValue = picoToDollars;
+
+/**
+ * The one-intent table of `export`: stage, then the usage columns of the tools present, the outside line
+ * and the TOTAL. `totals` is the result of `attribute(windows, records, claude)` plus `tools`.
+ */
+export function formatStageUsage(totals, { creditCost = DEFAULT_CREDIT_COST } = {}) {
+  const tools = totals.tools ?? { kiro: true, claude: false };
+  const head = ['stage', ...(tools.kiro ? [LABELS.kiroCredits] : []), ...(tools.claude ? [LABELS.claudeTokens, LABELS.claudeDollars] : []), LABELS.totalDollars];
+  const cellsOf = (credits, fig) => [
+    ...(tools.kiro ? [credits.toFixed(3)] : []),
+    ...(tools.claude ? [tokensText(fig), dollarsText(fig)] : []),
+    totalDollarsText(credits, fig, creditCost),
+  ];
+  const all = totals.claude && totals.claude.total.records > 0 ? totals.claude.total : null;
+  const rows = [
+    ...totals.stages.map((s) => [s.stage, ...cellsOf(s.credits, s.claude ?? null)]),
+    ['outside a stage', ...cellsOf(totals.outside, totals.claude?.outside ?? null)],
+  ];
+  const total = ['TOTAL', ...cellsOf(totals.total, all)];
+  const w = head.map((t, i) => Math.max(t.length, ...[...rows, total].map((r) => r[i].length)));
+  const line = (r) => r.map((c, i) => (i === 0 ? c.padEnd(w[i]) : c.padStart(w[i]))).join('  ').trimEnd();
+  const rule = line(w.map((n) => '-'.repeat(n)));
+  return [line(head), rule, ...rows.map(line), rule, line(total), DOLLAR_NOTE].join('\n');
+}
+
 /** The headline line: overall estimated hours saved, with a note when stages had no rate. */
 export function hoursHeadline(total) {
   let s = `Estimated hours saved: ${hoursText(total.saved)} (manual ${hoursText(total.manual)} minus actual ${hoursText(total.actual)}; an estimate).`;
@@ -174,15 +279,24 @@ export function hoursHeadline(total) {
  * columns), `body` (rows `{intent, stage, cells, kind?}`; `null` is a rule line in the text; `kind` is
  * `subtotal` or `total`) and `footnote` (the limited-multiplier note, or null).
  */
-export function reportModel(totals, rawHours) {
+export function reportModel(totals, rawHours, { creditCost = DEFAULT_CREDIT_COST } = {}) {
   const hours = typeof rawHours.total.adjManual === 'number' ? rawHours : applyAdjustments(rawHours, null);
   const key = (i, s) => JSON.stringify([i, s]);
   const byKey = new Map(hours.rows.map((r) => [key(r.intent, r.stage), r]));
   const manualText = (r) => (r.noRate ? `${h2(r.manual)} no rate` : h2(r.manual));
   const adjText = (h) => h2(h.adjManual) + (h.clamped ? '*' : '');
   const cocomoText = (h) => (typeof h.cocomo === 'number' ? h2(h.cocomo) : 'n/a');
+  // The usage columns: Kiro credits when Kiro has data, Claude Code tokens and dollars when Claude Code
+  // has data, and the total dollars always (BR3.1, BR3.4).
+  const tools = totals.tools ?? { kiro: true, claude: false };
+  const usageHead = [...(tools.kiro ? [LABELS.kiroCredits] : []), ...(tools.claude ? [LABELS.claudeTokens, LABELS.claudeDollars] : []), LABELS.totalDollars];
+  const usageCells = (credits, fig) => [
+    ...(tools.kiro ? [credits.toFixed(3)] : []),
+    ...(tools.claude ? [tokensText(fig), dollarsText(fig)] : []),
+    totalDollarsText(credits, fig, creditCost),
+  ];
   const cells = (r) => [
-    r.credits.toFixed(3),
+    ...usageCells(r.credits, r.claude ?? null),
     r.h ? manualText(r.h) : '',
     r.h ? h2(r.h.actual) : '',
     r.h ? h2(r.h.saved) : '',
@@ -205,19 +319,22 @@ export function reportModel(totals, rawHours) {
   };
   const cocomoCell = (c) => (c.n > 0 ? h2(c.sum) : 'n/a');
   const body = [];
-  const addGroupTotal = (label, credits, m, a, s, am, c, as) => ({
+  const addGroupTotal = (label, usage, m, a, s, am, c, as) => ({
     intent: '',
     stage: label,
     kind: label === SUBTOTAL ? 'subtotal' : 'total',
-    cells: [credits.toFixed(3), h2(m), h2(a), h2(s), h2(am), c, h2(as)],
+    cells: [...usage, h2(m), h2(a), h2(s), h2(am), c, h2(as)],
   });
   const summary = [];
   for (const g of groups) {
     g.rows.forEach((r, i) => body.push({ intent: i === 0 ? g.label : '', stage: r.stage, cells: cells(r) }));
     const gc = cocomoOf(g.rows);
+    const credits = g.rows.reduce((s, r) => s + r.credits, 0);
+    const claudeFig = totals.claude ? g.rows.reduce((f, r) => mergeFigures(f, r.claude), newFigures()) : null;
+    const claudeHere = claudeFig && claudeFig.records > 0 ? claudeFig : null;
     const subtotal = addGroupTotal(
       SUBTOTAL,
-      g.rows.reduce((s, r) => s + r.credits, 0),
+      usageCells(credits, claudeHere),
       sum(g.rows, (x) => x.manual),
       sum(g.rows, (x) => x.actual),
       sum(g.rows, (x) => x.saved),
@@ -231,30 +348,35 @@ export function reportModel(totals, rawHours) {
       intent: g.intent,
       label: g.label,
       cells: subtotal.cells,
-      credits: g.rows.reduce((s, r) => s + r.credits, 0),
+      credits,
+      claude: claudeHere,
+      totalPico: kiroPico(credits, creditCost) + (claudeHere ? claudeHere.pico : 0n),
       manual: sum(g.rows, (x) => x.manual),
       actual: sum(g.rows, (x) => x.actual),
       saved: sum(g.rows, (x) => x.saved),
       adjManual: sum(g.rows, (x) => x.adjManual),
       cocomo: gc.n > 0 ? gc.sum : null,
       adjSaved: sum(g.rows, (x) => x.adjSaved),
-      stages: g.rows.map((r) => ({ stage: r.stage, credits: r.credits })),
+      stages: g.rows.map((r) => ({ stage: r.stage, credits: r.credits, claude: r.claude ?? null })),
     });
   }
   const all = cocomoOf(groups.flatMap((g) => g.rows));
-  const outsideRow = { intent: '', stage: OUTSIDE_ANY, cells: [totals.outside.toFixed(3), '', '', '', '', '', ''] };
-  const totalRow = addGroupTotal('TOTAL', totals.total, hours.total.manual, hours.total.actual, hours.total.saved, hours.total.adjManual, cocomoCell(all), hours.total.adjSaved);
+  const outsideClaude = totals.claude?.outside ?? null;
+  const totalClaude = totals.claude && totals.claude.total.records > 0 ? totals.claude.total : null;
+  const outsideRow = { intent: '', stage: OUTSIDE_ANY, cells: [...usageCells(totals.outside, outsideClaude), '', '', '', '', '', ''] };
+  const totalRow = addGroupTotal('TOTAL', usageCells(totals.total, totalClaude), hours.total.manual, hours.total.actual, hours.total.saved, hours.total.adjManual, cocomoCell(all), hours.total.adjSaved);
   body.push(outsideRow, null);
   body.push(totalRow);
-  const head = ['credits', LABELS.manual, LABELS.actual, LABELS.saved, LABELS.adjManual, LABELS.cocomo, LABELS.adjSaved];
+  const head = [...usageHead, LABELS.manual, LABELS.actual, LABELS.saved, LABELS.adjManual, LABELS.cocomo, LABELS.adjSaved];
   const footnote = hours.total.clampedCount > 0 ? '* multiplier limited to the 0.25 to 4.0 range.' : null;
   // `data` holds the plain numbers the page's charts and summary table are drawn from (FR1.1, FR2).
-  const data = { intents: summary, outside: totals.outside, outsideRow, totalRow };
-  return { head, body, footnote, data };
+  const totalPico = kiroPico(totals.total, creditCost) + (totalClaude ? totalClaude.pico : 0n);
+  const data = { intents: summary, outside: totals.outside, outsideRow, totalRow, tools, usageCount: usageHead.length, creditCost, claudeTotal: totalClaude, totalPico };
+  return { head, body, footnote, notes: [DOLLAR_NOTE], data };
 }
 
-function formatWithHours(totals, rawHours) {
-  const { head, body, footnote } = reportModel(totals, rawHours);
+function formatWithHours(totals, rawHours, opts) {
+  const { head, body, footnote, notes } = reportModel(totals, rawHours, opts);
   const rows = body.filter(Boolean);
   const w1 = Math.max('intent'.length, ...rows.map((r) => r.intent.length));
   const w2 = Math.max('stage'.length, OUTSIDE_ANY.length, SUBTOTAL.length, 'TOTAL'.length, ...totals.rows.map((r) => r.stage.length));
@@ -264,6 +386,7 @@ function formatWithHours(totals, rawHours) {
   const out = [line('intent', 'stage', head), rule];
   for (const r of body) out.push(r === null ? rule : line(r.intent, r.stage, r.cells));
   if (footnote) out.push(footnote);
+  for (const n of notes) out.push(n);
   return out.join('\n');
 }
 
@@ -285,23 +408,26 @@ const FIGURES_CSS = [
  * @param {{head:string[], body:(object|null)[], footnote:string|null, data:object}} model
  * @param {{headline:string, summary:string, windows?:Map<string,{stage:string,start:number,end:number}[]>}} lines
  */
-export function reportHtml(model, { headline, summary, windows = new Map(), explanation = '' }) {
+export function reportHtml(model, { headline, cost = '', summary, windows = new Map(), explanation = '' }) {
   const d = model.data;
+  const u = d.usageCount;
   let n = 0;
   const id = () => `chart-${++n}`;
   // Adjusted columns that repeat the plain ones (no adjustment applied) are left out; the page says so.
   const rowsCells = [...d.intents.map((g) => g.cells), d.totalRow.cells];
-  const dupAdj = rowsCells.every((c) => c[1] === c[4] && c[3] === c[6]);
-  const keep = dupAdj ? [0, 1, 2, 3, 5] : [0, 1, 2, 3, 4, 5, 6]; // indexes into the seven figure cells
+  const dupAdj = rowsCells.every((c) => c[u] === c[u + 3] && c[u + 2] === c[u + 5]);
+  // indexes into the cells: the usage columns, then manual, actual, saved, adjusted manual, COCOMO, adjusted saved
+  const usageIdx = Array.from({ length: u }, (_, i) => i);
+  const keep = dupAdj ? [...usageIdx, u, u + 1, u + 2, u + 4] : [...usageIdx, u, u + 1, u + 2, u + 3, u + 4, u + 5];
   const pick = (cells) => keep.map((k) => cells[k]);
   const headCells = ['intent', ...keep.map((k) => model.head[k])];
   const tcol = (k) => keep.indexOf(k) + 1; // table column of figure k
   const colClass = headCells.map(() => '');
-  colClass[tcol(3)] = 'key';
-  if (!dupAdj) colClass[tcol(6)] = 'key';
-  colClass[tcol(5)] = 'ref';
+  colClass[tcol(u + 2)] = 'key';
+  if (!dupAdj) colClass[tcol(u + 5)] = 'key';
+  colClass[tcol(u + 4)] = 'ref';
   const table = renderTable({
-    caption: 'Credits and estimated hours per intent',
+    caption: 'Usage and estimated hours per intent',
     head: headCells,
     rows: [
       ...d.intents.map((g, i) => ({ cells: [g.label, ...pick(g.cells)], href: `#intent-${i + 1}` })),
@@ -311,39 +437,72 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
     numeric: [false, ...keep.map(() => true)],
     rowHeaders: 1,
     colClass,
-    negCols: dupAdj ? [tcol(3)] : [tcol(3), tcol(6)],
+    negCols: dupAdj ? [tcol(u + 2)] : [tcol(u + 2), tcol(u + 5)],
     sortable: true,
   });
-  const anyNeg = rowsCells.some((c) => /^-\d/.test(c[3]) || /^-\d/.test(c[6]));
+  const anyNeg = rowsCells.some((c) => /^-\d/.test(c[u + 2]) || /^-\d/.test(c[u + 5]));
   const tableNotes = [
     ...(dupAdj ? ['Adjusted hours equal the plain ones here, so the adjusted columns are left out.'] : []),
     ...(anyNeg ? ['\u25BC marks hours saved below zero: the work took longer than the manual estimate.'] : []),
     `${LABELS.cocomo} is a reference figure, shown in grey. Select a column heading to sort by it.`,
+    ...(model.notes ?? []),
   ];
   const labels = d.intents.map((g) => g.label);
   const C = SERIES_COLOURS;
-  const [, , , savedCell, , , adjSavedCell] = d.totalRow.cells;
+  const savedCell = d.totalRow.cells[u + 2];
+  const adjSavedCell = d.totalRow.cells[u + 5];
   const fig = (value, unit, label) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}<small> ${escapeHtml(unit)}</small></dd></div>`;
   const figures = [
     '<dl class="figures">',
     fig(savedCell, LABELS.hours, 'Estimated hours saved'),
     ...(dupAdj ? [] : [fig(adjSavedCell, LABELS.hours, 'Adjusted hours saved')]),
-    fig(d.totalRow.cells[0], 'credits', 'Credits used'),
+    ...(d.tools.kiro ? [fig(d.totalRow.cells[0], 'credits', 'Kiro credits used')] : []),
+    ...(d.tools.claude ? [fig(tokensText(d.claudeTotal), 'tokens', 'Claude Code tokens')] : []),
+    fig(formatDollars(d.totalPico), 'dollars (est.)', 'Estimated cost'),
     '</dl>',
   ].join('\n');
+  const usageCharts = [];
+  if (d.tools.kiro) {
+    usageCharts.push(
+      barChart({
+        id: id(),
+        title: 'Kiro credits per intent',
+        categories: [...labels, OUTSIDE_ANY],
+        series: [{ key: 'credits', label: 'credits', colour: C.credits, values: [...d.intents.map((g) => g.credits), d.outside] }],
+        unit: 'credits',
+        decimals: 3,
+      }),
+    );
+  }
+  if (d.tools.claude) {
+    usageCharts.push(
+      barChart({
+        id: id(),
+        title: 'Claude Code tokens per intent',
+        categories: labels,
+        series: [{ key: 'tokens', label: 'tokens', colour: C.tokens, values: d.intents.map((g) => (g.claude ? freshTokens(g.claude) : null)) }],
+        unit: 'tokens',
+        decimals: 0,
+        missingNote: true,
+      }),
+    );
+  }
+  usageCharts.push(
+    barChart({
+      id: id(),
+      title: 'Estimated dollars per intent (est.)',
+      categories: labels,
+      series: [{ key: 'dollars', label: 'dollars (est.)', colour: C.dollars, values: d.intents.map((g) => picoToDollars(g.totalPico)) }],
+      unit: 'dollars (est.)',
+      decimals: 2,
+    }),
+  );
   const sections = [
     figures,
     table,
     ...tableNotes.map((t) => `<p class="note">${escapeHtml(t)}</p>`),
-    '<h2 id="credits">Credits</h2>',
-    barChart({
-      id: id(),
-      title: 'Credits per intent',
-      categories: [...labels, OUTSIDE_ANY],
-      series: [{ key: 'credits', label: 'credits', colour: C.credits, values: [...d.intents.map((g) => g.credits), d.outside] }],
-      unit: 'credits',
-      decimals: 3,
-    }),
+    '<h2 id="credits">Usage</h2>',
+    ...usageCharts,
     '<h2 id="hours">Estimated hours</h2>',
     barChart({
       id: id(),
@@ -384,7 +543,22 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
           decimals: 3,
         }),
       );
-    } else parts.push('<p class="note">No stage of this intent has credits.</p>');
+    } else if (d.tools.kiro) parts.push('<p class="note">No stage of this intent has credits.</p>');
+    if (d.tools.claude) {
+      const tokened = g.stages.filter((s) => s.claude && freshTokens(s.claude) > 0);
+      if (tokened.length > 0) {
+        parts.push(
+          barChart({
+            id: id(),
+            title: `Claude Code tokens per stage: ${g.intent}`,
+            categories: tokened.map((s) => s.stage),
+            series: [{ key: 'tokens', label: 'tokens', colour: C.tokens, values: tokened.map((s) => freshTokens(s.claude)) }],
+            unit: 'tokens',
+            decimals: 0,
+          }),
+        );
+      } else parts.push('<p class="note">No stage of this intent has Claude Code tokens.</p>');
+    }
     const ws = windows.get(g.intent) ?? [];
     const order = [];
     for (const w of ws) if (!order.includes(w.stage)) order.push(w.stage);
@@ -403,10 +577,10 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
   if (explanation) sections.push('<span id="explanation"></span>', explanation);
   return renderPage({
     title: 'Stage credits report',
-    headline: [headline, summary],
+    headline: [headline, ...(cost ? [cost] : []), summary],
     sections,
     notes: model.footnote ? [model.footnote] : [],
-    nav: '<nav class="sections" aria-label="Report sections"><a href="#credits">Credits</a><a href="#hours">Estimated hours</a><a href="#per-intent">Per intent</a>' + (explanation ? '<a href="#explanation">How the hours are worked out</a>' : '') + '</nav>',
+    nav: '<nav class="sections" aria-label="Report sections"><a href="#credits">Usage</a><a href="#hours">Estimated hours</a><a href="#per-intent">Per intent</a>' + (explanation ? '<a href="#explanation">How the hours are worked out</a>' : '') + '</nav>',
     css: `${CHART_CSS}\n${FIGURES_CSS}`,
     script: `${CHART_SCRIPT}\n${SORT_SCRIPT}`,
   });
@@ -417,8 +591,8 @@ export function reportHtml(model, { headline, summary, windows = new Map(), expl
  * With `hours` (from `computeHours`) the manual, actual and saved hour columns are added, with a
  * subtotal per intent and a total; the caller prints `hoursHeadline` above the table.
  */
-export function formatIntentsReport(totals, hours) {
-  if (hours) return formatWithHours(totals, hours);
+export function formatIntentsReport(totals, hours, opts) {
+  if (hours) return formatWithHours(totals, hours, opts);
   const w1 = Math.max('intent'.length, ...totals.rows.map((r) => r.intent.length));
   const w2 = Math.max(
     'stage'.length,

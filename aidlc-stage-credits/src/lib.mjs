@@ -1,4 +1,5 @@
 // Pure logic for per-stage Kiro credit reporting. No file or network access.
+import { addRecord, newFigures } from './claude.mjs';
 
 export const OUTSIDE = 'outside a stage';
 
@@ -118,9 +119,12 @@ export function selectSessions(sessions, projectPath) {
 /**
  * Add credits per stage; a record goes to the window with start <= t < end
  * (the latest-starting one if several match), otherwise to "outside".
+ * With `claude` (`{records, prices}`, Claude Code records from `readClaudeUsage`) each stage also gets
+ * `claude` figures (null when no record falls in it) and the result gets `claude: {outside, total}`;
+ * both tools use the same windows (BR1.4).
  * @returns {{stages:{stage:string,credits:number}[],outside:number,total:number}}
  */
-export function attribute(windows, records) {
+export function attribute(windows, records, claude = null) {
   const byStage = new Map();
   for (const w of windows) if (!byStage.has(w.stage)) byStage.set(w.stage, 0);
   let outside = 0;
@@ -135,7 +139,26 @@ export function attribute(windows, records) {
     else outside += r.credits;
   }
   const stages = [...byStage].map(([stage, credits]) => ({ stage, credits }));
-  return { stages, outside, total };
+  if (!claude) return { stages, outside, total };
+  const figs = new Map();
+  let outsideFig = null;
+  const all = newFigures();
+  for (const r of claude.records) {
+    let hit = null;
+    for (const w of windows) {
+      if (r.time >= w.start && r.time < w.end && (!hit || w.start >= hit.start)) hit = w;
+    }
+    addRecord(all, r, claude.prices);
+    if (hit) {
+      if (!figs.has(hit.stage)) figs.set(hit.stage, newFigures());
+      addRecord(figs.get(hit.stage), r, claude.prices);
+    } else {
+      outsideFig ??= newFigures();
+      addRecord(outsideFig, r, claude.prices);
+    }
+  }
+  for (const s of stages) s.claude = figs.get(s.stage) ?? null;
+  return { stages, outside, total, claude: { outside: outsideFig, total: all } };
 }
 
 /** Plain text table: stage, credits (3 decimals), then outside and total lines. */

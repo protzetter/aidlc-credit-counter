@@ -49,12 +49,13 @@ function fixture({ writes = true, scopes = true } = {}) {
 const FACTOR_POC = 2 / cocomoHours(100);
 const FACTOR_EXPRESS = 5 / cocomoHours(300);
 const run = (f, extra = {}) => runCalibrate({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'rates.json', ...extra });
-// manual h and cocomo h of every intent subtotal row of a report, by intent order
+// manual h and cocomo h of every intent subtotal row of a report, by intent order. The total dollars
+// column (BR3.1), second after the Kiro credits, is left out so the figure columns keep their places.
 function subtotals(text) {
   return text
     .split('\n')
     .filter((l) => /^\s+subtotal\s/.test(l))
-    .map((l) => l.trim().split(/\s+/).slice(1).map((c) => (c === 'n/a' ? null : Number(c))));
+    .map((l) => l.trim().split(/\s+/).slice(1).filter((_, i) => i !== 1).map((c) => (c === 'n/a' ? null : Number(c))));
 }
 
 test('FR3.1/FR3.2: one factor per scope = sum manual / sum uncalibrated cocomo; lines per hour; few-intents note', () => {

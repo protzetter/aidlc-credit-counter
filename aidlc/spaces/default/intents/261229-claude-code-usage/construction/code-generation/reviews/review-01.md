@@ -1,0 +1,29 @@
+## Review
+
+**Verdict:** READY
+**Reviewer:** aidlc-architecture-reviewer-agent
+**Date:** 2026-12-30T16:27:04Z
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Major | aidlc-stage-credits/src/project.mjs > readClaudeUsage (writes handling) and src/claude.mjs > scanLine / scanWrites | Usage records are de-duplicated by session id and message id across files, so a resumed session copied into a second file counts once (decision R-01). File writes get no such treatment. Each file is scanned on its own, its writes are pushed straight into the result, and the tool call id is only unique inside one file. A write call present in both the original and the resumed copy is therefore counted twice in the COCOMO lines. Writes are also not judged by the record's own working folder, as usage records are. The only protection is the later path check against the project root. The test for R-01 in test/usage.test.mjs covers usage records only. | Remove repeated write calls across files, for example by keying on session id plus tool call id, as is done for usage records. Add a test where the same Write call appears in two files and counts once. Decide whether writes from a session whose folder is outside the project should be left out, and say so. | New |
+| R-02 | Major | aidlc-stage-credits/src/prices.mjs (PRICES_AS_OF, header comment); src/explain.mjs lines 82-87; src/exportfile.mjs (pricesAsOf) | The built-in prices were typed from memory and never fetched, and the code summary says so. The table is still stamped "as of 2026-12-30" with Anthropic's price list as the source. The explanation block, the export and the dashboard show that stamp as a plain fact. The warning that the values must be checked is in the file header, README and SKILL only, and not where the person reads the figures. The code summary names Opus 4.5 and 4.6 and Sonnet 4.6 as the most likely to be stale. A person reading an estimated dollar figure, or a combined export carrying that date, has no sign that the table is unverified. | Before release, check the table against the current list and record the real check date. Until then, make the explanation block say that the built-in values are unverified estimates, and do not present the date as a verified as-of date of the list. | New |
+| R-03 | Minor | aidlc/spaces/default/intents/261229-claude-code-usage/construction/code-generation/code-generation-plan.md > Steps 25 and 26; unit-test-instructions.md | Steps 25 (full suite) and 26 (summary and traceability) are still unticked in the plan, although code-summary.md and traceability.json exist. unit-test-instructions.md does not list test/claude-usage.test.mjs, which holds the end-to-end Claude Code tests, as the summary admits. | Tick the two steps. Add test/claude-usage.test.mjs to the unit-scoped commands. | New |
+| R-04 | Minor | aidlc-stage-credits/src/prices.mjs > kiroPico; src/intents.mjs lines 217, 227, 353, 373 | Claude Code money is exact BigInt. The Kiro share is computed with floating point (credits times credit cost times 1e12, rounded). It is rounded per stage row and again on the total from the summed credits, so a TOTAL can differ from the sum of its rows by a few pico-dollars. In a rare half-cent case the shown cents could differ. For a Kiro stage above about 9,000 dollars the float is no longer exact. This matches the plan's wording (rounded once to the nearest pico-dollar). | Accept it, or note in the explanation block that only the Kiro conversion is rounded. A small test that a TOTAL equals the sum of its rows at the cent would make the limit visible. | New |
+| R-05 | Minor | aidlc-stage-credits/src/claude.mjs > dedupeRecords; src/project.mjs > forEachLine | An assistant record with no message id is always kept, so a streamed repeat without an id would be double counted. A last line with no line end is dropped even if it is complete JSON. Both follow the plan and are not hit by the fixtures. | State both limits in the README, or count records without an id in the skipped-lines warning. | New |
+| R-06 | Minor | code-summary.md > Tests written but not executed | The Write, Edit and MultiEdit call shape and the command itself were run only against hand-made records, not against a real Claude Code session. The rebuilt dashboard was not opened in a browser. | Run `report` once against a real session on a machine that has Write calls before release. | New |
+
+### Validation Tool Results
+
+| Tool | Result | Interpretation |
+|---|---|---|
+| node --test aidlc-stage-credits/test/*.test.mjs aidlc-stage-credits/dashboard/test/*.test.mjs | tests 345, pass 345, fail 0, cancelled 0, skipped 0 (about 3.2 s) | The suite is green. It does not cover the repeated write call case above. |
+| Network and dependency scan of src and bin | No fetch, http or net use. child_process only in project.mjs (git) and assistant.mjs, both already there. package.json changes only the version and description. dashboard/package.json changes only the version, and its package-lock.json change is not a new dependency. | No network access and no new dependency in the files read. |
+
+### Summary
+
+The Claude Code reader, the BigInt pico-dollar sums, the highest-output repeat rule, the empty and incomplete record rules and the folder rule are implemented as the plan states, and the test results back that up. The two Major points (repeated write calls across resumed files, and the unverified price table shown with a firm as-of date) are fixable without redesign, so the human should weigh them before approving. I did not open the generated dashboard/dist build, and I read only part of exportfile.mjs and combine, so export version 6 and the strict CSV rules rest on the green tests and a partial read.

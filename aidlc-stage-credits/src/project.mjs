@@ -1,12 +1,14 @@
 // Data access: find the AI-DLC project, its active space and intent, the audit text and the Kiro sessions.
 // Reads the project's files. Every function takes its folders as input (no use of the real home folder
 // here). The one writer is `writeAdjustments`, used by the `adjust` command only.
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { StringDecoder } from 'node:string_decoder';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { PROJECT_ADJUST_FILE, parseAdjustments } from './adjust.mjs';
 import { GIT_LOG_MARK, parseFileWrites, parseGitLog } from './changes.mjs';
 import { parseCreditRecords, selectSessions } from './lib.mjs';
+import { createScan, dedupeRecords, insideProject, isEmptyRecord, scanLine, scanWrites } from './claude.mjs';
 import { DEFAULT_SCOPE } from './rates.mjs';
 
 /** Name of the space used when `aidlc/active-space` is missing or blank. */
@@ -223,6 +225,110 @@ export function readCreditRecords(sessions) {
     }
   }
   return records;
+}
+
+/** The folder name Claude Code gives a project: every character that is not a letter or digit becomes a dash. */
+export const claudeFolderName = (projectRoot) => String(projectRoot).replace(/[^A-Za-z0-9]/g, '-');
+
+const CLAUDE_MAX_DEPTH = 3;
+
+function listJsonl(dir, depth, out) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const e of entries) {
+    const p = join(dir, e.name);
+    if (e.isFile() && e.name.endsWith('.jsonl')) out.push(p);
+    else if (e.isDirectory() && depth < CLAUDE_MAX_DEPTH) listJsonl(p, depth + 1, out);
+  }
+}
+
+/**
+ * Claude Code session files that may belong to the project (BR1.2): every `.jsonl` file, to a depth of
+ * 3 folders (subagent files sit deeper than the session file), in the subfolders of `claudeRoot` whose
+ * name starts with the project root written the way Claude Code names its folders. Each record is judged
+ * again by its own working folder in `readClaudeUsage`. Sorted, so a run is repeatable.
+ * @returns {string[]}
+ */
+export function findClaudeSessions(claudeRoot, projectRoot) {
+  const prefix = claudeFolderName(projectRoot.replace(/[\\/]+$/, ''));
+  let entries;
+  try {
+    entries = readdirSync(claudeRoot, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const files = [];
+  for (const e of entries) {
+    if (e.isDirectory() && e.name.startsWith(prefix)) listJsonl(join(claudeRoot, e.name), 0, files);
+  }
+  return files.sort();
+}
+
+const CHUNK = 1 << 20;
+
+/**
+ * Read a file line by line without holding it whole: `onLine(line)` for every line that ends in a line
+ * end. A last line with no line end is still being written and is not passed on (BR1.5).
+ * @returns {{unfinished:boolean}}
+ */
+export function forEachLine(file, onLine) {
+  const fd = openSync(file, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(CHUNK);
+    const decoder = new StringDecoder('utf8');
+    let rest = '';
+    for (;;) {
+      const n = readSync(fd, buf, 0, CHUNK, null);
+      if (n === 0) break;
+      rest += decoder.write(buf.subarray(0, n));
+      let at;
+      let from = 0;
+      while ((at = rest.indexOf('\n', from)) !== -1) {
+        onLine(rest.slice(from, at));
+        from = at + 1;
+      }
+      rest = rest.slice(from);
+    }
+    return { unfinished: (rest + decoder.end()).trim() !== '' };
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * Claude Code usage and file writes of the project from the given session files. Each file is read as a
+ * stream; a file that cannot be read is skipped and counted; a line that is not valid JSON is skipped and
+ * counted. A record counts when its own working folder is the project root or inside it; a record that is
+ * repeated (same session id and message id) counts once (the highest output wins).
+ * @param {string[]} files from `findClaudeSessions`
+ * @param {string} projectRoot
+ * @returns {{records:object[], writes:object[], skippedFiles:number, skippedLines:number, firstUnreadable:string|null}}
+ */
+export function readClaudeUsage(files, projectRoot) {
+  const all = [];
+  const writes = [];
+  let skippedFiles = 0;
+  let skippedLines = 0;
+  let firstUnreadable = null;
+  for (const f of files) {
+    const scan = createScan();
+    try {
+      forEachLine(f, (line) => scanLine(scan, line));
+    } catch {
+      skippedFiles++;
+      if (firstUnreadable === null) firstUnreadable = f;
+      continue;
+    }
+    skippedLines += scan.badLines;
+    for (const r of scan.records) all.push(r);
+    for (const w of scanWrites(scan)) writes.push(w);
+  }
+  const records = dedupeRecords(all.filter((r) => !isEmptyRecord(r) && insideProject(r.cwd, projectRoot))).sort((a, b) => a.time - b.time);
+  return { records, writes: writes.sort((a, b) => a.timestamp - b.timestamp), skippedFiles, skippedLines, firstUnreadable };
 }
 
 /**

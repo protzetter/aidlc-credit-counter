@@ -18,6 +18,35 @@ const BLOCK = `\n\n${TITLE}:\n`;
 const H = EXPLAIN_HEADINGS;
 
 // ---- pure model, text and page ----
+test('BR5.3: the part on the Claude Code figures is added after the five parts only when Claude Code data exists', () => {
+  const claude = { origin: 'built-in', asOf: '2026-12-30', source: 'a price list', creditCost: 0.02 };
+  const without = explainModel({ kind: 'report', hoursSource: { kind: 'built-in', builtInHours: true }, limits: DEFAULT_LIMITS, cocomo: DEFAULT_COCOMO, adjustments: 'none', rows: [reportRow()], stageRows: [stageRow()] });
+  const withIt = explainModel({ kind: 'report', hoursSource: { kind: 'built-in', builtInHours: true }, limits: DEFAULT_LIMITS, cocomo: DEFAULT_COCOMO, adjustments: 'none', rows: [reportRow()], stageRows: [stageRow()], claude });
+  assert.equal(without.claude, null);
+  assert.doesNotMatch(explainText(without), /About the Claude Code figures/);
+  assert.doesNotMatch(explainHtml(without), /About the Claude Code figures/);
+  const text = explainText(withIt);
+  assert.ok(text.indexOf(`${H.inputs}:`) < text.indexOf(`${H.claude}:`), 'the new part comes last');
+  assert.match(text, /built-in table \(a price list\), as of 2026-12-30/);
+  assert.match(text, /no price: a model that matches no prefix keeps its tokens/);
+  assert.match(text, /partial also marks a record with a token count that was missing/);
+  assert.match(text, /n\/a: the tool has no record in that stage/);
+  assert.match(text, /total dollars \(est\.\): Kiro credits times the credit cost \(0\.02 per credit/);
+  const html = explainHtml(withIt);
+  assert.match(html, /<h3>About the Claude Code figures<\/h3>/);
+  assert.ok(html.indexOf(`<h3>${H.inputs}</h3>`) < html.indexOf(`<h3>${H.claude}</h3>`));
+});
+
+test('BR5.3/BR3.4: a Claude Code only run does not name Kiro in the part; a rates file with prices says so; an export run names the exports', () => {
+  const base = { kind: 'report', hoursSource: { kind: 'built-in', builtInHours: true }, limits: DEFAULT_LIMITS, cocomo: DEFAULT_COCOMO, adjustments: 'none', rows: [reportRow()], stageRows: [stageRow()] };
+  const only = explainText(explainModel({ ...base, claude: { origin: 'built-in', asOf: '2026-12-30', source: 's', creditCost: 0.02, kiro: false } }));
+  assert.doesNotMatch(only, /Kiro/);
+  const mixed = explainText(explainModel({ ...base, claude: { origin: 'built-in and rates file', asOf: '2026-12-30', source: 's', creditCost: 0.02 } }));
+  assert.match(mixed, /with entries replaced by the rates file/);
+  const fromExports = explainText(explainModel({ ...base, kind: 'combine', rows: [{ intent: 'i-1', person: 'ana', scope: 'poc', level: null, cocomo: null }], claude: { origin: 'export', asOf: '2026-06-01, 2026-12-30', source: 's', creditCost: 0.02, asOfMixed: true } }));
+  assert.match(fromExports, /prices are those each export was made with/);
+  assert.match(fromExports, /carry different price table dates/);
+});
 const stageRow = (over = {}) => ({
   intent: 'i-1',
   scope: 'poc',
@@ -608,7 +637,7 @@ test('FR8: export keeps its one-line summary and its file has no block', () => {
     assert.ok(existsSync(join(f.root, 'o.json')));
     const file = readFileSync(join(f.root, 'o.json'), 'utf8');
     assert.doesNotMatch(file, /How the hours|worked out/);
-    assert.equal(JSON.parse(file).format_version, 5);
+    assert.equal(JSON.parse(file).format_version, 6);
     const csv = runExport({ startDir: f.root, sessionsRoot: f.sessionsRoot, file: 'o.csv', person: 'ana', now: Date.parse('2026-01-01T12:00:00Z'), toolVersion: '1.10.0' });
     assert.doesNotMatch(readFileSync(join(f.root, 'o.csv'), 'utf8'), /How the hours/);
     assert.doesNotMatch(csv.stdout, /How the hours/);

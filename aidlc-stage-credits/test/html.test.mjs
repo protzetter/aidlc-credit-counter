@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { escapeHtml, renderPage, renderTable } from '../src/html.mjs';
-import { attributeIntents, computeHours, formatIntentsReport, hoursHeadline, reportHtml, reportModel } from '../src/intents.mjs';
+import { DOLLAR_NOTE, attributeIntents, computeHours, formatIntentsReport, hoursHeadline, reportHtml, reportModel } from '../src/intents.mjs';
 import { applyAdjustments } from '../src/adjust.mjs';
 import { runCombine, runReport } from '../src/actions.mjs';
 import { BUILT_IN_RATES } from '../src/rates.mjs';
@@ -53,7 +53,8 @@ test('FR1.1/FR1.3/FR2/FR4.5/FR5.3: the report page holds the summary table, the 
   const text = formatIntentsReport(totals, hours);
   const model = reportModel(totals, hours);
   const lines = text.split('\n');
-  assert.equal(lines[lines.length - 1], model.footnote);
+  assert.equal(lines[lines.length - 2], model.footnote);
+  assert.equal(lines[lines.length - 1], DOLLAR_NOTE);
   assert.equal(model.footnote, '* multiplier limited to the 0.25 to 4.0 range.');
   const windows = new Map([['i-a', parseStageWindows(A.text)]]);
   const page = reportHtml(model, { headline: hoursHeadline(hours.total), summary: 'Intents: 1   Sessions: 1   Credit records: 3', windows });
@@ -66,7 +67,7 @@ test('FR1.1/FR1.3/FR2/FR4.5/FR5.3: the report page holds the summary table, the 
   assert.match(page, /<tr class="total">\n<th scope="row">TOTAL<\/th>/);
   assert.doesNotMatch(page, /<th scope="row">alpha<\/th>|<th scope="row">beta<\/th>/);
   // the charts: credits per intent (with outside any stage), hours, saved, per-stage credits, timeline
-  for (const t of ['Credits per intent', 'Hours per intent: actual and the three manual estimates', 'Estimated hours saved per intent', 'Credits per stage: i-a', 'Timeline: i-a']) {
+  for (const t of ['Kiro credits per intent', 'Estimated dollars per intent (est.)', 'Hours per intent: actual and the three manual estimates', 'Estimated hours saved per intent', 'Credits per stage: i-a', 'Timeline: i-a']) {
     assert.ok(page.includes(`<figcaption>${t}</figcaption>`), t);
   }
   assert.match(page, /<title>i-a \(complex\): 1\.750 credits<\/title>/);

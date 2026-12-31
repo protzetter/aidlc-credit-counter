@@ -1,7 +1,7 @@
 import IntentCard from './IntentCard.jsx';
 import { SORT_OPTIONS, STATE_FILTERS, applyControls, attentionCounts, formatNumber } from './model.js';
 
-export const LEGEND = 'Credits are what Kiro charged for the work. Hours are estimates of the time saved compared with doing the same work by hand.';
+export const LEGEND = 'Credits are what Kiro charged for the work, tokens are what Claude Code used, and dollars are an estimate of the cost of both. Hours are estimates of the time saved compared with doing the same work by hand.';
 
 /** The attention strip: how many intents are in each state. Each count is a filter button. */
 function AttentionStrip({ counts, state, onState }) {
@@ -27,7 +27,7 @@ function AttentionStrip({ counts, state, onState }) {
   );
 }
 
-export default function IntentList({ intents, onOpen, controls, onControls, notice }) {
+export default function IntentList({ intents, onOpen, controls, onControls, notice, tools = { kiro: true, claude: false } }) {
   const counts = attentionCounts(intents);
   const shown = applyControls(intents, controls);
   const set = (patch) => onControls({ ...controls, ...patch });
@@ -72,7 +72,7 @@ export default function IntentList({ intents, onOpen, controls, onControls, noti
         <ul className="grid">
           {shown.map((i) => (
             <li key={i.intent}>
-              <IntentCard intent={i} onOpen={onOpen} />
+              <IntentCard intent={i} onOpen={onOpen} tools={tools} />
             </li>
           ))}
         </ul>

@@ -164,7 +164,8 @@ test('FR6.2/BR2.1: no sessions folder stops with message and exit 1', () => {
   try {
     const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, now: NOW });
     assert.equal(r.exitCode, 1);
-    assert.equal(r.stderr, `No Kiro data found: ${f.sessionsRoot} does not exist.`);
+    // BR3.8: with neither tool present the message names both folders.
+    assert.equal(r.stderr, `No usage found for ${f.root}. Looked for Kiro sessions in ${f.sessionsRoot} and Claude Code sessions in (no folder given).`);
   } finally {
     f.cleanup();
   }
@@ -205,7 +206,8 @@ test('FR6.2/BR2.1: no session for the project stops with message and exit 1', ()
   try {
     const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, now: NOW });
     assert.equal(r.exitCode, 1);
-    assert.equal(r.stderr, `No Kiro sessions found for ${f.root} in ${f.sessionsRoot}.`);
+    // BR3.8: with neither tool present the message names both folders.
+    assert.equal(r.stderr, `No usage found for ${f.root}. Looked for Kiro sessions in ${f.sessionsRoot} and Claude Code sessions in (no folder given).`);
   } finally {
     f.cleanup();
   }
@@ -262,9 +264,10 @@ test('FR3.1/BR3.1/BR8.1: export writes only the named file; report and combine w
     assert.equal(exp.person, 'ana');
     assert.equal(exp.intent, 'i-1');
     assert.equal(exp.exported_at, '2026-01-01T11:00:00.000Z');
+    // Version 6 (BR4.1): every stage also carries its Claude Code figures, null when there are none.
     assert.deepEqual(exp.stages, [
-      { stage: 'alpha', credits: 1.5, elapsed_hours: 600000 / 3600000, multiplier: 1, cocomo_hours: null },
-      { stage: 'beta', credits: 2, elapsed_hours: 0, multiplier: 1, cocomo_hours: null },
+      { stage: 'alpha', credits: 1.5, elapsed_hours: 600000 / 3600000, multiplier: 1, cocomo_hours: null, claude: null },
+      { stage: 'beta', credits: 2, elapsed_hours: 0, multiplier: 1, cocomo_hours: null, claude: null },
     ]);
     assert.equal(exp.outside, 0.25);
 
@@ -290,8 +293,8 @@ test('FR3.1: the export format follows the file ending (.csv)', () => {
     });
     assert.equal(r.exitCode, 0);
     const text = readFileSync(join(f.root, 'out.csv'), 'utf8');
-    assert.match(text, /^format_version,tool_version,person,intent,scope,complexity,exported_at,kind,stage,credits,elapsed_hours,multiplier,cocomo_hours\n/);
-    assert.match(text, /,outside,,0\.25,,,\n$/);
+    assert.match(text, /^format_version,tool_version,person,intent,scope,complexity,exported_at,kind,stage,credits,elapsed_hours,multiplier,cocomo_hours,credit_cost,prices_as_of,claude_tokens,claude_cache_read_tokens,claude_pico_dollars,claude_unpriced_records,claude_incomplete_records\n/);
+    assert.match(text, /,outside,,0\.25,,,,0\.02,[0-9-]+,,,,,\n$/);
   } finally {
     f.cleanup();
   }
@@ -503,7 +506,7 @@ test('FR6.1/FR1.1: export carries the clamped multiplier per stage', () => {
     assert.equal(r.exitCode, 0);
     assert.match(r.stdout, /adjusted manual 17\.00/);
     const exp = parseExport(readFileSync(join(f.root, 'o.json'), 'utf8')).export;
-    assert.equal(exp.format_version, 5);
+    assert.equal(exp.format_version, 6);
     assert.deepEqual(exp.stages.map((s) => s.multiplier), [4, 1]);
     assert.doesNotMatch(readFileSync(join(f.root, 'o.json'), 'utf8'), /x\.md|basis/);
   } finally {
@@ -912,7 +915,8 @@ test('FR3.4: --rates-file replaces the project file cocomo block and the built-i
     const o = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, ratesFile: 'only.json' });
     assert.match(o.stdout, new RegExp(`^ +TOTAL .* ${(cocomoHours(120) / 2).toFixed(2).replace('.', '\\.')} +[\\d.-]+$`, 'm'));
     // a cocomo-only file keeps the built-in hours rates (the manual hours of the default scope)
-    assert.match(o.stdout, /^i-1 \(no complexity\) +alpha +1\.500 +6\.00 /m);
+    // BR3.1: the Kiro column is named for the tool and the total dollars column follows it; the hours columns are unchanged.
+    assert.match(o.stdout, /^i-1 \(no complexity\) +alpha +1\.500 +0\.03 +6\.00 /m);
   } finally {
     f.cleanup();
   }
@@ -927,7 +931,7 @@ test('FR5.1/FR4.2/NFR5: export stores cocomo_hours per stage (null when none), p
     assert.doesNotMatch(r.stdout, /^\s*(\S+: )?COCOMO hours:/m);
     const text = readFileSync(join(f.root, 'o.json'), 'utf8');
     const exp = parseExport(text).export;
-    assert.equal(exp.format_version, 5);
+    assert.equal(exp.format_version, 6);
     assert.equal(exp.stages[0].cocomo_hours, cocomoHours(120));
     assert.equal(exp.stages[1].cocomo_hours, null);
     assert.doesNotMatch(text, /a\.js|README|src\/|lines|\b120\b/);
@@ -1030,20 +1034,23 @@ test('NFR1/FR1.5: report and combine text are the 1.7.2 output followed by the e
     const r = runReport({ startDir: f.root, sessionsRoot: f.sessionsRoot, intents: ['i-1'] });
     const BLOCK = '\n\nHow the hours are worked out:\n';
     assert.ok(r.stdout.includes(BLOCK));
+    // BR3.1/BR3.3/BR5.2: a Kiro-only report keeps its figures and gains the total dollars column, the cost line and the rounding note.
     assert.equal(
       r.stdout.split(BLOCK)[0],
       [
         'Estimated hours saved: 11.83 hours (manual 12.00 hours minus actual 0.17 hours; an estimate). 1 intent had no complexity; its manual hours are the unscaled medium figures. Adjusted: 11.83 hours saved (manual 12.00 hours).',
+        'Estimated cost: 0.08 dollars (an estimate; Kiro 3.750 credits at 0.02 each = 0.08).',
         'Intents: 1   Sessions: 1   Credit records: 3',
-        'intent               stage              credits  manual hours  actual hours  saved hours  adjusted manual hours  COCOMO hours  adjusted saved hours',
-        '-------------------  -----------------  -------  ------------  ------------  -----------  ---------------------  ------------  --------------------',
-        'i-1 (no complexity)  alpha                1.500          6.00          0.17         5.83                   6.00           n/a                  5.83',
-        '                     beta                 0.000          6.00          0.00         6.00                   6.00           n/a                  6.00',
-        '                     subtotal             1.500         12.00          0.17        11.83                  12.00           n/a                 11.83',
-        '-------------------  -----------------  -------  ------------  ------------  -----------  ---------------------  ------------  --------------------',
-        '                     outside any stage    2.250',
-        '-------------------  -----------------  -------  ------------  ------------  -----------  ---------------------  ------------  --------------------',
-        '                     TOTAL                3.750         12.00          0.17        11.83                  12.00           n/a                 11.83',
+        'intent               stage              Kiro credits  total dollars (est.)  manual hours  actual hours  saved hours  adjusted manual hours  COCOMO hours  adjusted saved hours',
+        '-------------------  -----------------  ------------  --------------------  ------------  ------------  -----------  ---------------------  ------------  --------------------',
+        'i-1 (no complexity)  alpha                     1.500                  0.03          6.00          0.17         5.83                   6.00           n/a                  5.83',
+        '                     beta                      0.000                  0.00          6.00          0.00         6.00                   6.00           n/a                  6.00',
+        '                     subtotal                  1.500                  0.03         12.00          0.17        11.83                  12.00           n/a                 11.83',
+        '-------------------  -----------------  ------------  --------------------  ------------  ------------  -----------  ---------------------  ------------  --------------------',
+        '                     outside any stage         2.250                  0.05',
+        '-------------------  -----------------  ------------  --------------------  ------------  ------------  -----------  ---------------------  ------------  --------------------',
+        '                     TOTAL                     3.750                  0.08         12.00          0.17        11.83                  12.00           n/a                 11.83',
+        'Dollar figures are estimates, rounded to the cent when shown; shown parts may not add exactly to a shown total.',
       ].join('\n'),
     );
     const exp = JSON.stringify({

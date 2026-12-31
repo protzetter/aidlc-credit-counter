@@ -74,13 +74,14 @@ const NO_ADJUST = '--no-llm-adjust';
 /**
  * Run the command line.
  * @param {string[]} argv arguments after the program name
- * @param {{cwd:string, sessionsRoot:string, now?:number, defaultPerson?:string, toolVersion?:string}} env
+ * @param {{cwd:string, sessionsRoot:string, claudeRoot?:string, now?:number, defaultPerson?:string, toolVersion?:string}} env
+ *   `claudeRoot` is the Claude Code projects folder; when it is not given, Claude Code is not read.
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
 export function main(argv, env) {
   const [action = 'report', ...rest] = argv;
   if (action === '--help' || action === '-h') return { stdout: USAGE, stderr: '', exitCode: 0 };
-  const common = { startDir: env.cwd, sessionsRoot: env.sessionsRoot, now: env.now };
+  const common = { startDir: env.cwd, sessionsRoot: env.sessionsRoot, claudeRoot: env.claudeRoot, now: env.now };
 
   if (
     action === 'report' ||

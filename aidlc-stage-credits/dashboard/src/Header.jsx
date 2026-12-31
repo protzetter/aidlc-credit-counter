@@ -1,4 +1,4 @@
-import { fmtCredits, fmtHours, fmtMoney, formatUtc, formatNumber, themeToggleLabel } from './model.js';
+import { fmtCredits, fmtHours, fmtMoney, fmtPico, fmtTokens, formatUtc, formatNumber, partialLabel, themeToggleLabel } from './model.js';
 
 export const ESTIMATE_NOTE = 'Estimates, not measurements. This is a personal research project, not an official Kiro or AI-DLC product.';
 
@@ -29,9 +29,19 @@ const count = (n, word) => `${formatNumber(n, 0)} ${word}${n === 1 ? '' : 's'}`;
 
 export default function Header({ data, theme, onToggleTheme }) {
   const t = data.totals;
+  const tools = data.tools ?? { kiro: true, claude: false };
   const m = data.money ?? { currency: 'USD', hourlyRate: null, creditCost: 0.02, creditCostIsDefault: true, saved: null, creditsCost: t.credits * 0.02 };
   const adjusted = Math.abs(t.adjSaved - t.saved) > 0.005;
-  const read = [typeof t.sessions === 'number' ? count(t.sessions, 'Kiro session') : null, typeof t.creditRecords === 'number' ? count(t.creditRecords, 'credit record') : null].filter(Boolean);
+  const totalDollars = typeof m.totalDollars === 'number' ? m.totalDollars : m.creditsCost;
+  const read = [
+    tools.kiro && typeof t.sessions === 'number' ? count(t.sessions, 'Kiro session') : null,
+    tools.kiro && typeof t.creditRecords === 'number' ? count(t.creditRecords, 'credit record') : null,
+    tools.claude && typeof t.claudeRecordCount === 'number' ? count(t.claudeRecordCount, 'Claude Code record') : null,
+  ].filter(Boolean);
+  const costParts = [
+    tools.kiro ? `${fmtCredits(t.credits)} Kiro credits at ${fmtMoney(m.creditCost, m.currency, 3)} each${m.creditCostIsDefault && !tools.claude ? ' (Kiro Power plan: $200 for 10,000 credits)' : ''}` : null,
+    tools.claude ? `Claude Code ${fmtPico(t.claudePico)} dollars${t.partial ? `, ${partialLabel(t)}` : ''}` : null,
+  ].filter(Boolean);
   return (
     <header className="masthead">
       <a className="skip" href="#main" data-testid="skip-link">
@@ -67,16 +77,25 @@ export default function Header({ data, theme, onToggleTheme }) {
           note={
             m.saved === null
               ? 'add "money": {"hourly_rate": 100} to the rates file'
-              : `${fmtHours(t.saved)} hours at ${fmtMoney(m.hourlyRate, m.currency)} an hour, ${fmtMoney(m.saved - m.creditsCost, m.currency)} after Kiro credits`
+              : `${fmtHours(t.saved)} hours at ${fmtMoney(m.hourlyRate, m.currency)} an hour, ${fmtMoney(m.saved - totalDollars, m.currency)} after the estimated cost`
           }
         />
         <Stat
           id="credit-cost"
-          label="Kiro credit cost"
-          value={fmtMoney(m.creditsCost, m.currency)}
-          note={`${fmtCredits(t.credits)} credits at ${fmtMoney(m.creditCost, m.currency, 3)} each${m.creditCostIsDefault ? ' (Kiro Power plan: $200 for 10,000 credits)' : ''}`}
+          label="Estimated cost"
+          value={fmtPico(t.totalPico)}
+          unit={t.partial ? 'dollars (est.), partial' : 'dollars (est.)'}
+          note={costParts.join(' plus ')}
         />
-        <Stat id="credits" label="Kiro credits" value={fmtCredits(t.credits)} note={t.outside > 0 ? `${fmtCredits(t.outside)} not attributed to a stage` : null} />
+        {tools.kiro ? <Stat id="credits" label="Kiro credits" value={fmtCredits(t.credits)} note={t.outside > 0 ? `${fmtCredits(t.outside)} not attributed to a stage` : null} /> : null}
+        {tools.claude ? (
+          <Stat
+            id="tokens"
+            label="Claude Code tokens"
+            value={fmtTokens(t.tokens)}
+            note={[t.cacheReadShare != null ? `without ${fmtTokens(t.cacheReadTokens)} cache reads (${t.cacheReadShare}% of all tokens, re-read context)` : null, t.partial ? partialLabel(t) : null].filter(Boolean).join('; ') || null}
+          />
+        ) : null}
         <Stat id="intents" label="Intents" value={String(t.intents)} note={read.length > 0 ? `read from ${read.join(' and ')}` : null} />
         <Stat id="snapshot" label="Data as of" value={data.snapshot ? <SnapshotTime text={formatUtc(data.snapshot)} /> : 'n/a'} note="newest audit time" />
       </dl>

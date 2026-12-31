@@ -20,6 +20,7 @@ export const EXPLAIN_HEADINGS = Object.freeze({
   change: 'How to change the hours table',
   inputs: 'Inputs per intent',
   inputsCombine: 'Inputs per intent and person',
+  claude: 'About the Claude Code figures',
 });
 
 const WIDTH = 100;
@@ -44,7 +45,7 @@ export function workedExample(stageRows) {
  *   Combine rows: `{intent, person, scope, level|null, cocomo|null}`.
  *   `rates` is the hours table in effect; `stageRows` are the per-stage hours rows the example is taken from.
  */
-export function explainModel({ kind, hoursSource, limits, cocomo, adjustments, rows, calibrated, rates = BUILT_IN_RATES, stageRows = [] }) {
+export function explainModel({ kind, hoursSource, limits, cocomo, adjustments, rows, calibrated, rates = BUILT_IN_RATES, stageRows = [], claude = null }) {
   const scopes = [];
   for (const r of rows) if (!scopes.includes(scopeOf(r))) scopes.push(scopeOf(r));
   const tables = scopes.map((scope) => {
@@ -63,7 +64,38 @@ export function explainModel({ kind, hoursSource, limits, cocomo, adjustments, r
     rows: rows.map((r) => ({ ...r })),
     tables,
     example: workedExample(stageRows),
+    claude: claude ? { ...claude } : null,
   };
+}
+
+// ---- About the Claude Code figures (shown only when Claude Code data exists, BR5.3) ----
+
+/**
+ * The part on Claude Code figures: where the tokens come from, how a record is priced, the price table
+ * in effect with its as-of date, how to change it, and what no price, partial and n/a mean.
+ * `model.claude` is `{origin:'built-in'|'rates file'|'built-in and rates file', asOf, source, creditCost, asOfMixed?}`.
+ */
+function claudeItems(model) {
+  const c = model.claude;
+  const table =
+    c.origin === 'export'
+      ? `The prices are those each export was made with (price table: ${c.source}, as of ${c.asOf}).`
+      : c.origin === 'built-in'
+      ? `The price table in effect is the built-in table (${c.source}), as of ${c.asOf}.`
+      : c.origin === 'rates file'
+        ? `The price table in effect is the "prices" entry of the rates file, over the built-in table (${c.source}) as of ${c.asOf}.`
+        : `The price table in effect is the built-in table (${c.source}), as of ${c.asOf}, with entries replaced by the rates file.`;
+  return [
+    `${LABELS.claudeTokens}: counted from the session files Claude Code keeps on this machine for this project, one record per assistant message. A message written more than once while it streamed counts once, with its highest output count. The figure leaves out the cache reads (context that Claude Code re-reads from the prompt cache on every turn, usually most of all tokens); they are shown beside it and are included in the dollars.`,
+    `${LABELS.claudeDollars}: each token kind (input, output, cache write for 5 minutes, cache write for 1 hour, cache read) times the price per million tokens of the record's model, found by the longest matching model prefix. Sums are exact; cents are rounded once, when shown. A dollar figure is an estimate, not a bill.`,
+    table + (c.asOfMixed ? ' The exports being combined carry different price table dates.' : ''),
+    'To change a price, add a "prices" entry to the rates file: {"<model prefix>": {"input": 3, "output": 15, "cache_write_5m": 3.75, "cache_write_1h": 6, "cache_read": 0.3}}, in US dollars per million tokens, at most 6 decimals. It replaces the built-in entry with the same prefix and leaves the others.',
+    `${LABELS.noPrice}: a model that matches no prefix keeps its tokens and shows no dollars; it is counted, never counted as free, and the figures that leave it out are labelled ${LABELS.partial} with the number of records. ${LABELS.partial} also marks a record with a token count that was missing; its other counts still count.`,
+    'n/a: the tool has no record in that stage. A 0 is shown only when records exist and add up to 0. Hours never use tokens, dollars or credits.',
+    c.kiro === false
+      ? `${LABELS.totalDollars}: the ${LABELS.claudeDollars} figure; it is the whole estimated cost of this project.`
+      : `${LABELS.totalDollars}: Kiro credits times the credit cost (${c.creditCost} per credit; set money.credit_cost in the rates file to change it) plus ${LABELS.claudeDollars}.`,
+  ];
 }
 
 const sourceName = (model) => {
@@ -125,7 +157,7 @@ function figureItems(model) {
         `${LABELS.cocomo} = PM x hours per person-month${isCalibrated(model) ? " x the scope's calibration factor" : ''}, ` +
         (combine
           ? 'worked out by the export author and taken from the export.'
-          : 'worked out once per intent from the lines written (file writes in the Kiro sessions, not aidlc/, .kiro/ or .git/; tests and docs count) and shared over its stages by their lines. It is rough below about 2,000 lines.'),
+          : `worked out once per intent from the lines written (file writes in the ${model.claude ? (model.claude.kiro === false ? 'Claude Code' : 'Kiro and Claude Code') : 'Kiro'} sessions, not aidlc/, .kiro/ or .git/; tests and docs count) and shared over its stages by their lines. It is rough below about 2,000 lines.`),
       example:
         ex &&
         exampleLine(
@@ -425,6 +457,10 @@ export function explainText(model) {
   out.push(`${inputsTitle(model)}:`);
   if (model.rows.length === 0) out.push('- none');
   for (const item of rowItems(model)) out.push(...bullet(item));
+  if (model.claude) {
+    out.push(`${EXPLAIN_HEADINGS.claude}:`);
+    for (const item of claudeItems(model)) out.push(...bullet(item));
+  }
   return out.join('\n');
 }
 
@@ -530,5 +566,6 @@ export function explainHtml(model) {
     changeHtml(model),
     `<h3>${inputsTitle(model)}</h3>`,
     inputs,
+    ...(model.claude ? [`<h3>${EXPLAIN_HEADINGS.claude}</h3>`, list(claudeItems(model))] : []),
   ].join('\n');
 }

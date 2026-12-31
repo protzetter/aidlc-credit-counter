@@ -2,22 +2,24 @@
 
 ## Run Record
 
-- Date: 2026-12-25
-- Commit: 3a7e99a5bb4f9849ce6c4c54e228b04e34309940
+- Date: 2026-12-29
+- Commit: b4de915e85dcdf5fb22dfb5976a61d006e8c0367
 
 ## Scope of Analysis
 
 ```yaml
 scope_version: 1
 kind: partial
-intent: hours-explanation
-fingerprint: 93164df6a50d828d1982ba2976eed5a45e025d77
+intent: claude-code-usage
+fingerprint: 8464b82c73754764fbbbb821dcab9764071365b6
 analyzed:
   paths:
     - aidlc-stage-credits/
   components:
+    - lib.mjs
     - intents.mjs
     - rates.mjs
+    - labels.mjs
     - explain.mjs
     - cocomo.mjs
     - complexity.mjs
@@ -29,6 +31,8 @@ analyzed:
     - charts.mjs
     - actions.mjs
     - cli.mjs
+    - project.mjs
+    - aidlc-stage-credits.mjs
 shallow:
   paths:
     - aidlc-stage-credits/test/fixtures/real-sample/

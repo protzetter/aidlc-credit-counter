@@ -2,18 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_CONTROLS,
+  SORT_OPTIONS,
   STAGE_MARK_LEGEND,
   applyControls,
   attentionCounts,
   byHandLine,
+  claudeDollarsText,
   completeLabel,
   filterByState,
   filterIntents,
   fmtAbout,
   fmtCredits,
   fmtHours,
+  fmtPico,
+  fmtTokens,
   fmt3,
   parseRoute,
+  partialLabel,
   progressLabel,
   resolveRoute,
   routeHash,
@@ -25,6 +30,7 @@ import {
   scopeChip,
   themeToggleLabel,
   timelineBars,
+  totalDollarsText,
 } from '../src/model.js';
 
 const prog = (done, total) => ({ available: true, done, total, percent: Math.round((done / total) * 100), complete: done === total });
@@ -166,4 +172,47 @@ test('F10: chip values are bare words; the label words are added by the chip mar
   assert.equal(scopeChip({ scope: 'express' }), 'express');
   assert.equal(levelChip({ level: 'medium' }), 'medium');
   assert.equal(levelChip({ level: null }), 'none');
+});
+
+// ---- Claude Code figures (BR3.5, BR3.9, BR5.1, BR5.2) ------------------------------------------
+
+test('BR2.4: dollars are written from whole pico-dollars, rounded half up to the cent once', () => {
+  assert.equal(fmtPico('5000000000'), '0.01'); // exactly half a cent rounds up
+  assert.equal(fmtPico('4999999999'), '0.00');
+  assert.equal(fmtPico('1234567890123456'), '1,234.57');
+  assert.equal(fmtPico('0'), '0.00');
+  assert.equal(fmtPico(null), 'n/a');
+  assert.equal(fmtPico('abc'), 'n/a');
+});
+
+test('BR3.5: no Claude Code record is n/a, never 0; a real 0 stays 0', () => {
+  assert.equal(fmtTokens(null), 'n/a');
+  assert.equal(fmtTokens(undefined), 'n/a');
+  assert.equal(fmtTokens(0), '0');
+  assert.equal(fmtTokens(1234567), '1,234,567');
+  assert.equal(claudeDollarsText({ claudePico: null, claudeRecords: 0, unpriced: 0, incomplete: 0 }), 'n/a');
+  assert.equal(claudeDollarsText({ claudePico: '0', claudeRecords: 2, unpriced: 0, incomplete: 0 }), '0.00');
+});
+
+test('BR2.3/BR3.9: no price and partial are words with counts, not colour', () => {
+  const x = { claudePico: '30000000000', claudeRecords: 3, unpriced: 2, incomplete: 1, partial: true, totalPico: '40000000000' };
+  assert.equal(partialLabel(x), 'partial (2 records without a price, 1 incomplete)');
+  assert.equal(claudeDollarsText(x), '0.03 partial (2 records without a price, 1 incomplete)');
+  assert.equal(totalDollarsText(x), '0.04 partial');
+  assert.equal(claudeDollarsText({ claudePico: '0', claudeRecords: 1, unpriced: 1, incomplete: 0 }), 'no price (1 record)');
+  assert.equal(partialLabel({ unpriced: 1, incomplete: 0 }), 'partial (1 record without a price)');
+  assert.equal(partialLabel({ unpriced: 0, incomplete: 0 }), '');
+  assert.equal(totalDollarsText({ partial: false, totalPico: '1000000000000' }), '1.00');
+});
+
+test('FR5.1: sort by total dollars in both directions; the options are in the list', () => {
+  const list = [
+    { intent: '261201-a', totalDollars: 5, credits: 1 },
+    { intent: '261202-b', totalDollars: 9, credits: 1 },
+    { intent: '261203-c', totalDollars: 1, credits: 1 },
+  ];
+  assert.deepEqual(sortIntents(list, 'dollars', 'desc').map((i) => i.intent.slice(7)), ['b', 'a', 'c']);
+  assert.deepEqual(sortIntents(list, 'dollars', 'asc').map((i) => i.intent.slice(7)), ['c', 'a', 'b']);
+  assert.deepEqual(slugs(applyControls(list, { sort: 'dollars-desc' })), ['b', 'a', 'c']);
+  assert.ok(SORT_OPTIONS.some((o) => o.id === 'dollars-desc' && /Total dollars \(est\.\)/.test(o.label)));
 });

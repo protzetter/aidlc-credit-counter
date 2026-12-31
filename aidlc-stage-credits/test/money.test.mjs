@@ -18,3 +18,11 @@ test('money: a file with only money keeps the other entries working', () => {
 test('money: credit_cost is read, and a money entry without hourly_rate is allowed', () => {
   assert.deepEqual(parseRates('{"money":{"credit_cost":0.04}}', 'x').money, { hourlyRate: null, creditCost: 0.04, currency: 'USD' });
 });
+test('prices: the reserved key is read, is not a scope, and a file with only it keeps the built-in hours', () => {
+  const entry = { input: 1, output: 2, cache_write_5m: 3, cache_write_1h: 4, cache_read: 0.5 };
+  const r = parseRates(JSON.stringify({ prices: { 'm-1': entry } }), 'x');
+  assert.deepEqual(r.rates, {});
+  assert.deepEqual(r.prices, { 'm-1': entry });
+  const bad = parseRates(JSON.stringify({ prices: { 'm-1': { ...entry, cache_read: 0.0000001 } } }), 'x.json');
+  assert.equal(bad.error, 'Rates file x.json: prices "m-1" field cache_read must be a number of zero or more with at most 6 decimals.');
+});

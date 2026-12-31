@@ -13,6 +13,13 @@ export const LABELS = Object.freeze({
   elapsed: 'elapsed hours',
   linesPerHour: 'lines per hour',
   hours: 'hours',
+  // Usage figures: each names its tool (BR5.2). Dollar figures are estimates.
+  kiroCredits: 'Kiro credits',
+  claudeTokens: 'Claude Code tokens',
+  claudeDollars: 'Claude Code dollars (est.)',
+  totalDollars: 'total dollars (est.)',
+  partial: 'partial',
+  noPrice: 'no price',
 });
 
 /** A number of hours with its unit word and two decimals: `12.00 hours`. */

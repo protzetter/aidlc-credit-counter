@@ -36,6 +36,45 @@ export function fmtCredits(n) {
 /** A rounded hours figure for "about N hours": whole hours from 10, one decimal below. */
 export const fmtAbout = (n) => (isNum(n) ? formatNumber(n, Math.abs(n) >= 10 ? 0 : 1) : NA);
 
+// ---- Claude Code usage and dollars --------------------------------------------------------------
+
+/**
+ * Dollars from whole pico-dollars (text), rounded half up to the cent once, with a thousands separator.
+ * The same rule as the report text, so the page and the report agree to the cent.
+ */
+export function fmtPico(pico) {
+  if (pico === null || pico === undefined || !/^-?\d+$/.test(String(pico))) return NA;
+  const v = BigInt(pico);
+  const neg = v < 0n;
+  const cents = ((neg ? -v : v) + 5000000000n) / 10000000000n;
+  const whole = (cents / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${neg && cents > 0n ? '-' : ''}${whole}.${String(cents % 100n).padStart(2, '0')}`;
+}
+/** Tokens as a whole number with a thousands separator; `n/a` when the tool has no record. */
+export const fmtTokens = (n) => (isNum(n) ? formatNumber(n, 0) : NA);
+
+/** The count words beside a partial dollar figure: `2 records without a price, 1 incomplete`. */
+export function partialNotes(x) {
+  const parts = [];
+  if (x.unpriced > 0) parts.push(`${x.unpriced} ${x.unpriced === 1 ? 'record' : 'records'} without a price`);
+  if (x.incomplete > 0) parts.push(`${x.incomplete} incomplete`);
+  return parts;
+}
+/** `partial (2 records without a price)` or an empty text (the word, not a colour, carries the meaning). */
+export const partialLabel = (x) => (x.unpriced > 0 || x.incomplete > 0 ? `partial (${partialNotes(x).join(', ')})` : '');
+
+/** Claude Code dollars of a row: `n/a` without records, `no price` when no record has one, else the dollars and the partial label. */
+export function claudeDollarsText(x) {
+  if (x.claudePico === null || x.claudePico === undefined) return NA;
+  if (x.claudeRecords > 0 && x.unpriced === x.claudeRecords) return `no price (${x.unpriced} ${x.unpriced === 1 ? 'record' : 'records'})`;
+  const label = partialLabel(x);
+  return label ? `${fmtPico(x.claudePico)} ${label}` : fmtPico(x.claudePico);
+}
+/** Total dollars (Kiro credits at the credit cost plus Claude Code dollars), with `partial` when the Claude Code part is. */
+export function totalDollarsText(x) {
+  return x.partial ? `${fmtPico(x.totalPico)} partial` : fmtPico(x.totalPico);
+}
+
 /** A readable name for an intent folder: `261219-react-dashboard` reads `React dashboard`. */
 export function intentLabel(slug) {
   const words = String(slug)
@@ -104,6 +143,7 @@ export function sortIntents(intents, key, dir = 'asc') {
   }
   const value = {
     credits: (i) => i.credits,
+    dollars: (i) => i.totalDollars,
     saved: (i) => i.saved,
     progress: progressValue,
   }[key];
@@ -124,6 +164,8 @@ export const SORT_OPTIONS = [
   { id: 'saved-asc', key: 'saved', dir: 'asc', label: 'Hours saved, low to high' },
   { id: 'credits-desc', key: 'credits', dir: 'desc', label: 'Credits, high to low' },
   { id: 'credits-asc', key: 'credits', dir: 'asc', label: 'Credits, low to high' },
+  { id: 'dollars-desc', key: 'dollars', dir: 'desc', label: 'Total dollars (est.), high to low' },
+  { id: 'dollars-asc', key: 'dollars', dir: 'asc', label: 'Total dollars (est.), low to high' },
   { id: 'progress-desc', key: 'progress', dir: 'desc', label: 'Progress, most done first' },
   { id: 'progress-asc', key: 'progress', dir: 'asc', label: 'Progress, least done first' },
 ];

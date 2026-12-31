@@ -1,0 +1,43 @@
+{
+  "note": "Worked out by hand from the three invented sessions in claude-root/. Project folder /work/sample-project. Prices: the built-in table values for claude-sonnet-4-5, claude-opus-4-5 and claude-haiku-4-5, as of 2026-12-30. pico is whole pico-dollars (1e-12 dollars).",
+  "price_table_as_of": "2026-12-30",
+  "project_root": "/work/sample-project",
+  "records_counted": 8,
+  "skipped_lines": 2,
+  "windows": {
+    "alpha": ["2026-01-01T10:00:00Z", "2026-01-01T10:10:00Z"],
+    "beta": ["2026-01-01T10:20:00Z", "2026-01-01T10:30:00Z"]
+  },
+  "total": {
+    "tokens": { "input": 1275, "output": 2227, "cacheWrite5m": 700, "cacheWrite1h": 400, "cacheRead": 2650 },
+    "totalTokens": 7252,
+    "pico": "21280000000",
+    "dollars": "0.02",
+    "unpriced": 1,
+    "incomplete": 1
+  },
+  "alpha": {
+    "records": 2,
+    "tokens": { "input": 110, "output": 70, "cacheWrite5m": 600, "cacheWrite1h": 400, "cacheRead": 2500 },
+    "totalTokens": 3680,
+    "pico": "7100000000",
+    "unpriced": 0,
+    "incomplete": 0
+  },
+  "beta": {
+    "records": 3,
+    "tokens": { "input": 60, "output": 52, "cacheWrite5m": 100, "cacheWrite1h": 0, "cacheRead": 150 },
+    "totalTokens": 362,
+    "pico": "1380000000",
+    "unpriced": 0,
+    "incomplete": 0
+  },
+  "outside": {
+    "records": 3,
+    "tokens": { "input": 1105, "output": 2105, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 0 },
+    "totalTokens": 3210,
+    "pico": "12800000000",
+    "unpriced": 1,
+    "incomplete": 1
+  }
+}

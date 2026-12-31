@@ -4,11 +4,41 @@
 import { readFileSync } from 'node:fs';
 import { parseStageWindows } from './lib.mjs';
 import { DEFAULT_CREDIT_COST } from './rates.mjs';
+import { PRICES_AS_OF, kiroPico, picoToDollars } from './prices.mjs';
+import { cacheReadShare, freshTokens, isPartial, mergeFigures, modelList, newFigures } from './claude.mjs';
 
 export const PAGE_TITLE = 'AI-DLC Project Dashboard';
 
 const sum = (rows, f) => rows.reduce((s, r) => s + f(r), 0);
 const isoOf = (ms) => new Date(ms).toISOString();
+
+/**
+ * The usage fields of one row, intent or the whole project (BR5.1): Kiro credits stay as they are;
+ * Claude Code tokens and dollars are null when the tool has no record there (n/a, never 0); the total is
+ * Kiro credits at the credit cost plus the Claude Code dollars. Dollars are plain numbers for sorting and
+ * charts, and whole pico-dollars as text (`*Pico`) for the exact figure the app writes.
+ */
+function usageFields(fig, credits, creditCost) {
+  const total = kiroPico(credits, creditCost) + (fig ? fig.pico : 0n);
+  return {
+    tokens: fig ? freshTokens(fig) : null,
+    cacheReadTokens: fig ? fig.tokens.cacheRead : null,
+    cacheReadShare: cacheReadShare(fig),
+    claudeRecords: fig ? fig.records : 0,
+    claudePico: fig ? String(fig.pico) : null,
+    claudeDollars: fig ? picoToDollars(fig.pico) : null,
+    totalPico: String(total),
+    totalDollars: picoToDollars(total),
+    unpriced: fig ? fig.unpriced : 0,
+    incomplete: fig ? fig.incomplete : 0,
+    partial: isPartial(fig),
+  };
+}
+
+/** The models of a Claude Code figure as plain data: `{model, records, tokens, pico, dollars, unpriced, incomplete}`. */
+function modelsOf(fig) {
+  return fig ? modelList(fig).map((m) => ({ ...m, dollars: picoToDollars(BigInt(m.pico)) })) : [];
+}
 
 /** Last audit event per stage: a stage whose last event is a start is still running. */
 function openStages(text) {
@@ -34,13 +64,18 @@ const stageFigures = (r) => ({
 /**
  * The data the page embeds. All numbers are plain numbers (the app formats them); times are ISO strings.
  *
- * Shape: `{version, tool:{name,version}, snapshot, headline, summary,
- *   totals:{credits, outside, manual, actual, saved, adjManual, adjSaved, cocomo|null, intents,
- *     sessions|null, creditRecords|null},   (sessions and creditRecords: counts of what was read; the app shows them in a tile note)
- *   intents:[{intent, scope, level|null, credits, manual, actual, saved, adjManual, adjSaved, cocomo|null,
- *     progress, stages:[{stage, state:'done'|'current'|'planned'|'unplanned', credits, actual, manual, noRate,
- *       saved, multiplier, clamped, adjManual, adjSaved, cocomo|null}], windows:[{stage,start,end}]}],
+ * Shape: `{version:2, tool:{name,version}, snapshot, headline, costLine, summary, tools:{kiro,claude}, pricesAsOf,
+ *   money:{currency, hourlyRate|null, creditCost, creditCostIsDefault, saved|null, creditsCost, totalPico, totalDollars},
+ *   totals:{credits, outside, <usage fields>, manual, actual, saved, adjManual, adjSaved, cocomo|null, intents,
+ *     sessions|null, creditRecords|null, claudeRecordCount|null},   (sessions and creditRecords: counts of what was read; the app shows them in a tile note)
+ *   intents:[{intent, scope, level|null, credits, <usage fields>, manual, actual, saved, adjManual, adjSaved, cocomo|null,
+ *     progress, stages:[{stage, state:'done'|'current'|'planned'|'unplanned', credits, <usage fields>, models,
+ *       actual, manual, noRate, saved, multiplier, clamped, adjManual, adjSaved, cocomo|null}], windows:[{stage,start,end}]}],
  *   outside, explanationHtml}`.
+ * Usage fields (BR5.1): `tokens` (null = the tool has no record, n/a), `claudeRecords`, `claudePico` (null or whole
+ * pico-dollars as text), `claudeDollars` (null or a number), `totalPico` and `totalDollars` (Kiro credits times the
+ * credit cost plus the Claude Code dollars), `unpriced`, `incomplete`, `partial`. `models` is the stage's Claude Code
+ * models: `{model, records, tokens, pico, dollars, unpriced, incomplete}`.
  * `progress` is `{available:false}` or `{available:true, planned, done, total, percent, current, complete}`.
  * The stages of an intent are its planned stages (in plan order) followed by the stages that have audit
  * windows or credits and are not planned (state `unplanned`; with no plan at all the state is derived:
@@ -50,13 +85,16 @@ const stageFigures = (r) => ({
  *   levels:Map<string,string|null>, progress:Map<string,object>, headline:string, summary:string,
  *   explanation?:string, description?:string, money?:{hourlyRate:number,currency:string}|null, toolVersion:string, sessions?:number|null, creditRecords?:number|null}} input
  */
-export function buildDashboardData({ totals, hours, audits, scopes, levels, progress, headline, summary, explanation = '', description = '', money = null, toolVersion, sessions = null, creditRecords = null }) {
+export function buildDashboardData({ totals, hours, audits, scopes, levels, progress, headline, costLine = '', summary, explanation = '', description = '', money = null, toolVersion, sessions = null, creditRecords = null, claudeRecords = null, tools = null }) {
   let newest = 0;
+  const creditCost = money?.creditCost ?? DEFAULT_CREDIT_COST;
+  const toolsIn = tools ?? totals.tools ?? { kiro: true, claude: false };
   const intents = audits.map((a) => {
     const windows = parseStageWindows(a.text);
     for (const w of windows) if (w.end > newest) newest = w.end;
     const rows = hours.rows.filter((r) => r.intent === a.intent);
     const creditOf = new Map(totals.rows.filter((r) => r.intent === a.intent).map((r) => [r.stage, r.credits]));
+    const claudeOf = new Map(totals.rows.filter((r) => r.intent === a.intent && r.claude).map((r) => [r.stage, r.claude]));
     const prog = progress.get(a.intent) ?? { available: false };
     const open = openStages(a.text);
     const order = prog.available ? prog.planned.map((p) => p.stage) : [];
@@ -66,19 +104,26 @@ export function buildDashboardData({ totals, hours, audits, scopes, levels, prog
     const stages = order.map((stage) => {
       const r = rows.find((x) => x.stage === stage);
       const state = plannedState.get(stage) ?? (prog.available ? 'unplanned' : open.has(stage) ? 'current' : 'done');
+      const fig = claudeOf.get(stage) ?? null;
       return {
         stage,
         state,
         credits: creditOf.get(stage) ?? 0,
+        ...usageFields(fig, creditOf.get(stage) ?? 0, creditCost),
+        models: modelsOf(fig),
         ...(r ? stageFigures(r) : { actual: 0, manual: 0, noRate: false, saved: 0, multiplier: 1, clamped: false, adjManual: 0, adjSaved: 0, cocomo: null }),
       };
     });
     const withCocomo = rows.filter((r) => typeof r.cocomo === 'number');
+    const intentCredits = sum([...creditOf], ([, c]) => c);
+    const intentFig = [...claudeOf.values()].reduce((f, x) => mergeFigures(f, x), newFigures());
+    const intentClaude = intentFig.records > 0 ? intentFig : null;
     return {
       intent: a.intent,
       scope: scopes.get(a.intent) ?? rows[0]?.scope ?? 'default',
       level: levels.get(a.intent) ?? rows[0]?.level ?? null,
-      credits: sum([...creditOf], ([, c]) => c),
+      credits: intentCredits,
+      ...usageFields(intentClaude, intentCredits, creditCost),
       manual: sum(rows, (r) => r.manual),
       actual: sum(rows, (r) => r.actual),
       saved: sum(rows, (r) => r.saved),
@@ -91,24 +136,32 @@ export function buildDashboardData({ totals, hours, audits, scopes, levels, prog
     };
   });
   const t = hours.total;
+  const allClaude = totals.claude && totals.claude.total.records > 0 ? totals.claude.total : null;
+  const projectUsage = usageFields(allClaude, totals.total, creditCost);
   return {
-    version: 1,
+    version: 2,
     tool: { name: 'aidlc-stage-credits', version: toolVersion },
     snapshot: newest > 0 ? isoOf(newest) : null,
     description,
+    tools: { kiro: Boolean(toolsIn.kiro), claude: Boolean(toolsIn.claude) },
     money: {
       currency: money?.currency ?? 'USD',
       hourlyRate: money?.hourlyRate ?? null,
-      creditCost: money?.creditCost ?? DEFAULT_CREDIT_COST,
+      creditCost,
       creditCostIsDefault: money?.creditCost === undefined || money.creditCost === DEFAULT_CREDIT_COST,
       saved: money?.hourlyRate ? hours.total.saved * money.hourlyRate : null,
-      creditsCost: totals.total * (money?.creditCost ?? DEFAULT_CREDIT_COST),
+      creditsCost: totals.total * creditCost,
+      totalPico: projectUsage.totalPico,
+      totalDollars: projectUsage.totalDollars,
     },
+    pricesAsOf: PRICES_AS_OF,
     headline,
+    costLine,
     summary,
     totals: {
       credits: totals.total,
       outside: totals.outside,
+      ...projectUsage,
       manual: t.manual,
       actual: t.actual,
       saved: t.saved,
@@ -118,6 +171,7 @@ export function buildDashboardData({ totals, hours, audits, scopes, levels, prog
       intents: intents.length,
       sessions,
       creditRecords,
+      claudeRecordCount: claudeRecords,
     },
     intents,
     outside: totals.outside,

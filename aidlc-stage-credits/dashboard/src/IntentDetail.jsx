@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ProgressBar from './ProgressBar.jsx';
 import { Chips, StepDots } from './IntentCard.jsx';
 import { ESTIMATE_NOTE } from './Header.jsx';
-import { STAGE_MARK_LEGEND, fmt2, fmt3, formatUtc, intentLabel, stageMarkTitle, stageMarks, stateLabel, timelineBars } from './model.js';
+import { STAGE_MARK_LEGEND, claudeDollarsText, fmt2, fmt3, fmtPico, fmtTokens, formatUtc, intentLabel, partialLabel, stageMarkTitle, stageMarks, stateLabel, timelineBars, totalDollarsText } from './model.js';
 
 function Timeline({ windows }) {
   const t = timelineBars(windows);
@@ -72,8 +72,16 @@ function BackButton({ onBack, testId }) {
   );
 }
 
-export default function IntentDetail({ intent, onBack, onExplain, canExplain = true }) {
+export default function IntentDetail({ intent, onBack, onExplain, canExplain = true, tools = { kiro: true, claude: false } }) {
   const heading = useRef(null);
+  const [openModels, setOpenModels] = useState(() => new Set());
+  const toggleModels = (stage) =>
+    setOpenModels((prev) => {
+      const next = new Set(prev);
+      if (next.has(stage)) next.delete(stage);
+      else next.add(stage);
+      return next;
+    });
   useEffect(() => {
     heading.current?.focus();
     window.scrollTo(0, 0);
@@ -97,7 +105,9 @@ export default function IntentDetail({ intent, onBack, onExplain, canExplain = t
       </div>
       <dl className="tiles">
         {[
-          ['Kiro credits', fmt3(intent.credits), ''],
+          ...(tools.kiro ? [['Kiro credits', fmt3(intent.credits), '']] : []),
+          ...(tools.claude ? [['Claude Code tokens', fmtTokens(intent.tokens), 'without cache reads'], ['Claude Code cache reads', fmtTokens(intent.cacheReadTokens), 'context re-read from the prompt cache, included in the dollars'], ['Claude Code dollars (est.)', claudeDollarsText(intent), '']] : []),
+          ['Total dollars (est.)', totalDollarsText(intent), ''],
           ['Actual hours', fmt2(intent.actual), 'hours'],
           ['Manual hours', fmt2(intent.manual), 'hours'],
           ['Estimated saved hours', fmt2(intent.saved), 'hours'],
@@ -120,6 +130,7 @@ export default function IntentDetail({ intent, onBack, onExplain, canExplain = t
       <h3>Stages</h3>
       <p className="small muted" data-testid="stage-definitions">
         Actual hours is the time the stage ran. Manual hours is the estimate for doing it by hand. Estimated saved hours is manual hours minus actual hours. Adjusted manual hours is manual hours times the stage multiplier. COCOMO hours is an independent benchmark from lines written.
+        {tools.claude ? ' Claude Code dollars are an estimate from the tokens and the model prices; n/a means Claude Code has no record in that stage, and partial means some records have no price or a missing count.' : ''}
         {canExplain ? (
           <>
             {' '}
@@ -136,7 +147,15 @@ export default function IntentDetail({ intent, onBack, onExplain, canExplain = t
             <tr>
               <th scope="col">Stage</th>
               <th scope="col">State</th>
-              <th scope="col" className="num">Credits</th>
+              {tools.kiro ? <th scope="col" className="num">Kiro credits</th> : null}
+              {tools.claude ? (
+                <>
+                  <th scope="col" className="num">Claude Code tokens</th>
+                  <th scope="col" className="num">Claude Code cache reads</th>
+                  <th scope="col" className="num">Claude Code dollars (est.)</th>
+                </>
+              ) : null}
+              <th scope="col" className="num">Total dollars (est.)</th>
               <th scope="col" className="num">Actual hours</th>
               <th scope="col" className="num">Manual hours</th>
               <th scope="col" className="num">Estimated saved hours</th>
@@ -146,27 +165,89 @@ export default function IntentDetail({ intent, onBack, onExplain, canExplain = t
             </tr>
           </thead>
           <tbody>
-            {intent.stages.map((s) => (
-              <tr key={s.stage} data-testid={`stage-${s.stage}`}>
-                <th scope="row">{s.stage}</th>
-                <td>
-                  <span className={`state state--${s.state}`}>{stateLabel(s.state, s.state === 'current' ? curLabel : undefined)}</span>
-                </td>
-                <td className="num">{fmt3(s.credits)}</td>
-                <td className="num">{fmt2(s.actual)}</td>
-                <td className="num">{fmt2(s.manual)}</td>
-                <td className={`num${s.saved < 0 ? ' neg' : ''}`}>{fmt2(s.saved)}</td>
-                <td className="num">{fmt2(s.adjManual)}</td>
-                <td className="num">{fmt2(s.cocomo)}</td>
-                <td>
-                  {stageMarks(s).map((m) => (
-                    <span key={m} className="mark" title={stageMarkTitle(m, s.multiplier)}>
-                      {m}
-                    </span>
-                  ))}
-                </td>
-              </tr>
-            ))}
+            {intent.stages.flatMap((s) => {
+              const models = Array.isArray(s.models) ? s.models : [];
+              const shown = openModels.has(s.stage);
+              const rowId = `models-${intent.intent}-${s.stage}`;
+              const rows = [
+                <tr key={s.stage} data-testid={`stage-${s.stage}`}>
+                  <th scope="row">{s.stage}</th>
+                  <td>
+                    <span className={`state state--${s.state}`}>{stateLabel(s.state, s.state === 'current' ? curLabel : undefined)}</span>
+                  </td>
+                  {tools.kiro ? <td className="num">{fmt3(s.credits)}</td> : null}
+                  {tools.claude ? (
+                    <>
+                      <td className="num">{fmtTokens(s.tokens)}</td>
+                      <td className="num">{fmtTokens(s.cacheReadTokens)}</td>
+                      <td className="num" data-testid={`claude-dollars-${s.stage}`}>
+                        {claudeDollarsText(s)}
+                        {models.length > 0 ? (
+                          <>
+                            {' '}
+                            <button
+                              type="button"
+                              className="linkbtn"
+                              aria-expanded={shown}
+                              aria-controls={rowId}
+                              onClick={() => toggleModels(s.stage)}
+                              data-testid={`models-toggle-${s.stage}`}
+                            >
+                              {shown ? 'Hide models' : `Show models (${models.length})`}
+                            </button>
+                          </>
+                        ) : null}
+                      </td>
+                    </>
+                  ) : null}
+                  <td className="num">{totalDollarsText(s)}</td>
+                  <td className="num">{fmt2(s.actual)}</td>
+                  <td className="num">{fmt2(s.manual)}</td>
+                  <td className={`num${s.saved < 0 ? ' neg' : ''}`}>{fmt2(s.saved)}</td>
+                  <td className="num">{fmt2(s.adjManual)}</td>
+                  <td className="num">{fmt2(s.cocomo)}</td>
+                  <td>
+                    {stageMarks(s).map((m) => (
+                      <span key={m} className="mark" title={stageMarkTitle(m, s.multiplier)}>
+                        {m}
+                      </span>
+                    ))}
+                  </td>
+                </tr>,
+              ];
+              if (tools.claude && models.length > 0 && shown) {
+                rows.push(
+                  <tr key={`${s.stage}-models`} id={rowId} className="models-row" data-testid={`models-${s.stage}`}>
+                    <td colSpan={13}>
+                      <table className="models">
+                        <caption>Claude Code models in {s.stage}</caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">Model</th>
+                            <th scope="col" className="num">Records</th>
+                            <th scope="col" className="num">Tokens</th>
+                            <th scope="col" className="num">Cache reads</th>
+                            <th scope="col" className="num">Dollars (est.)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {models.map((m) => (
+                            <tr key={m.model}>
+                              <th scope="row">{m.model}</th>
+                              <td className="num">{fmtTokens(m.records)}</td>
+                              <td className="num">{fmtTokens(m.tokens)}</td>
+                              <td className="num">{fmtTokens(m.cacheRead)}</td>
+                              <td className="num">{m.unpriced >= m.records ? 'no price' : `${fmtPico(m.pico)}${m.unpriced > 0 || m.incomplete > 0 ? ` ${partialLabel(m)}` : ''}`}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>,
+                );
+              }
+              return rows;
+            })}
           </tbody>
         </table>
       </div>

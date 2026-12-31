@@ -1,5 +1,5 @@
 import ProgressBar from './ProgressBar.jsx';
-import { byHandLine, completeLabel, fmtCredits, intentLabel, isInProgress, levelChip, savedFigure, scopeChip, stateLabel } from './model.js';
+import { byHandLine, completeLabel, fmtCredits, fmtTokens, intentLabel, isInProgress, levelChip, partialLabel, savedFigure, scopeChip, stateLabel, totalDollarsText } from './model.js';
 
 /** The row of small marks, one per planned stage. Decorative: the progress text says the same in words. */
 export function StepDots({ progress }) {
@@ -30,7 +30,7 @@ export function Chips({ intent, labelled = false }) {
   );
 }
 
-export default function IntentCard({ intent, onOpen }) {
+export default function IntentCard({ intent, onOpen, tools = { kiro: true, claude: false } }) {
   const label = intentLabel(intent.intent);
   const p = intent.progress;
   const cur = p && p.available ? p.current : null;
@@ -71,9 +71,27 @@ export default function IntentCard({ intent, onOpen }) {
         </>
       )}
       <dl className="figs">
+        {tools.kiro ? (
+          <div>
+            <dt>Kiro credits</dt>
+            <dd className="num">{fmtCredits(intent.credits)}</dd>
+          </div>
+        ) : null}
+        {tools.claude ? (
+          <div>
+            <dt>Claude Code tokens</dt>
+            <dd className="num" data-testid={`tokens-${intent.intent}`}>
+              {fmtTokens(intent.tokens)}
+              {intent.cacheReadShare != null ? <span className="figs__note" data-testid={`cache-${intent.intent}`}> without {fmtTokens(intent.cacheReadTokens)} cache reads</span> : null}
+            </dd>
+          </div>
+        ) : null}
         <div>
-          <dt>Kiro credits</dt>
-          <dd className="num">{fmtCredits(intent.credits)}</dd>
+          <dt>Estimated cost (dollars, est.)</dt>
+          <dd className="num" data-testid={`cost-${intent.intent}`}>
+            {totalDollarsText(intent)}
+          </dd>
+          {intent.partial ? <dd className="figs__sub">{partialLabel(intent)}</dd> : null}
         </div>
         <div>
           <dt>Estimated hours saved</dt>

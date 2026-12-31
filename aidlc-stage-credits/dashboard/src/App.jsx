@@ -117,9 +117,9 @@ export default function App({ data }) {
       <Header data={data} theme={theme} onToggleTheme={toggle} />
       <main id="main">
         {current ? (
-          <IntentDetail intent={current} onBack={back} onExplain={showExplanation} canExplain={hasExplanation} />
+          <IntentDetail intent={current} onBack={back} onExplain={showExplanation} canExplain={hasExplanation} tools={data.tools} />
         ) : (
-          <IntentList intents={intents} onOpen={open} controls={controls} onControls={setControls} notice={notice} />
+          <IntentList intents={intents} onOpen={open} controls={controls} onControls={setControls} notice={notice} tools={data.tools} />
         )}
         <Explanation html={data.explanationHtml} open={explainOpen} onToggle={setExplainOpen} cocomo={data.totals?.cocomo} />
       </main>

@@ -172,10 +172,10 @@ test('FR3.1/FR3.3/NFR1/NFR2: columns, subtotals, total, stable output, same cred
   const h = computeHours([A, B], new Map(), rates);
   const text = formatIntentsReport(totals, h);
   assert.equal(text, formatIntentsReport(attributeIntents([A, B], recs), computeHours([A, B], new Map(), rates)));
-  assert.match(text, /^intent +stage +credits +manual hours +actual hours +saved hours +adjusted manual hours +COCOMO hours +adjusted saved hours$/m);
-  assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +n\/a +1\.00$/m);
-  assert.match(text, /^ +subtotal +1\.500 +2\.00 +1\.00 +1\.00 +2\.00 +n\/a +1\.00$/m);
-  assert.match(text, /^ +TOTAL +1\.500 +2\.50 +4\.00 +-1\.50 +2\.50 +n\/a +-1\.50$/m);
+  assert.match(text, /^intent +stage +Kiro credits +total dollars \(est\.\) +manual hours +actual hours +saved hours +adjusted manual hours +COCOMO hours +adjusted saved hours$/m);
+  assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +0\.03 +2\.00 +1\.00 +1\.00 +2\.00 +n\/a +1\.00$/m);
+  assert.match(text, /^ +subtotal +1\.500 +0\.03 +2\.00 +1\.00 +1\.00 +2\.00 +n\/a +1\.00$/m);
+  assert.match(text, /^ +TOTAL +1\.500 +0\.03 +2\.50 +4\.00 +-1\.50 +2\.50 +n\/a +-1\.50$/m);
   assert.doesNotMatch(text, /^\s*(\S+: )?COCOMO hours:/m);
   // credit figures are those of the old layout
   assert.match(formatIntentsReport(totals), /i-a\s+alpha\s+1\.500/);
@@ -187,7 +187,7 @@ test('FR5.1/FR3.2/FR5.2/FR7.1: adjusted columns, clamped marker and footnote, he
   const adj = new Map([['i-a', new Map([['alpha', { multiplier: 1.5 }]])], ['i-b', new Map([['beta', { multiplier: 9 }]])]]);
   const h = applyAdjustments(computeHours([A, B], new Map(), rates), adj);
   const text = formatIntentsReport(totals, h);
-  assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +2\.00 +1\.00 +1\.00 +3\.00 +n\/a +2\.00$/m);
+  assert.match(text, /^i-a \(no complexity\) +alpha +1\.500 +0\.03 +2\.00 +1\.00 +1\.00 +3\.00 +n\/a +2\.00$/m);
   assert.match(text, /alpha.* 3\.00 +n\/a +2\.00$/m);
   const betaLine = text.split('\n').find((l) => /\bbeta\b/.test(l));
   assert.match(betaLine, /\d\.\d\d\*\s+n\/a\s+-?\d+\.\d\d$/);
@@ -233,7 +233,7 @@ test('FR3.3/FR6.1: report prints the headline first and honours the project file
 });
 
 // ---- export v2 ----
-test('FR4.1/FR4.2/FR4.3/NFR2: v5 JSON and CSV round trip; v1 still parses; version 6 refused', () => {
+test('FR4.1/FR4.2/FR4.3/NFR2: v6 JSON and CSV round trip; v1 still parses; version 7 refused', () => {
   const exp = buildExport({
     toolVersion: '1.4.0',
     person: 'ana',
@@ -244,7 +244,7 @@ test('FR4.1/FR4.2/FR4.3/NFR2: v5 JSON and CSV round trip; v1 still parses; versi
     totals: { stages: [{ stage: 'a', credits: 1.5 }], outside: 0.25 },
     elapsed: new Map([['a', 2.5]]),
   });
-  assert.equal(exp.format_version, 5);
+  assert.equal(exp.format_version, 6);
   assert.equal(exp.scope, 'poc');
   assert.equal(exp.complexity, 'large');
   assert.equal(exp.stages[0].elapsed_hours, 2.5);
@@ -256,7 +256,7 @@ test('FR4.1/FR4.2/FR4.3/NFR2: v5 JSON and CSV round trip; v1 still parses; versi
   const v1 = { format_version: 1, tool_version: '1', person: 'a', intent: 'i', exported_at: '2026-01-01T00:00:00Z', stages: [{ stage: 'a', credits: 1 }], outside: 0 };
   const r = parseExport(JSON.stringify(v1));
   assert.equal(r.export.scope, undefined);
-  assert.match(exportProblem({ ...v1, format_version: 6 }), /newer than this tool reads \(5\)/);
+  assert.match(exportProblem({ ...v1, format_version: 7 }), /newer than this tool reads \(6\)/);
   assert.match(exportProblem({ ...v1, format_version: 2 }), /"scope" is missing/);
 });
 
@@ -403,7 +403,7 @@ test('FR3.1 to FR3.3: report shows the level, uses its hours and counts intents 
     assert.match(big.stdout.split('\n')[0], /manual 8\.00 hours/);
     const tableText = (s) => s.split('\n\nHow the hours are worked out:')[0];
     assert.doesNotMatch(tableText(big.stdout), /no complexity/);
-    assert.match(big.stdout, /i-1 \(large\) +alpha +2\.000 +8\.00/);
+    assert.match(big.stdout, /i-1 \(large\) +alpha +2\.000 +0\.04 +8\.00/);
     assert.equal(big.stdout, run().stdout);
   } finally {
     t.cleanup();

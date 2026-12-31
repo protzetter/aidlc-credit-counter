@@ -126,5 +126,13 @@
     "scope": "bugfix",
     "status": "complete",
     "request": "97e3ebb4"
+  },
+  {
+    "uuid": "01a2c2d4-2313-7aeb-977c-7cf6a3ed9b40",
+    "slug": "claude-code-usage",
+    "dirName": "261229-claude-code-usage",
+    "scope": "refactor",
+    "status": "complete",
+    "request": "208f434f"
   }
 ]

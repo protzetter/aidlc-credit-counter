@@ -863,6 +863,25 @@ p .linkbtn {
   font-weight: 700;
 }
 
+.models-row > td {
+  /* The models of a Claude Code stage, shown under its row when the person asks. */
+  padding: 0.5rem 0.75rem 0.75rem 2rem;
+  background: var(--surface);
+}
+
+table.models {
+  width: auto;
+  min-width: 24rem;
+  font-size: var(--fs-sm);
+}
+
+table.models caption {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  padding-bottom: 0.25rem;
+}
+
 .tablewrap,
 .explain__body table {
   overflow-x: auto;

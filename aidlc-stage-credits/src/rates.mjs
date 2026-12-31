@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DEFAULT_LIMITS } from './complexity.mjs';
 import { DEFAULT_COCOMO, parseCocomo } from './cocomo.mjs';
+import { BUILT_IN_PRICES, mergePrices, parsePrices } from './prices.mjs';
 
 /** Name of the scope used for an intent without a scope, and as the last fallback. */
 export const DEFAULT_SCOPE = 'default';
@@ -143,8 +144,15 @@ export function parseRates(text, label) {
   let assistant;
   let cocomo;
   let money;
+  let prices;
   for (const scope of Object.keys(obj)) {
     const entry = obj[scope];
+    if (scope === 'prices') {
+      const p = parsePrices(entry, label);
+      if (p.error) return p;
+      prices = p.prices;
+      continue;
+    }
     if (scope === 'money') {
       const m = parseMoney(entry, label);
       if (m.error) return m;
@@ -196,6 +204,7 @@ export function parseRates(text, label) {
   if (assistant !== undefined) result.assistant = assistant;
   if (cocomo !== undefined) result.cocomo = cocomo;
   if (money !== undefined) result.money = money;
+  if (prices !== undefined) result.prices = prices;
   return result;
 }
 
@@ -241,13 +250,15 @@ function readRatesFile(path, label) {
 // that holds only those sets them and nothing else, so the built-in rates stay in effect. `cocomo` is
 // always present: the file's block, else the published defaults.
 const withAssistant = (loaded, parsed, kind) => {
-  const hasOptional = parsed.assistant !== undefined || parsed.cocomo !== undefined || parsed.money !== undefined;
+  const hasOptional = parsed.assistant !== undefined || parsed.cocomo !== undefined || parsed.money !== undefined || parsed.prices !== undefined;
   const onlyOptional = hasOptional && Object.keys(parsed.rates).length === 0 && parsed.limits === undefined;
   const out = {
     ...loaded,
     ...(onlyOptional ? { rates: BUILT_IN_RATES } : {}),
     cocomo: parsed.cocomo ?? DEFAULT_COCOMO,
     money: parsed.money ?? null,
+    prices: mergePrices(BUILT_IN_PRICES, parsed.prices),
+    pricesFromFile: parsed.prices !== undefined,
     kind,
     builtInHours: onlyOptional,
   };
@@ -279,7 +290,7 @@ export function loadRates({ projectDir, ratesFile }) {
       return r.error ? r : withAssistant({ rates: r.rates, source: PROJECT_RATES_FILE, limits: r.limits ?? DEFAULT_LIMITS }, r, 'project');
     }
   }
-  return { rates: BUILT_IN_RATES, source: 'built-in', limits: DEFAULT_LIMITS, cocomo: DEFAULT_COCOMO, kind: 'built-in', builtInHours: true };
+  return { rates: BUILT_IN_RATES, source: 'built-in', limits: DEFAULT_LIMITS, cocomo: DEFAULT_COCOMO, prices: BUILT_IN_PRICES, pricesFromFile: false, kind: 'built-in', builtInHours: true };
 }
 
 /** The number of stages and the scope names of the built-in table, counted from the table itself. */
