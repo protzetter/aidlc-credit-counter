@@ -1,7 +1,7 @@
 // Command-line layer: reads the action and options, calls the actions, returns what to print and
 // the exit code. `bin/aidlc-stage-credits.mjs` prints it and ends the process (BR6.1, BR6.3).
 import { readFileSync } from 'node:fs';
-import { runAdjust, runArtifacts, runCalibrate, runCombine, runDashboard, runExport, runReport } from './actions.mjs';
+import { runAdjust, runArtifacts, runCalibrate, runCombine, runDashboard, runExport, runInit, runReport } from './actions.mjs';
 
 /** Usage text shown for an unknown action or a bad option. */
 export const USAGE = [
@@ -15,6 +15,9 @@ export const USAGE = [
   '  aidlc-stage-credits adjust [--intent <name>]... [--all] [--assistant <command>] [--timeout <seconds>] [--yes] [--rates-file <path>] [--adjust-file <path>]',
   '    adjust asks a command-line assistant for one multiplier per stage and writes the adjustments file;',
   '    it is the only command that starts a program, and without --yes it only shows what would be sent.',
+  '  aidlc-stage-credits init [--rates-file <path>] [--hourly-rate <number>] [--currency <code>] [--force]',
+  '    init writes a rates file with the built-in hours table, the complexity limits and the money entry,',
+  '    to edit; it keeps an existing file unless you add --force.',
   '  aidlc-stage-credits calibrate [--rates-file <path>] [--yes]',
   '    calibrate works out one COCOMO factor per scope from the manual hours; it writes cocomo.factors',
   '    into the rates file only with --yes, and without --yes it only shows the factors.',
@@ -303,6 +306,34 @@ export function main(argv, env) {
     return runAdjust({ ...common, intents, all, yes, ratesFile, adjustFile, assistant, timeout });
   }
 
+  if (action === 'init') {
+    let ratesFile;
+    let hourlyRate;
+    let currency;
+    let force = false;
+    for (let i = 0; i < rest.length; i++) {
+      const rf = ratesOption(rest, i);
+      const hr = valueOption('--hourly-rate', 'a number', rest, i);
+      const cu = valueOption('--currency', 'a three-letter code', rest, i);
+      if (rf) {
+        if (rf.error) return usageError(rf.error);
+        ratesFile = rf.value;
+        i = rf.next;
+      } else if (hr) {
+        if (hr.error) return usageError(hr.error);
+        hourlyRate = Number(hr.value);
+        if (!Number.isFinite(hourlyRate) || hourlyRate <= 0) return usageError('--hourly-rate must be a number above zero.');
+        i = hr.next;
+      } else if (cu) {
+        if (cu.error) return usageError(cu.error);
+        if (!/^[A-Za-z]{3}$/.test(cu.value)) return usageError('--currency must be a three-letter code such as USD or EUR.');
+        currency = cu.value.toUpperCase();
+        i = cu.next;
+      } else if (rest[i] === '--force') force = true;
+      else return usageError(rest[i].startsWith('--') ? `Unknown option: ${rest[i]}` : `Unexpected argument: ${rest[i]}`);
+    }
+    return runInit({ startDir: env.cwd, ratesFile, hourlyRate, currency, force });
+  }
   if (action === 'calibrate') {
     let ratesFile;
     let yes = false;

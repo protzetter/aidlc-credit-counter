@@ -89,6 +89,7 @@ node aidlc-stage-credits/bin/aidlc-stage-credits.mjs
 | `aidlc-stage-credits dashboard <file.html>` | Writes one offline HTML dashboard with every intent, a progress bar per intent and a detail view per intent. Needs no network. |
 | `aidlc-stage-credits artifacts` | Lists, per stage, the files, changed files and commits an assistant can judge. Read-only. |
 | `aidlc-stage-credits adjust` | Works out a multiplier per stage with an assistant program and writes the adjustments file. Only with `--yes`. |
+| `aidlc-stage-credits init [--hourly-rate <n>] [--currency <code>] [--rates-file <path>] [--force]` | Writes a rates file to edit: the built-in hours table, the complexity limits and the `money` entry (`credit_cost` 0.02). The file is `aidlc/stage-credits-rates.json`, or the path you give. Keeps an existing file unless you add `--force`. |
 | `aidlc-stage-credits calibrate` | Works out one COCOMO correction factor per scope from the manual hours and shows it. Writes `cocomo.factors` into the rates file only with `--yes`. |
 
 See the [package README](aidlc-stage-credits/README.md) for options, export format, exit codes and known limits. For how every hour figure is calculated, and how `adjust` and `calibrate` change them, read the [estimation user manual](docs/estimation_user_manual.md).
@@ -192,7 +193,7 @@ A stage that a scope does not list falls back to that scope's `default` (express
 
 ### Change the numbers
 
-Create `aidlc/stage-credits-rates.json` in your project. It replaces the built-in table completely for the project (nothing is merged), so list every scope and stage you want a rate for. Anything you leave out falls back to the scope's `default`, then to the `default` scope, then to 0 marked `no rate`. Use `--rates-file <path>` to use another file instead. The example shows the layout; copy the table above as your starting point:
+Run `aidlc-stage-credits init` to create `aidlc/stage-credits-rates.json` in your project with the built-in table to edit (or write the file yourself). It replaces the built-in table completely for the project (nothing is merged), so list every scope and stage you want a rate for. Anything you leave out falls back to the scope's `default`, then to the `default` scope, then to 0 marked `no rate`. Use `--rates-file <path>` to use another file instead. The example shows the layout; copy the table above as your starting point:
 
 ```
 {

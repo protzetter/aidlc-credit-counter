@@ -50,13 +50,13 @@ export default function IntentCard({ intent, onOpen, tools = { kiro: true, claud
         <Chips intent={intent} />
       </div>
       {done ? (
-        <p className="current" data-testid={`current-${intent.intent}`}>
+        <p className="current card__status" data-testid={`current-${intent.intent}`}>
           <span className="state state--done" data-testid={`progress-${intent.intent}`}>
             {done}
           </span>
         </p>
       ) : (
-        <>
+        <div className="card__status">
           <ProgressBar progress={p} name={label} testId={`progress-${intent.intent}`} />
           <StepDots progress={p} />
           <p className="current" data-testid={`current-${intent.intent}`}>
@@ -68,7 +68,7 @@ export default function IntentCard({ intent, onOpen, tools = { kiro: true, claud
               <span className="muted">no stage running</span>
             )}
           </p>
-        </>
+        </div>
       )}
       <dl className="figs">
         {tools.kiro ? (

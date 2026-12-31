@@ -222,22 +222,26 @@ h1 {
 }
 
 .stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.625rem;
+  /* Tiles share their label, figure and note rows with the tiles beside them (subgrid), so the figures sit on one line. */
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 0.75rem;
+  row-gap: 0;
+  margin-bottom: -0.75rem;
 }
-
 .stat {
-  /* At least as wide as its figure (the figure never wraps); the boxes share the row. */
-  flex: 1 1 8rem;
-  max-width: 24rem;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0.25rem;
+  align-content: start;
+  margin-bottom: 0.75rem;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  padding: 0.875rem 0.875rem;
+  padding: 0.875rem 1rem;
   box-shadow: var(--shadow);
 }
-
 .stat dt {
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -514,8 +518,15 @@ p .linkbtn {
 
 .grid {
   display: grid;
-  gap: 1rem;
+  column-gap: 1rem;
+  row-gap: 0;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 19.5rem), 1fr));
+}
+
+.grid > li {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
 }
 
 .empty {
@@ -529,10 +540,13 @@ p .linkbtn {
 /* Card: the title is the one button; its ::after covers the whole card so the card is clickable. */
 .card {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-  height: 100%;
+  /* Three rows (title, status, figures) shared with the cards beside it, so each line starts at the same height. */
+  display: grid;
+  grid-row: 1 / span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0.875rem;
+  align-content: start;
+  margin-bottom: 1rem;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
@@ -541,9 +555,7 @@ p .linkbtn {
   transition: border-color 0.15s, transform 0.15s;
 }
 
-.card--complete {
-  gap: 0.625rem;
-}
+
 
 /* Work in motion: a full ochre border (never one side only); the ochre state chip says it in words. */
 .card--current {
@@ -772,11 +784,24 @@ p .linkbtn {
 
 .figs {
   display: grid;
-  grid-template-columns: minmax(6.5rem, 0.7fr) minmax(0, 1.3fr);
-  gap: 0.75rem;
+  align-content: start;
+  gap: 0.5rem;
   border-top: 1px solid var(--line);
   padding-top: 0.75rem;
-  margin-top: auto; /* figures sit on the same line across a row of cards */
+}
+.figs > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 0.75rem;
+}
+.figs dd:not(.figs__sub) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.figs dd.figs__sub {
+  grid-column: 1 / -1;
+  text-align: right;
 }
 
 .figs dt,
@@ -798,6 +823,7 @@ p .linkbtn {
 }
 
 .figs__note {
+  display: block;
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--muted);
@@ -1170,8 +1196,8 @@ details > summary:hover {
 
 /* Tablet: four tiles read as a 2 by 2 block, not three and an orphan. */
 @media (max-width: 56rem) {
-  .stat {
-    flex-basis: 40%;
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1184,10 +1210,11 @@ details > summary:hover {
     gap: 0.625rem;
   }
   .stats {
-    gap: 0.5rem;
+    column-gap: 0.5rem;
+    margin-bottom: -0.5rem;
   }
   .stat {
-    flex-basis: 40%;
+    margin-bottom: 0.5rem;
     padding: 0.625rem 0.75rem;
   }
   .stat__note {
@@ -1297,4 +1324,15 @@ details > summary:hover {
 
 .nowrap {
   white-space: nowrap;
+}
+
+.card__status {
+  display: grid;
+  gap: 0.625rem;
+  align-content: start;
+  justify-items: start; /* the state chip is as wide as its words */
+}
+.card__status > .progress,
+.card__status > .steps {
+  justify-self: stretch;
 }

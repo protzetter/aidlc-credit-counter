@@ -1,7 +1,7 @@
 // The three actions: report, export and combine. Each takes its folders and options and returns
 // `{ stdout, stderr, exitCode }`; none prints or ends the process (BR6.3). Only `runExport` writes a
 // file, the one the person names (BR3.1, BR8.1).
-import { existsSync, linkSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import {
@@ -14,7 +14,8 @@ import {
 } from './adjust.mjs';
 import { DEFAULT_TIMEOUT_SECONDS, buildPrompt, runAssistant, splitCommand } from './assistant.mjs';
 import { OUTSIDE, attribute, parseStageWindows, stageIdleMs } from './lib.mjs';
-import { DEFAULT_CREDIT_COST, DEFAULT_SCOPE, PROJECT_RATES_FILE, loadRates, resolveHours } from './rates.mjs';
+import { BUILT_IN_RATES, DEFAULT_CREDIT_COST, DEFAULT_SCOPE, PROJECT_RATES_FILE, loadRates, parseRates, resolveHours } from './rates.mjs';
+import { DEFAULT_LIMITS } from './complexity.mjs';
 import { PRICES_AS_OF, PRICE_ORIGIN, formatDollars, kiroPico } from './prices.mjs';
 import { cacheReadShare, freshTokens } from './claude.mjs';
 import { collectUsage } from './usage.mjs';
@@ -1232,4 +1233,34 @@ export function runAdjust({
     '`report` now shows the adjusted figures (adjusted manual hours, adjusted saved hours); they are an estimate.',
   ];
   return { stdout: out.join('\n'), stderr: warnings, exitCode: 0 };
+}
+
+/**
+ * Init action: write a rates file that holds the built-in hours table, the complexity limits and the
+ * `money` entry, as a starting point to edit. The file is `aidlc/stage-credits-rates.json` in the
+ * project, or `ratesFile`. An existing file is kept without `force`. Reads no sessions.
+ * @param {{startDir:string, ratesFile?:string, hourlyRate?:number, currency?:string, force?:boolean}} opts
+ * @returns {{stdout:string, stderr:string, exitCode:number}}
+ */
+export function runInit({ startDir, ratesFile, hourlyRate, currency = 'USD', force = false }) {
+  const root = findProjectRoot(startDir);
+  if (root === null) return fail(`No AI-DLC project found at or above ${startDir}.`);
+  const money = { ...(hourlyRate === undefined ? {} : { hourly_rate: hourlyRate }), credit_cost: DEFAULT_CREDIT_COST, currency };
+  const content = { ...BUILT_IN_RATES, complexity: { ...DEFAULT_LIMITS }, money };
+  const text = `${JSON.stringify(content, null, 2)}\n`;
+  const checked = parseRates(text, 'to write');
+  if (checked.error) return fail(checked.error);
+  const target = ratesFile ? resolve(startDir, ratesFile) : join(root, PROJECT_RATES_FILE);
+  const label = ratesFile ?? PROJECT_RATES_FILE;
+  try {
+    mkdirSync(dirname(target), { recursive: true });
+  } catch (err) {
+    return fail(`Cannot write ${label}: ${err && err.message ? err.message : err}`);
+  }
+  const written = writeHtmlFile(target, label, force, () => text);
+  if (written.error) return fail(written.error);
+  const lines = [`Rates file written to ${label}.`, 'It holds the built-in hours table (scopes: ' + Object.keys(BUILT_IN_RATES).join(', ') + '), the complexity limits and the money entry.'];
+  if (hourlyRate === undefined) lines.push('Add "hourly_rate" to the money entry to see the value of the saved hours.');
+  lines.push('Edit the hours, then run report to see them in "How the hours are worked out".');
+  return { stdout: lines.join('\n'), stderr: '', exitCode: 0 };
 }

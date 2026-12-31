@@ -1,6 +1,6 @@
 # User manual: estimates, adjustments and calibration
 
-This manual explains how `aidlc-stage-credits` (version 1.15.1) works out the hour figures in its report: `manual hours`, `actual hours`, `saved hours`, `adjusted manual hours`, `adjusted saved hours` and `COCOMO hours`. It also covers the commands that change them: `adjust` and `calibrate`.
+This manual explains how `aidlc-stage-credits` (version 1.16.0) works out the hour figures in its report: `manual hours`, `actual hours`, `saved hours`, `adjusted manual hours`, `adjusted saved hours` and `COCOMO hours`. It also covers the commands that change them: `adjust` and `calibrate`.
 
 All figures are estimates. They are indicative only, not a measurement.
 
@@ -320,3 +320,5 @@ The dashboard shows two money boxes next to the hours saved. Set the amounts in 
 - `currency` is a three-letter code and defaults to `USD`. The credit cost default assumes US dollars.
 
 The credit cost is an assumption: it spreads the plan price over its credits and does not read your invoice. A file that holds only `money` keeps the built-in hours table in effect.
+
+To create the rates file with the built-in values to edit, run `aidlc-stage-credits init` (add `--hourly-rate 100` to set the hourly rate at once). It keeps an existing file unless you add `--force`.
