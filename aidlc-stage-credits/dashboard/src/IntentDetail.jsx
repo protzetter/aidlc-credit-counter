@@ -63,6 +63,26 @@ function Timeline({ windows }) {
   );
 }
 
+/** A titled group of figure tiles: label, number (with its unit) and an optional note in words. */
+function TileGroup({ title, tiles, columns }) {
+  return (
+    <section className="tile-group" aria-label={title}>
+      <h3 className="tile-group__title">{title}</h3>
+      <dl className={`tiles${columns ? ` tiles--${columns}` : ''}`}>
+        {tiles.map(([k, v, unit, note]) => (
+          <div key={k} className="tile">
+            <dt>{k}</dt>
+            <dd className="num">
+              {v}
+              {unit && v !== 'n/a' ? <span className="tile__unit"> {unit}</span> : null}
+            </dd>
+            {note ? <dd className="tile__note">{note}</dd> : null}
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
 function BackButton({ onBack, testId }) {
   return (
     <button type="button" className="btn btn--back" onClick={onBack} data-testid={testId}>
@@ -103,27 +123,32 @@ export default function IntentDetail({ intent, onBack, onExplain, canExplain = t
         <ProgressBar progress={p} name={label} testId="detail-progress" />
         <StepDots progress={p} />
       </div>
-      <dl className="tiles">
-        {[
-          ...(tools.kiro ? [['Kiro credits', fmt3(intent.credits), '']] : []),
-          ...(tools.claude ? [['Claude Code tokens', fmtTokens(intent.tokens), 'without cache reads'], ['Claude Code cache reads', fmtTokens(intent.cacheReadTokens), 'context re-read from the prompt cache, included in the dollars'], ['Claude Code dollars (est.)', claudeDollarsText(intent), '']] : []),
-          ['Total dollars (est.)', totalDollarsText(intent), ''],
+      <TileGroup
+        title="Cost"
+        tiles={[
+          ...(tools.kiro ? [['Kiro credits', fmt3(intent.credits)]] : []),
+          ...(tools.claude
+            ? [
+                ['Claude Code tokens', fmtTokens(intent.tokens), '', 'without cache reads'],
+                ['Claude Code cache reads', fmtTokens(intent.cacheReadTokens), '', 'context re-read from the prompt cache, included in the dollars'],
+                ['Claude Code dollars (est.)', claudeDollarsText(intent)],
+              ]
+            : []),
+          ['Total dollars (est.)', totalDollarsText(intent)],
+        ]}
+      />
+      <TileGroup
+        title="Hours"
+        columns="six"
+        tiles={[
           ['Actual hours', fmt2(intent.actual), 'hours'],
           ['Manual hours', fmt2(intent.manual), 'hours'],
           ['Estimated saved hours', fmt2(intent.saved), 'hours'],
           ['Adjusted manual hours', fmt2(intent.adjManual), 'hours'],
           ['Estimated adjusted saved hours', fmt2(intent.adjSaved), 'hours'],
           ['COCOMO hours', fmt2(intent.cocomo), 'hours'],
-        ].map(([k, v, u]) => (
-          <div key={k} className="tile">
-            <dt>{k}</dt>
-            <dd className="num">
-              {v}
-              {u && v !== 'n/a' ? ` ${u}` : ''}
-            </dd>
-          </div>
-        ))}
-      </dl>
+        ]}
+      />
       <p className="estimate-note" data-testid="detail-estimate-note">
         {ESTIMATE_NOTE}
       </p>
