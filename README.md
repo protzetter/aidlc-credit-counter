@@ -2,7 +2,7 @@
 
 > **Disclaimer:** This is ongoing research and part of a personal project. It is not an official Kiro or AI-DLC product. Figures, estimates and behavior may change or be wrong, so treat the output as indicative only.
 
-A small Kiro skill and CLI that reports how many Kiro credits each AI-DLC stage used. It reads Kiro's own session records and the AI-DLC audit trail, and attributes credits to stages by timestamp. No dependencies, Node 22 or newer.
+A small Kiro skill and CLI that reports how many Kiro credits and how much Claude Code usage (tokens and an estimated cost in dollars) each AI-DLC stage used, and estimates the hours saved. It reads Kiro's session records, Claude Code's session files and the AI-DLC audit trail, and attributes usage to stages by timestamp. No dependencies, Node 22 or newer.
 
 The tool lives in [`aidlc-stage-credits/`](aidlc-stage-credits/README.md). This repository was built with AI-DLC, so it also holds the workflow record in `aidlc/`.
 
@@ -11,7 +11,7 @@ The tool lives in [`aidlc-stage-credits/`](aidlc-stage-credits/README.md). This 
 ### Prerequisites
 
 - Node.js 22 or newer (`node --version` to check)
-- Kiro, with at least one session in the project you want to measure
+- Kiro and/or Claude Code, with at least one session in the project you want to measure (a tool with no data for the project is left out; with neither, the command stops with a message naming both folders)
 - A project that uses AI-DLC (it needs an `aidlc/` folder with an audit trail)
 
 There are no dependencies to install.
@@ -83,7 +83,7 @@ node aidlc-stage-credits/bin/aidlc-stage-credits.mjs
 
 | Command | What it does |
 |---------|--------------|
-| `aidlc-stage-credits [report]` | Prints credits per stage for the active intent. Writes nothing, unless you add `--html <file>`. |
+| `aidlc-stage-credits [report]` | Prints credits (Kiro), tokens and dollars (Claude Code) per stage for the active intent. Writes nothing, unless you add `--html <file>`. |
 | `aidlc-stage-credits export <file.json\|file.csv>` | Prints the table and writes your figures to a file. |
 | `aidlc-stage-credits combine <file>...` | Merges exports from several people into a team report. Takes `--html <file>` too. |
 | `aidlc-stage-credits dashboard <file.html>` | Writes one offline HTML dashboard with every intent, a progress bar per intent and a detail view per intent. Needs no network. |
@@ -92,11 +92,22 @@ node aidlc-stage-credits/bin/aidlc-stage-credits.mjs
 | `aidlc-stage-credits init [--hourly-rate <n>] [--currency <code>] [--rates-file <path>] [--force]` | Writes a rates file to edit: the built-in hours table, the complexity limits and the `money` entry (`credit_cost` 0.02). The file is `aidlc/stage-credits-rates.json`, or the path you give. Keeps an existing file unless you add `--force`. |
 | `aidlc-stage-credits calibrate` | Works out one COCOMO correction factor per scope from the manual hours and shows it. Writes `cocomo.factors` into the rates file only with `--yes`. |
 
+Every command that reads usage (`report`, `export`, `dashboard`, `calibrate`) also takes `--no-history`: it leaves the Claude Code history file out of that run (see "Claude Code usage").
 See the [package README](aidlc-stage-credits/README.md) for options, export format, exit codes and known limits. For how every hour figure is calculated, and how `adjust` and `calibrate` change them, read the [estimation user manual](docs/estimation_user_manual.md).
 
 Since 1.10.0 the text of `report` and `combine`, and the `--html` pages, end with a block "How the hours are worked out". Since 1.14.0 the block has five parts: what each figure means (a definition, a formula and a worked example from your own first intent for `manual hours`, `actual hours`, `saved hours`, `adjusted manual hours`, `adjusted saved hours`, `COCOMO hours` and the complexity level, plus what `no rate`, `no complexity`, `*` and `n/a` mean), the settings in effect (each with how to change it), the hours table in effect for every scope in the run (one table per scope with the stage rows and the small, medium and large hours, the levels in use marked), how to change the hours table (the file `aidlc/stage-credits-rates.json` or `--rates-file`, the rules and a JSON example), and the inputs per intent. Every figure says "hours" in words. `export` does not print the block; in `combine` the table is computed from the rates of the machine running it.
 Since 1.15.0 `actual hours` leaves out the time spent waiting for you: the wait at an approval gate, any pause of 15 minutes or more before a message of yours, and any stretch of 3 hours or more with no audit event.
 
+## Claude Code usage (since 1.16.0)
+Claude Code keeps one JSON-lines file per session under `~/.claude/projects/<project folder>/`. The tool reads those files, offline and read-only, and shows Claude Code beside Kiro in `report`, `dashboard`, `export` and `combine`; `calibrate` uses its file writes for the COCOMO lines.
+- **Which sessions.** Folders whose name starts with your project path (Claude Code writes every character that is not a letter or digit as a dash). Each record must also have been made in the project folder or inside it.
+- **Tokens.** Input, output, cache read and cache write tokens of each assistant message, counted once per message. Cache reads (the context Claude Code re-reads on every turn, usually most of all tokens) are shown beside the token count, not inside it.
+- **Dollars (an estimate).** Each token kind times the price per million tokens of the message's model. The built-in prices come from the AWS Bedrock price list (on-demand, global inference profile rates, read on the date shown in the explanation block). Override them with a `prices` entry in the rates file. A model without a price keeps its tokens and is marked `partial`. This is a list-price estimate, not your bill: on a subscription plan you do not pay per token.
+- **Total cost.** Kiro credits times `money.credit_cost` (default 0.02 US dollars, the Kiro Power plan rate) plus the Claude Code dollars. The dashboard shows it as "Estimated cost".
+- **Same stages.** Kiro and Claude Code records go to the stage window that contains their time. A stage where a tool has no record shows `n/a` for that tool, never 0.
+- **COCOMO lines.** The `Write`, `Edit` and `MultiEdit` calls of Claude Code count like Kiro's file writes. Hours never use tokens, dollars or credits.
+- **History file.** Claude Code deletes its own old session files (after 30 days by default). So the tool also keeps the usage of the project in `aidlc/stage-credits-claude-history.json`: one row per message with its time, model and token counts, named by a short hash. It holds no text, paths or session ids. Commit it like the rates file, or leave it out of git. `--no-history` leaves it out of a run.
+Details, the price table and every rule are in the [package README](aidlc-stage-credits/README.md#claude-code-usage-since-1160).
 ## HTML page with graphs (`--html`)
 
 `report` and `combine` take `--html <file>`: the command prints its text as usual and also writes one self-contained HTML page with graphs: bar charts of credits, hours (actual and the three manual estimates) and hours saved per intent, credits per stage, and for `report` a timeline of the stage windows in UTC. A small summary table replaces the full stage table, and each bar's value is in its label and hover text; the text report keeps the full table. Legend buttons hide or show a series and rescale the axis. Everything is inline (CSS, SVG and one small script), with no outside resource and no date of its own. An existing file is replaced only with `--force`. The page is a plain file you open or share yourself; the tool uploads nothing. To publish it, attach it to a release or put it on a web page.
@@ -110,7 +121,7 @@ aidlc-stage-credits combine ana.json bo.json --html team.html --force
 
 `aidlc-stage-credits dashboard <file.html> [--intent <name>]... [--rates-file <path>] [--adjust-file <path>] [--no-llm-adjust] [--force]` writes one self-contained HTML page, built with React, that you open from disk. It reads what `report` reads, so the figures are the same.
 
-- A title ("AI-DLC Project Dashboard"), a short project description taken from the "Product Purpose" section of `PRODUCT.md` (left out when the file or section is missing), and a row of boxes (since 1.15.0): estimated hours saved, the value of those hours, the Kiro credit cost, the credits used, the number of intents and the time of the newest audit entry. The value box is the hours saved times `money.hourly_rate` and reads "not set" until you set one; the credit cost box is the credits times `money.credit_cost` (default 0.02 US dollars, the Kiro Power plan rate). See "Money" below.
+- A title ("AI-DLC Project Dashboard"), a short project description taken from the "Product Purpose" section of `PRODUCT.md` (left out when the file or section is missing), and a row of boxes (since 1.15.0): estimated hours saved, the value of those hours, the estimated cost, the Kiro credits used, the Claude Code tokens (when Claude Code has data), the number of intents and the time of the newest audit entry. The value box is the hours saved times `money.hourly_rate` and reads "not set" until you set one; the estimated cost box is the Kiro credits times `money.credit_cost` (default 0.02 US dollars, the Kiro Power plan rate) plus the Claude Code dollars. See "Money" and "Claude Code usage".
 - A strip of filter buttons above the cards (all, complete, in progress, negative hours). The default order is "needs attention first": intents in progress, then those with negative hours, then the rest by name.
 - One card per intent with its scope, complexity level, credits and estimated hours saved. A finished intent is a single line ("Complete · 7 of 7 stages"); an unfinished one also shows a progress bar, a row of small marks (one per planned stage) and the stage that is running now. You can search, and order by name, progress, credits or hours saved.
 - A click on a card opens that intent: figures per stage (state, credits, actual, manual, saved, adjusted and COCOMO hours, with the `no rate` and `limited` marks), a timeline of the stage windows in UTC, and the same "How the hours are worked out" block as `report`.
@@ -144,7 +155,7 @@ aidlc-stage-credits adjust --assistant 'kiro-cli chat --no-interactive' --yes
 The assistant must read a prompt on standard input and answer once on standard output, so use its non-interactive flag. Options, reply format and exit codes are in the [package README](aidlc-stage-credits/README.md#the-adjust-command).
 
 ## Money (`money`)
-The optional `money` entry of the rates file (a reserved key, not a scope) sets the amounts behind the two money boxes of the dashboard (since 1.15.0):
+The optional `money` entry of the rates file (a reserved key, not a scope) sets the amounts behind the value and cost boxes of the dashboard (since 1.15.0):
 ```
 { "money": { "hourly_rate": 100, "credit_cost": 0.02, "currency": "USD" } }
 ```
