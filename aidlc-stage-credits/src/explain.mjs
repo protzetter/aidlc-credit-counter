@@ -8,6 +8,7 @@ import { BOOTSTRAP_STAGES } from './complexity.mjs';
 import { escapeHtml, renderTable } from './html.mjs';
 import { LABELS, hoursText } from './labels.mjs';
 import { BUILT_IN_RATES, DEFAULT_SCOPE, PROJECT_RATES_FILE, builtInCounts, hoursTable } from './rates.mjs';
+import { BUILT_IN_PRICES } from './prices.mjs';
 
 /** The heading of the block (text, with a colon) and of the page section (without it). */
 export const EXPLAIN_TITLE = 'How the hours are worked out';
@@ -89,6 +90,7 @@ function claudeItems(model) {
     `${LABELS.claudeTokens}: counted from the session files Claude Code keeps on this machine for this project, one record per assistant message. A message written more than once while it streamed counts once, with its highest output count. The figure leaves out the cache reads (context that Claude Code re-reads from the prompt cache on every turn, usually most of all tokens); they are shown beside it and are included in the dollars.`,
     `${LABELS.claudeDollars}: each token kind (input, output, cache write for 5 minutes, cache write for 1 hour, cache read) times the price per million tokens of the record's model, found by the longest matching model prefix. Sums are exact; cents are rounded once, when shown. A dollar figure is an estimate, not a bill.`,
     table + (c.asOfMixed ? ' The exports being combined carry different price table dates.' : ''),
+    ...(c.history ? ['History: the Claude Code usage of this project is also kept in aidlc/stage-credits-claude-history.json (counts, times and model names only), so the figures survive when Claude Code removes its own old session files. Records that only the history still has are counted with the rest. Run with --no-history to leave the file out.'] : []),
     'To change a price, add a "prices" entry to the rates file: {"<model prefix>": {"input": 3, "output": 15, "cache_write_5m": 3.75, "cache_write_1h": 6, "cache_read": 0.3}}, in US dollars per million tokens, at most 6 decimals. It replaces the built-in entry with the same prefix and leaves the others.',
     `${LABELS.noPrice}: a model that matches no prefix keeps its tokens and shows no dollars; it is counted, never counted as free, and the figures that leave it out are labelled ${LABELS.partial} with the number of records. ${LABELS.partial} also marks a record with a token count that was missing; its other counts still count.`,
     'n/a: the tool has no record in that stage. A 0 is shown only when records exist and add up to 0. Hours never use tokens, dollars or credits.',
@@ -96,6 +98,36 @@ function claudeItems(model) {
       ? `${LABELS.totalDollars}: the ${LABELS.claudeDollars} figure; it is the whole estimated cost of this project.`
       : `${LABELS.totalDollars}: Kiro credits times the credit cost (${c.creditCost} per credit; set money.credit_cost in the rates file to change it) plus ${LABELS.claudeDollars}.`,
   ];
+}
+
+const PRICE_CAPTION = 'Claude price table in effect (US dollars per million tokens; the longest model prefix that the model name starts with wins)';
+const PRICE_HEAD = ['model prefix', 'input', 'output', 'cache write 5m', 'cache write 1h', 'cache read', 'from'];
+
+/** The rows of the price table in effect, sorted by prefix; `from` says whether a rates file entry replaced or added it. */
+function priceRows(model) {
+  const table = model.claude?.prices;
+  if (!table) return [];
+  return Object.keys(table)
+    .sort()
+    .map((prefix) => {
+      const p = table[prefix];
+      return [prefix, String(p.input), String(p.output), String(p.cache_write_5m), String(p.cache_write_1h), String(p.cache_read), BUILT_IN_PRICES[prefix] === p ? 'built-in' : 'rates file'];
+    });
+}
+
+function priceTextLines(model) {
+  const rows = priceRows(model);
+  if (rows.length === 0) return [];
+  const all = [PRICE_HEAD, ...rows];
+  const w = PRICE_HEAD.map((_, i) => Math.max(...all.map((r) => r[i].length)));
+  const line = (r) => `  ${r.map((c, i) => (i === 0 || i === 6 ? c.padEnd(w[i]) : c.padStart(w[i]))).join('  ')}`.trimEnd();
+  return [...wrap(PRICE_CAPTION, '', '  '), line(PRICE_HEAD), `  ${w.map((n) => '-'.repeat(n)).join('  ')}`, ...rows.map(line)];
+}
+
+function priceTableHtml(model) {
+  const rows = priceRows(model);
+  if (rows.length === 0) return '';
+  return renderTable({ caption: PRICE_CAPTION, head: PRICE_HEAD, rows: rows.map((cells) => ({ cells })), numeric: [false, true, true, true, true, true, false], rowHeaders: 1 });
 }
 
 const sourceName = (model) => {
@@ -460,6 +492,7 @@ export function explainText(model) {
   if (model.claude) {
     out.push(`${EXPLAIN_HEADINGS.claude}:`);
     for (const item of claudeItems(model)) out.push(...bullet(item));
+    out.push(...priceTextLines(model));
   }
   return out.join('\n');
 }
@@ -566,6 +599,6 @@ export function explainHtml(model) {
     changeHtml(model),
     `<h3>${inputsTitle(model)}</h3>`,
     inputs,
-    ...(model.claude ? [`<h3>${EXPLAIN_HEADINGS.claude}</h3>`, list(claudeItems(model))] : []),
+    ...(model.claude ? [`<h3>${EXPLAIN_HEADINGS.claude}</h3>`, list(claudeItems(model)), priceTableHtml(model)].filter((x) => x !== '') : []),
   ].join('\n');
 }

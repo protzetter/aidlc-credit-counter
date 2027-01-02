@@ -58,7 +58,7 @@ function fixture({ kiro = true, claude = true, extraClaude = [] } = {}) {
   } else mkdirSync(claudeRoot, { recursive: true });
   return { base, root, sessionsRoot, claudeRoot, cleanup: () => rmSync(base, { recursive: true, force: true }) };
 }
-const env = (f) => ({ startDir: f.root, sessionsRoot: f.sessionsRoot, claudeRoot: f.claudeRoot, now: NOW });
+const env = (f) => ({ startDir: f.root, sessionsRoot: f.sessionsRoot, claudeRoot: f.claudeRoot, now: NOW, noHistory: true });
 
 function snapshot(dir) {
   const out = {};
@@ -397,10 +397,10 @@ test('FR3.7/BR3.7: calibrate reads the shared collection: Claude Code writes giv
       assistant(f.root, '2026-01-01T10:03:00Z', 'w1', 'claude-sonnet-4-5-x', U(1, 1), [{ type: 'tool_use', id: 't1', name: 'Write', input: { file_path: join(f.root, 'src', 'a.js'), content: 'x\n'.repeat(200) } }]) + '\n',
     );
     put(join(f.root, 'rates.json'), JSON.stringify({ default: { default: 5 } }));
-    const r = runCalibrate({ startDir: f.root, sessionsRoot: f.sessionsRoot, claudeRoot: f.claudeRoot, ratesFile: 'rates.json' });
+    const r = runCalibrate({ startDir: f.root, sessionsRoot: f.sessionsRoot, claudeRoot: f.claudeRoot, ratesFile: 'rates.json', noHistory: true });
     assert.equal(r.exitCode, 0, r.stderr);
     assert.match(r.stdout, /^default +1 +200 +/m);
-    const none = runCalibrate({ startDir: f.root, sessionsRoot: f.sessionsRoot, claudeRoot: join(f.base, 'none'), ratesFile: 'rates.json' });
+    const none = runCalibrate({ startDir: f.root, sessionsRoot: f.sessionsRoot, claudeRoot: join(f.base, 'none'), ratesFile: 'rates.json', noHistory: true });
     assert.equal(none.exitCode, 1);
     assert.ok(none.stderr.includes(f.sessionsRoot) && none.stderr.includes(join(f.base, 'none')));
   } finally {
@@ -411,10 +411,10 @@ test('FR3.7/BR3.7: calibrate reads the shared collection: Claude Code writes giv
 test('BR1.1: the command line reads Claude Code only from the folder it is given; none given means none read', () => {
   const f = fixture({ kiro: false });
   try {
-    const given = main([], { cwd: f.root, sessionsRoot: f.sessionsRoot, claudeRoot: f.claudeRoot, now: NOW });
+    const given = main(['--no-history'], { cwd: f.root, sessionsRoot: f.sessionsRoot, claudeRoot: f.claudeRoot, now: NOW });
     assert.equal(given.exitCode, 0, given.stderr);
     assert.match(given.stdout, /Claude Code tokens/);
-    const missing = main([], { cwd: f.root, sessionsRoot: f.sessionsRoot, now: NOW });
+    const missing = main(['--no-history'], { cwd: f.root, sessionsRoot: f.sessionsRoot, now: NOW });
     assert.equal(missing.exitCode, 1);
     assert.match(missing.stderr, /^No usage found for /);
   } finally {
@@ -434,6 +434,129 @@ test('FR5.2: report --html names each tool in the table and the charts and says 
     assert.match(page, /Dollar figures are estimates/);
     assert.match(page, /About the Claude Code figures/);
     assert.doesNotMatch(page, /<link|<img|https?:|\ssrc=|url\(|@import|\son[a-z]+=/i);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('FR5.3: the explanation block prints the price table in effect, each row marked built-in or rates file', () => {
+  const f = fixture();
+  try {
+    const ratesFile = join(f.root, 'rates.json');
+    put(ratesFile, JSON.stringify({ prices: { 'claude-opus-4-5': { input: 7, output: 35, cache_write_5m: 8.75, cache_write_1h: 14, cache_read: 0.7 }, 'claude-new-1': { input: 1, output: 2, cache_write_5m: 3, cache_write_1h: 4, cache_read: 0.5 } } }));
+    const r = runReport({ ...env(f), ratesFile });
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.match(r.stdout, /Claude price table in effect \(US dollars per million tokens/);
+    assert.match(r.stdout, /^ +model prefix +input +output +cache write 5m +cache write 1h +cache read +from$/m);
+    assert.match(r.stdout, /^ +claude-sonnet-4-5 +3 +15 +3\.75 +6 +0\.3 +built-in$/m);
+    assert.match(r.stdout, /^ +claude-opus-4-5 +7 +35 +8\.75 +14 +0\.7 +rates file$/m);
+    assert.match(r.stdout, /^ +claude-new-1 +1 +2 +3 +4 +0\.5 +rates file$/m);
+    // the page carries the same table, with a caption and header cells
+    const page = join(f.root, 'report.html');
+    const h = runReport({ ...env(f), ratesFile, html: page });
+    assert.equal(h.exitCode, 0, h.stderr);
+    const html = readFileSync(page, 'utf8');
+    assert.match(html, /<caption>Claude price table in effect/);
+    assert.match(html, /claude-opus-4-5<\/th>/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+// ---- the project's Claude Code history file: the figures survive when Claude Code removes its files ----
+
+const HISTORY = (f) => join(f.root, 'aidlc', 'stage-credits-claude-history.json');
+const historyEnv = (f) => ({ startDir: f.root, sessionsRoot: f.sessionsRoot, claudeRoot: f.claudeRoot, now: NOW });
+
+test('history: the first run saves the Claude Code usage, a later run uses it when the session files are gone', () => {
+  const f = fixture();
+  try {
+    const first = runReport(historyEnv(f));
+    assert.equal(first.exitCode, 0, first.stderr);
+    assert.match(first.stderr, /Note: saved the Claude Code usage of this project in .*stage-credits-claude-history\.json \(4 records\)/);
+    const saved = readFileSync(HISTORY(f), 'utf8');
+    // counts, times and model names only: no session id, no message id, no text, no folder
+    assert.doesNotMatch(saved, /sess-a|"m1"|invented reply|\/project|asc-claude|cwd/);
+    const again = runReport(historyEnv(f));
+    assert.equal(again.stderr, '', 'nothing new to save, nothing to say');
+    assert.equal(readFileSync(HISTORY(f), 'utf8'), saved, 'an unchanged history is not rewritten');
+    assert.equal(again.stdout, first.stdout);
+
+    // Claude Code removes its session files
+    rmSync(f.claudeRoot, { recursive: true, force: true });
+    const after = runReport(historyEnv(f));
+    assert.equal(after.exitCode, 0, after.stderr);
+    assert.match(after.stderr, /Note: 4 Claude Code records are no longer in Claude Code's own session files; they come from /);
+    assert.equal(after.stdout, first.stdout, 'the same figures as before the files were removed');
+    assert.equal(readFileSync(HISTORY(f), 'utf8'), saved);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('history: new session records are added, a repeated message counts once with its highest output', () => {
+  const f = fixture();
+  try {
+    runReport(historyEnv(f));
+    const dir = join(f.claudeRoot, f.root.replace(/[^A-Za-z0-9]/g, '-'));
+    // m1 written again with a higher output count, and one new message
+    put(
+      join(dir, 'sess-b.jsonl'),
+      [
+        assistant(f.root, '2026-01-01T10:02:00Z', 'm1', 'claude-sonnet-4-5-20250929', U(1000, 500)).replace('sess-a', 'sess-a'),
+        assistant(f.root, '2026-01-01T10:32:00Z', 'm9', 'claude-opus-4-5-20251101', U(10, 10)),
+      ].join('\n') + '\n',
+    );
+    const r = runReport(historyEnv(f));
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.match(r.stdout, /Claude Code records: 5/);
+    const rows = JSON.parse(readFileSync(HISTORY(f), 'utf8')).records;
+    assert.equal(rows.length, 5);
+    assert.equal(rows.find((x) => x[3] === 1000 && x[4] === 500) !== undefined, true, 'the m1 row holds the higher output count');
+    assert.equal(rows.some((x) => x[3] === 1000 && x[4] === 100 && x[1] === Date.parse('2026-01-01T10:02:00Z')), false, 'and only that one');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('history: --no-history neither reads nor writes the file', () => {
+  const f = fixture();
+  try {
+    runReport(historyEnv(f));
+    const saved = readFileSync(HISTORY(f), 'utf8');
+    rmSync(f.claudeRoot, { recursive: true, force: true });
+    const r = main(['--no-history'], { cwd: f.root, sessionsRoot: f.sessionsRoot, claudeRoot: f.claudeRoot, now: NOW });
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /Claude Code tokens/, 'the recovered records are left out');
+    assert.equal(readFileSync(HISTORY(f), 'utf8'), saved, 'and the file is as it was');
+    const withIt = main([], { cwd: f.root, sessionsRoot: f.sessionsRoot, claudeRoot: f.claudeRoot, now: NOW });
+    assert.match(withIt.stdout, /Claude Code tokens/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('history: a history file that cannot be used is left as it is, with a warning, and the run goes on', () => {
+  const f = fixture();
+  try {
+    put(HISTORY(f), '{ not json');
+    const r = runReport(historyEnv(f));
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.match(r.stderr, /Claude Code history file .* is not used: it is not valid JSON\. Fix or remove it; it was not changed\./);
+    assert.equal(readFileSync(HISTORY(f), 'utf8'), '{ not json');
+    assert.match(r.stdout, /Claude Code tokens/, 'the session files still count');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('history: a project with no Claude Code session files and no history still stops with the no-data message', () => {
+  const f = fixture({ kiro: false, claude: false });
+  try {
+    const r = runReport(historyEnv(f));
+    assert.equal(r.exitCode, 1);
+    assert.match(r.stderr, /^No usage found for /);
+    assert.equal(readdirSync(join(f.root, 'aidlc')).includes('stage-credits-claude-history.json'), false, 'no empty history file is made');
   } finally {
     f.cleanup();
   }

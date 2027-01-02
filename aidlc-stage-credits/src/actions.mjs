@@ -19,6 +19,7 @@ import { DEFAULT_LIMITS } from './complexity.mjs';
 import { PRICES_AS_OF, PRICE_ORIGIN, formatDollars, kiroPico } from './prices.mjs';
 import { cacheReadShare, freshTokens } from './claude.mjs';
 import { collectUsage } from './usage.mjs';
+import { historyPath } from './history.mjs';
 import { factorFor } from './cocomo.mjs';
 import { complexityPoints, levelFor } from './complexity.mjs';
 import { buildExport, parseExport, serializeExport } from './exportfile.mjs';
@@ -114,7 +115,7 @@ function reportExplainRow(root, space, audit, level, sizes, rows, cocomoSettings
  * @returns {{error:string}|{intent:string,sessionCount:number,recordCount:number,
  *            totals:{stages:{stage:string,credits:number}[],outside:number,total:number}}}
  */
-function collectRun({ startDir, sessionsRoot, claudeRoot, now, ratesFile, adjustFile, noAdjust }) {
+function collectRun({ startDir, sessionsRoot, claudeRoot, now, ratesFile, adjustFile, noAdjust, noHistory = false }) {
   const root = findProjectRoot(startDir);
   if (root === null) return { error: `No AI-DLC project found at or above ${startDir}.` };
   const space = readActiveSpace(root);
@@ -122,7 +123,7 @@ function collectRun({ startDir, sessionsRoot, claudeRoot, now, ratesFile, adjust
   if (intent === '') return { error: `No active AI-DLC intent found at ${file}.` };
   const audit = readAudit(root, space, intent);
   if (audit.files.length === 0) return { error: `No audit file found in ${audit.dir}.` };
-  const usage = collectUsage({ sessionsRoot, claudeRoot, projectRoot: root });
+  const usage = collectUsage({ sessionsRoot, claudeRoot, projectRoot: root, history: noHistory ? null : { file: historyPath(root) } });
   if (usage.error) return { error: usage.error };
   const windows = parseStageWindows(audit.text, now);
   const loaded = loadRates({ projectDir: root, ratesFile });
@@ -190,7 +191,7 @@ function reportText(run) {
  *   loaded:object, sessions:object[], records:object[], totals:object, levels:Map, sizes:Map, hours:object,
  *   warnings:string, adjustState:string, explanation:object, headline:string, summary:string}}
  */
-function collectReportRun({ startDir, sessionsRoot, claudeRoot, intents = [], ratesFile, adjustFile, noAdjust = false }) {
+function collectReportRun({ startDir, sessionsRoot, claudeRoot, intents = [], ratesFile, adjustFile, noAdjust = false, noHistory = false }) {
   const root = findProjectRoot(startDir);
   if (root === null) return { error: `No AI-DLC project found at or above ${startDir}.` };
   const space = readActiveSpace(root);
@@ -207,7 +208,7 @@ function collectReportRun({ startDir, sessionsRoot, claudeRoot, intents = [], ra
   }
   const loaded = loadRates({ projectDir: root, ratesFile });
   if (loaded.error) return { error: loaded.error };
-  const usage = collectUsage({ sessionsRoot, claudeRoot, projectRoot: root });
+  const usage = collectUsage({ sessionsRoot, claudeRoot, projectRoot: root, history: noHistory ? null : { file: historyPath(root) } });
   if (usage.error) return { error: usage.error };
   const sessions = usage.kiro.sessions;
   const records = usage.kiro.records;
@@ -246,18 +247,20 @@ function collectReportRun({ startDir, sessionsRoot, claudeRoot, intents = [], ra
     rows: audits.map((a) => reportExplainRow(root, space, a, levels.get(a.intent), sizes.get(a.intent), hours.rows, loaded.cocomo, scopes)),
     rates: loaded.rates,
     stageRows: hours.rows,
-    claude: tools.claude ? { ...claudeExplain(loaded, creditCost), kiro: tools.kiro } : null,
+    claude: tools.claude ? { ...claudeExplain(loaded, creditCost, !noHistory), kiro: tools.kiro } : null,
   });
   return { root, space, audits, missing, loaded, sessions, records, claudeRecords: usage.claude.records, tools, creditCost, totals, levels, sizes, hours, warnings, adjustState: adjusted.state, explanation, headline, costText, summary };
 }
 
 /** The Claude Code part of the explanation model: which price table is in effect, and the credit cost. */
-function claudeExplain(loaded, creditCost) {
+function claudeExplain(loaded, creditCost, history) {
   return {
     origin: loaded.pricesFromFile ? 'built-in and rates file' : 'built-in',
     asOf: PRICE_ORIGIN.asOf,
     source: PRICE_ORIGIN.source,
     creditCost,
+    prices: loaded.prices,
+    history,
   };
 }
 
@@ -267,8 +270,8 @@ function claudeExplain(loaded, creditCost) {
  * written is the one the person names; an existing file is kept without `force`.
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runDashboard({ startDir, sessionsRoot, claudeRoot, file, intents = [], ratesFile, adjustFile, noAdjust = false, force = false, toolVersion }) {
-  const run = collectReportRun({ startDir, sessionsRoot, claudeRoot, intents, ratesFile, adjustFile, noAdjust });
+export function runDashboard({ startDir, sessionsRoot, claudeRoot, file, intents = [], ratesFile, adjustFile, noAdjust = false, noHistory = false, force = false, toolVersion }) {
+  const run = collectReportRun({ startDir, sessionsRoot, claudeRoot, intents, ratesFile, adjustFile, noAdjust, noHistory });
   if (run.error) return fail(run.error);
   const bundle = readBundle();
   if (bundle.error) return fail(bundle.error);
@@ -304,8 +307,8 @@ export function runDashboard({ startDir, sessionsRoot, claudeRoot, file, intents
  * @param {{startDir:string, sessionsRoot:string, intents?:string[], now?:number}} opts
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runReport({ startDir, sessionsRoot, claudeRoot, intents = [], ratesFile, adjustFile, noAdjust = false, html, force: htmlForce = false }) {
-  const run = collectReportRun({ startDir, sessionsRoot, claudeRoot, intents, ratesFile, adjustFile, noAdjust });
+export function runReport({ startDir, sessionsRoot, claudeRoot, intents = [], ratesFile, adjustFile, noAdjust = false, noHistory = false, html, force: htmlForce = false }) {
+  const run = collectReportRun({ startDir, sessionsRoot, claudeRoot, intents, ratesFile, adjustFile, noAdjust, noHistory });
   if (run.error) return fail(run.error);
   const { audits, totals, hours, warnings, headline, costText, summary, explanation, creditCost } = run;
   const stdout = `${headline}\n${costText}\n${summary}\n${formatIntentsReport(totals, hours, { creditCost })}\n${explainText(explanation)}`;
@@ -332,7 +335,7 @@ const f3 = (n) => n.toFixed(3);
  * @param {{startDir:string, sessionsRoot:string, ratesFile?:string, yes?:boolean}} opts
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function runCalibrate({ startDir, sessionsRoot, claudeRoot, ratesFile, yes = false }) {
+export function runCalibrate({ startDir, sessionsRoot, claudeRoot, ratesFile, yes = false, noHistory = false }) {
   const root = findProjectRoot(startDir);
   if (root === null) return fail(`No AI-DLC project found at or above ${startDir}.`);
   const space = readActiveSpace(root);
@@ -342,7 +345,7 @@ export function runCalibrate({ startDir, sessionsRoot, claudeRoot, ratesFile, ye
   if (audits.length === 0) return fail(`No audit file found for any intent in ${intentsDir(root, space)}.`);
   const loaded = loadRates({ projectDir: root, ratesFile });
   if (loaded.error) return fail(loaded.error);
-  const usage = collectUsage({ sessionsRoot, claudeRoot, projectRoot: root });
+  const usage = collectUsage({ sessionsRoot, claudeRoot, projectRoot: root, history: noHistory ? null : { file: historyPath(root) } });
   if (usage.error) return fail(usage.error);
   const levels = new Map(audits.map((a) => [a.intent, levelOfIntent(root, space, a.intent, a.text, loaded.limits)]));
   // COCOMO lines count the file writes of both tools; tokens and dollars play no part here (BR3.7).
@@ -472,8 +475,9 @@ export function runExport({
   ratesFile,
   adjustFile,
   noAdjust = false,
+  noHistory = false,
 }) {
-  const run = collectRun({ startDir, sessionsRoot, claudeRoot, now, ratesFile, adjustFile, noAdjust });
+  const run = collectRun({ startDir, sessionsRoot, claudeRoot, now, ratesFile, adjustFile, noAdjust, noHistory });
   if ('error' in run) return fail(run.error);
   const lower = String(file).toLowerCase();
   const format = lower.endsWith('.json') ? 'json' : lower.endsWith('.csv') ? 'csv' : null;

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   BUILT_IN_PRICES,
   PRICES_AS_OF,
@@ -108,4 +109,18 @@ test('Bedrock model names: a region profile, the anthropic prefix, an ARN and a 
   assert.equal(priceFor(BUILT_IN_PRICES, 'us.anthropic.claude-opus-5-5-20260301-v1:0'), BUILT_IN_PRICES['claude-opus-5-5']);
   assert.equal(priceFor(BUILT_IN_PRICES, 'us.anthropic.claude-opus-5-20260101-v1:0'), BUILT_IN_PRICES['claude-opus-5']);
   assert.equal(priceFor(BUILT_IN_PRICES, 'us.anthropic.claude-unknown-9'), null);
+});
+
+test('the price table in the README is the built-in table, row for row', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const rows = new Map();
+  for (const line of readme.split('\n')) {
+    const m = /^\| `(claude-[a-z0-9-]+)` \| ([0-9.]+) \| ([0-9.]+) \| ([0-9.]+) \| ([0-9.]+) \| ([0-9.]+) \|$/.exec(line);
+    if (m) rows.set(m[1], m.slice(2).map(Number));
+  }
+  assert.deepEqual([...rows.keys()].sort(), Object.keys(BUILT_IN_PRICES).sort(), 'the README lists every built-in prefix and no other');
+  for (const [prefix, cells] of rows) {
+    const p = BUILT_IN_PRICES[prefix];
+    assert.deepEqual(cells, [p.input, p.output, p.cache_write_5m, p.cache_write_1h, p.cache_read], prefix);
+  }
 });

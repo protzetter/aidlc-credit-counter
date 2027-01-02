@@ -21,6 +21,9 @@ export const USAGE = [
   '  aidlc-stage-credits calibrate [--rates-file <path>] [--yes]',
   '    calibrate works out one COCOMO factor per scope from the manual hours; it writes cocomo.factors',
   '    into the rates file only with --yes, and without --yes it only shows the factors.',
+  '  report, export, dashboard and calibrate keep the Claude Code usage of the project in',
+  '  aidlc/stage-credits-claude-history.json, so it survives when Claude Code removes its old session',
+  '  files; add --no-history to leave that file out of a run.',
 ].join('\n');
 
 /** The package version from package.json. */
@@ -81,10 +84,13 @@ const NO_ADJUST = '--no-llm-adjust';
  *   `claudeRoot` is the Claude Code projects folder; when it is not given, Claude Code is not read.
  * @returns {{stdout:string, stderr:string, exitCode:number}}
  */
-export function main(argv, env) {
+export function main(argv0, env) {
+  // --no-history (any position): leave the project's Claude Code history file out of this run.
+  const noHistory = argv0.includes('--no-history');
+  const argv = argv0.filter((a) => a !== '--no-history');
   const [action = 'report', ...rest] = argv;
   if (action === '--help' || action === '-h') return { stdout: USAGE, stderr: '', exitCode: 0 };
-  const common = { startDir: env.cwd, sessionsRoot: env.sessionsRoot, claudeRoot: env.claudeRoot, now: env.now };
+  const common = { startDir: env.cwd, sessionsRoot: env.sessionsRoot, claudeRoot: env.claudeRoot, now: env.now, noHistory };
 
   if (
     action === 'report' ||
