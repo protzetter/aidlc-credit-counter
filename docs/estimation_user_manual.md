@@ -1,6 +1,6 @@
 # User manual: estimates, adjustments and calibration
 
-This manual explains how `aidlc-stage-credits` (version 1.16.1) works out the hour figures in its report: `manual hours`, `actual hours`, `saved hours`, `adjusted manual hours`, `adjusted saved hours` and `COCOMO hours`. It also covers the commands that change them: `adjust` and `calibrate`.
+This manual explains how `aidlc-stage-credits` (version 1.16.2) works out the hour figures in its report: `manual hours`, `actual hours`, `saved hours`, `adjusted manual hours`, `adjusted saved hours` and `COCOMO hours`. It also covers the commands that change them: `adjust` and `calibrate`.
 
 All figures are estimates. They are indicative only, not a measurement.
 
